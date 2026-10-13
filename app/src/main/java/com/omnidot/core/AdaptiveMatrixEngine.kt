@@ -182,10 +182,7 @@ class AdaptiveMatrixEngine {
                 textSize = max(28f, size.width * .065f)
                 letterSpacing = .04f
             }
-            val (number, words) = DotDigits.splitLeadingNumber(state.label)
-            val baseline = g.headingY(size.height, .055f)
-            val numberWidth = drawDotNumber(canvas, number, g.left, baseline, remainingPaint.textSize * 1.6f, settings)
-            canvas.drawText(words, g.left + numberWidth, baseline, remainingPaint)
+            canvas.drawText(state.label, g.left, g.headingY(size.height, .055f), remainingPaint)
             canvas.drawText("YEAR IN DOTS", g.left, g.headingY(size.height, .03f), detailPaint)
         }
     }
@@ -201,7 +198,7 @@ class AdaptiveMatrixEngine {
         }
     }
 
-    /** "80d left · 78%" centred under the grid: the number in dot-matrix and the rest in today's colour, the percent muted. */
+    /** "80d left · 78%" centred under the grid, the days in today's colour and the percent muted. */
     private fun drawLabelBelow(canvas: Canvas, size: Size, g: GridGeometry, state: MatrixState, settings: OmniDotPreferences) {
         val textSize = max(14f, size.width * .028f)
         val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -210,48 +207,13 @@ class AdaptiveMatrixEngine {
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
         }
         val rest = Paint(lead).apply { color = MUTED_TEXT }
-        val (number, words) = DotDigits.splitLeadingNumber(state.shortLabel)
         val tail = " · ${state.percent}%"
-        val numberHeight = textSize * 2.2f
-        val numberWidth = dotNumberWidth(number, numberHeight)
-        val width = numberWidth + lead.measureText(words) + rest.measureText(tail)
+        val width = lead.measureText(state.shortLabel) + rest.measureText(tail)
         val x = (size.width - width) / 2f
         val gridBottom = g.top + g.gridHeight(state.rows)
-        val y = gridBottom + max(g.cell * 2.2f, numberHeight + textSize * 1.2f)
-        drawDotNumber(canvas, number, x, y, numberHeight, settings)
-        canvas.drawText(words, x + numberWidth, y, lead)
-        canvas.drawText(tail, x + numberWidth + lead.measureText(words), y, rest)
-    }
-
-    private fun dotNumberWidth(number: String, height: Float): Float {
-        if (number.isEmpty()) return 0f
-        val pitch = height / DotDigits.ROWS
-        return DotDigits.widthInPitches(number) * pitch + pitch * 1.2f
-    }
-
-    /**
-     * Draws [number] as Nothing-style dot-matrix digits in today's colour and the grid's dot shape,
-     * sitting on [baseline] and [height] tall. Returns the width used, including a small trailing gap.
-     */
-    private fun drawDotNumber(canvas: Canvas, number: String, x: Float, baseline: Float, height: Float, settings: OmniDotPreferences): Float {
-        if (number.isEmpty()) return 0f
-        val pitch = height / DotDigits.ROWS
-        val dot = pitch * .82f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = settings.todayColor }
-        val top = baseline - height
-        number.forEachIndexed { i, digit ->
-            val left = x + i * (DotDigits.COLUMNS + 1) * pitch
-            DotDigits.glyph(digit).forEachIndexed { row, bits ->
-                bits.forEachIndexed { col, bit ->
-                    if (bit == '1') {
-                        val dx = left + col * pitch
-                        val dy = top + row * pitch
-                        drawDot(canvas, RectF(dx, dy, dx + dot, dy + dot), settings.dotShape, paint)
-                    }
-                }
-            }
-        }
-        return dotNumberWidth(number, height)
+        val y = gridBottom + max(g.cell * 2.2f, textSize * 2.2f)
+        canvas.drawText(state.shortLabel, x, y, lead)
+        canvas.drawText(tail, x + lead.measureText(state.shortLabel), y, rest)
     }
 
     private fun drawGoals(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
