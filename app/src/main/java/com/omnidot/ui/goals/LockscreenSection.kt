@@ -38,12 +38,13 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
     var offset by remember(prefs.verticalOffset) { mutableFloatStateOf(prefs.verticalOffset) }
     var scale by remember(prefs.matrixScale) { mutableFloatStateOf(prefs.matrixScale) }
     var spacing by remember(prefs.dotSpacing) { mutableFloatStateOf(prefs.dotSpacing) }
+    var stretch by remember(prefs.heightStretch) { mutableFloatStateOf(prefs.heightStretch) }
     val metrics = LocalContext.current.resources.displayMetrics
     val previewHeight = (432f * maxOf(metrics.widthPixels, metrics.heightPixels) / minOf(metrics.widthPixels, metrics.heightPixels)).toInt()
     // Render on a background thread so dragging the sliders stays smooth.
-    val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, offset, scale, spacing, previewHeight) {
+    val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, offset, scale, spacing, stretch, previewHeight) {
         value = withContext(Dispatchers.Default) {
-            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs.copy(verticalOffset = offset, matrixScale = scale, dotSpacing = spacing), goals).asImageBitmap()
+            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs.copy(verticalOffset = offset, matrixScale = scale, dotSpacing = spacing, heightStretch = stretch), goals).asImageBitmap()
         }
     }
     SectionHeader("Lock screen")
@@ -63,6 +64,8 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
         Slider(offset, { offset = it }, valueRange = -.15f..0.15f, onValueChangeFinished = { vm.setOffset(offset) })
         Text("Size", style = MaterialTheme.typography.labelLarge)
         Slider(scale, { scale = it }, valueRange = .6f..1.6f, onValueChangeFinished = { vm.setScale(scale) })
+        Text("Height", style = MaterialTheme.typography.labelLarge)
+        Slider(stretch, { stretch = it }, valueRange = .5f..2f, onValueChangeFinished = { vm.setHeightStretch(stretch) })
         if (prefs.preset != MatrixPreset.GOALS) {
             Text("Spacing", style = MaterialTheme.typography.labelLarge)
             Slider(spacing, { spacing = it }, valueRange = .1f..1.2f, onValueChangeFinished = { vm.setDotSpacing(spacing) })

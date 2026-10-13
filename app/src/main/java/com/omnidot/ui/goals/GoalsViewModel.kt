@@ -67,6 +67,7 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setDotShape(shape: DotShape) = edit { prefs.setDotShape(shape) }
     fun setLabelPosition(position: LabelPosition) = edit { prefs.setLabelPosition(position) }
     fun setDotSpacing(spacing: Float) = edit { prefs.setDotSpacing(spacing) }
+    fun setHeightStretch(stretch: Float) = edit { prefs.setHeightStretch(stretch) }
     fun setPastColor(color: Int) = edit { prefs.setAccentColor(color) }
     fun setTodayColor(color: Int) = edit { prefs.setTodayColor(color) }
     fun setFutureColor(color: Int) = edit { prefs.setFutureColor(color) }

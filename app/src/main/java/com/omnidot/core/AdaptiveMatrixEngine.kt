@@ -72,7 +72,14 @@ class AdaptiveMatrixEngine {
         }
     }
 
-    data class GridGeometry(val left: Float, val top: Float, val cell: Float, val gap: Float, val adjustedTop: Float)
+    /** [rowGap] is the vertical gap between rows; it differs from [gap] when the height is stretched. */
+    data class GridGeometry(val left: Float, val top: Float, val cell: Float, val gap: Float, val adjustedTop: Float, val rowGap: Float = gap) {
+        val rowPitch get() = cell + rowGap
+        fun gridHeight(rows: Int) = rows * cell + (rows - 1) * rowGap
+
+        /** Y for a heading [fraction] of the screen above the safe band, lifted if a stretched grid rises into it. */
+        fun headingY(height: Int, fraction: Float) = height * (adjustedTop - fraction) + min(0f, top - height * adjustedTop)
+    }
 
     fun render(
         size: Size,
@@ -119,9 +126,14 @@ class AdaptiveMatrixEngine {
         )
         val cell = fitted * settings.matrixScale
         val gap = cell * gapRatio
+        // Height stretches the row pitch after fitting, so the grid really grows or shrinks around
+        // its centre; squashing stops at touching rows and stretching stops at the screen edges.
+        val rowGap = max(0f, (cell + gap) * settings.heightStretch - cell)
+            .coerceAtMost(if (rows > 1) max(0f, (height * .96f - rows * cell) / (rows - 1)) else 0f)
         val gridWidth = columns * cell + (columns - 1) * gap
-        val gridHeight = rows * cell + (rows - 1) * gap
-        return GridGeometry((width - gridWidth) / 2f, top + (availableHeight - gridHeight) / 2f, cell, gap, adjustedTop)
+        val gridHeight = rows * cell + (rows - 1) * rowGap
+        val gridTop = (top + (availableHeight - gridHeight) / 2f).coerceIn(height * .02f, max(height * .02f, height * .98f - gridHeight))
+        return GridGeometry((width - gridWidth) / 2f, gridTop, cell, gap, adjustedTop, rowGap)
     }
 
     private fun titlePaint(size: Size) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -155,7 +167,7 @@ class AdaptiveMatrixEngine {
         val future = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = settings.futureColor }
         repeat(state.total) { index ->
             val x = g.left + (index % state.columns) * (g.cell + g.gap)
-            val y = g.top + (index / state.columns) * (g.cell + g.gap)
+            val y = g.top + (index / state.columns) * g.rowPitch
             val paint = when {
                 index == state.currentIndex -> current
                 index < state.completed -> past
@@ -170,8 +182,8 @@ class AdaptiveMatrixEngine {
                 textSize = max(28f, size.width * .065f)
                 letterSpacing = .04f
             }
-            canvas.drawText(state.label, g.left, size.height * (g.adjustedTop - .055f), remainingPaint)
-            canvas.drawText("YEAR IN DOTS", g.left, size.height * (g.adjustedTop - .03f), detailPaint)
+            canvas.drawText(state.label, g.left, g.headingY(size.height, .055f), remainingPaint)
+            canvas.drawText("YEAR IN DOTS", g.left, g.headingY(size.height, .03f), detailPaint)
         }
     }
 
@@ -198,7 +210,7 @@ class AdaptiveMatrixEngine {
         val tail = " · ${state.percent}%"
         val width = lead.measureText(state.shortLabel) + rest.measureText(tail)
         val x = (size.width - width) / 2f
-        val gridBottom = g.top + state.rows * g.cell + (state.rows - 1) * g.gap
+        val gridBottom = g.top + g.gridHeight(state.rows)
         val y = gridBottom + max(g.cell * 2.2f, textSize * 2.2f)
         canvas.drawText(state.shortLabel, x, y, lead)
         canvas.drawText(tail, x + lead.measureText(state.shortLabel), y, rest)
@@ -209,15 +221,15 @@ class AdaptiveMatrixEngine {
         val g = gridGeometry(size.width, size.height, settings, matrix.columns, matrix.rows, GAP_RATIO)
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
         val detail = detailPaint(size)
-        canvas.drawText(matrix.title, g.left, size.height * (g.adjustedTop - .055f), title)
-        canvas.drawText(matrix.detail, g.left, size.height * (g.adjustedTop - .03f), detail)
+        canvas.drawText(matrix.title, g.left, g.headingY(size.height, .055f), title)
+        canvas.drawText(matrix.detail, g.left, g.headingY(size.height, .03f), detail)
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = max(1.5f, g.cell * .12f) }
         matrix.cells.forEachIndexed { index, date ->
             if (date == null) return@forEachIndexed
             val x = g.left + (index % matrix.columns) * (g.cell + g.gap)
-            val y = g.top + (index / matrix.columns) * (g.cell + g.gap)
+            val y = g.top + (index / matrix.columns) * g.rowPitch
             val rect = RectF(x, y, x + g.cell, y + g.cell)
             when (val state = GoalDays.dayState(date, goals, today)) {
                 is DayState.Achieved -> drawTierShape(canvas, rect, state.tier, fill)

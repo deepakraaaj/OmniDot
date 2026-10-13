@@ -36,6 +36,8 @@ data class OmniDotPreferences(
     val labelPosition: LabelPosition = LabelPosition.BELOW,
     /** Gap between dots as a fraction of the dot size. */
     val dotSpacing: Float = .55f,
+    /** Vertical stretch of the dot grid: >1 spreads rows apart, <1 packs them tighter. */
+    val heightStretch: Float = 1f,
     val automaticUpdates: Boolean = true,
     val verticalOffset: Float = 0f,
     val matrixScale: Float = 1f,
@@ -68,6 +70,7 @@ class PreferencesManager(private val context: Context) {
         val dotShape = stringPreferencesKey("dot_shape")
         val labelPosition = stringPreferencesKey("label_position")
         val dotSpacing = floatPreferencesKey("dot_spacing")
+        val heightStretch = floatPreferencesKey("height_stretch")
     }
 
     val preferences: Flow<OmniDotPreferences> = context.omniDotDataStore.data.map { values ->
@@ -81,6 +84,7 @@ class PreferencesManager(private val context: Context) {
             dotShape = DotShape.fromStored(values[Keys.dotShape]),
             labelPosition = LabelPosition.fromStored(values[Keys.labelPosition]),
             dotSpacing = (values[Keys.dotSpacing] ?: defaults.dotSpacing).coerceIn(.1f, 1.2f),
+            heightStretch = (values[Keys.heightStretch] ?: defaults.heightStretch).coerceIn(.5f, 2f),
             automaticUpdates = values[Keys.automaticUpdates] ?: true,
             verticalOffset = (values[Keys.verticalOffset] ?: 0f).coerceIn(-0.15f, 0.15f),
             matrixScale = (values[Keys.matrixScale] ?: 1f).coerceIn(0.6f, 1.6f),
@@ -107,6 +111,7 @@ class PreferencesManager(private val context: Context) {
     suspend fun setDotShape(shape: DotShape) = edit { it[Keys.dotShape] = shape.name }
     suspend fun setLabelPosition(position: LabelPosition) = edit { it[Keys.labelPosition] = position.name }
     suspend fun setDotSpacing(spacing: Float) = edit { it[Keys.dotSpacing] = spacing.coerceIn(.1f, 1.2f) }
+    suspend fun setHeightStretch(stretch: Float) = edit { it[Keys.heightStretch] = stretch.coerceIn(.5f, 2f) }
     suspend fun setLockPeriod(period: LockPeriod) = edit { it[Keys.lockPeriod] = period.name }
     suspend fun setWallpaperEnabled(enabled: Boolean) = edit { it[Keys.wallpaperEnabled] = enabled }
     suspend fun setReminder(enabled: Boolean) = edit { it[Keys.reminderEnabled] = enabled }

@@ -95,5 +95,27 @@ class AdaptiveMatrixEngineTest {
         assertEquals(LabelPosition.BELOW, defaults.labelPosition)
         assertEquals(0xFFFFFFFF.toInt(), defaults.accentColor)
     }
-}
 
+    @Test
+    fun `height stretch spreads rows apart without changing column spacing`() {
+        val normal = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .5f), columns = 15, rows = 25)
+        val tall = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .5f, heightStretch = 1.6f), columns = 15, rows = 25)
+        assertEquals(normal.gap, normal.rowGap, 0.001f)
+        assertEquals(.5f, tall.gap / tall.cell, 0.001f)
+        assertTrue(tall.gridHeight(25) > normal.gridHeight(25))
+        assertTrue(tall.top + tall.gridHeight(25) < 2400f)
+    }
+
+    @Test
+    fun `squashing height never overlaps rows`() {
+        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .2f, heightStretch = .5f), columns = 15, rows = 25)
+        assertEquals(0f, g.rowGap, 0.001f)
+    }
+
+    @Test
+    fun `maximum height stretch keeps the grid on screen`() {
+        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(heightStretch = 2f, matrixScale = 1.6f), columns = 52, rows = 80)
+        assertTrue(g.top >= 0f)
+        assertTrue(g.top + g.gridHeight(80) <= 2400f)
+    }
+}
