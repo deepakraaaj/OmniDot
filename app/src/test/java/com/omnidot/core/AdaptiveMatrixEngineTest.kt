@@ -118,4 +118,21 @@ class AdaptiveMatrixEngineTest {
         assertTrue(g.top >= 0f)
         assertTrue(g.top + g.gridHeight(80) <= 2400f)
     }
+
+    @Test
+    fun `every dot digit is a 5x7 glyph`() {
+        ('0'..'9').forEach { digit ->
+            val glyph = DotDigits.glyph(digit)
+            assertEquals(DotDigits.ROWS, glyph.size)
+            glyph.forEach { assertEquals(DotDigits.COLUMNS, it.length) }
+        }
+    }
+
+    @Test
+    fun `only the leading day count is drawn in dots`() {
+        assertEquals("80" to "d left", DotDigits.splitLeadingNumber("80d left"))
+        assertEquals("1" to " DAY LEFT", DotDigits.splitLeadingNumber("1 DAY LEFT"))
+        assertEquals("" to "no number", DotDigits.splitLeadingNumber("no number"))
+        assertEquals(11, DotDigits.widthInPitches("80"))
+    }
 }
