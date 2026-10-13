@@ -64,9 +64,9 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
         Slider(offset, { offset = it }, valueRange = -.15f..0.15f, onValueChangeFinished = { vm.setOffset(offset) })
         Text("Size", style = MaterialTheme.typography.labelLarge)
         Slider(scale, { scale = it }, valueRange = .6f..1.6f, onValueChangeFinished = { vm.setScale(scale) })
-        Text("Height", style = MaterialTheme.typography.labelLarge)
-        Slider(stretch, { stretch = it }, valueRange = .5f..2f, onValueChangeFinished = { vm.setHeightStretch(stretch) })
         if (prefs.preset != MatrixPreset.GOALS) {
+            Text("Height", style = MaterialTheme.typography.labelLarge)
+            Slider(stretch, { stretch = it }, valueRange = .5f..2f, onValueChangeFinished = { vm.setHeightStretch(stretch) })
             Text("Spacing", style = MaterialTheme.typography.labelLarge)
             Slider(spacing, { spacing = it }, valueRange = .1f..1.2f, onValueChangeFinished = { vm.setDotSpacing(spacing) })
             Dropdown("Dot shape", DotShape.entries, prefs.dotShape, { it.label }, vm::setDotShape)

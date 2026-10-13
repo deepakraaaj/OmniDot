@@ -44,11 +44,12 @@ class AdaptiveMatrixEngine {
             MatrixPreset.YEAR_PROGRESS -> {
                 val total = today.lengthOfYear()
                 val daysLeft = total - today.dayOfYear
+                val columns = reflowColumns(settings.preset.columns, total, settings.heightStretch)
                 MatrixState(
                     total,
                     today.dayOfYear,
-                    settings.preset.columns,
-                    ceil(total / settings.preset.columns.toFloat()).toInt(),
+                    columns,
+                    ceil(total / columns.toFloat()).toInt(),
                     if (daysLeft == 1) "1 DAY LEFT" else "$daysLeft DAYS LEFT",
                     today.dayOfYear - 1,
                     "${daysLeft}d left",
@@ -57,11 +58,12 @@ class AdaptiveMatrixEngine {
             }
             MatrixPreset.LIFE_IN_WEEKS -> {
                 val elapsed = max(0, ChronoUnit.WEEKS.between(settings.birthDate, today).toInt())
+                val columns = reflowColumns(settings.preset.columns, 4_160, settings.heightStretch)
                 MatrixState(
                     4_160,
                     min(4_160, elapsed),
-                    52,
-                    80,
+                    columns,
+                    ceil(4_160 / columns.toFloat()).toInt(),
                     "${min(4_160, elapsed)} / 4160 WEEKS",
                     elapsed.takeIf { it in 0 until 4_160 && !today.isBefore(settings.birthDate) },
                     "${4_160 - min(4_160, elapsed)}w left",
@@ -72,14 +74,27 @@ class AdaptiveMatrixEngine {
         }
     }
 
-    /** [rowGap] is the vertical gap between rows; it differs from [gap] when the height is stretched. */
-    data class GridGeometry(val left: Float, val top: Float, val cell: Float, val gap: Float, val adjustedTop: Float, val rowGap: Float = gap) {
-        val rowPitch get() = cell + rowGap
-        fun gridHeight(rows: Int) = rows * cell + (rows - 1) * rowGap
+    /**
+     * Height reflows the dots: a shorter grid fits more dots per row (fewer rows),
+     * a taller one fewer dots per row (more rows). 1.0 keeps the preset's layout.
+     */
+    internal fun reflowColumns(baseColumns: Int, total: Int, heightStretch: Float): Int =
+        Math.round(baseColumns / heightStretch).coerceIn(5, total)
 
-        /** Y for a heading [fraction] of the screen above the safe band, lifted if a stretched grid rises into it. */
-        fun headingY(height: Int, fraction: Float) = height * (adjustedTop - fraction) + min(0f, top - height * adjustedTop)
+    /** Adds columns until the grid is limited by the screen width, so a tall reflow still spans edge to edge. */
+    internal fun fitToWidth(state: MatrixState, width: Int, height: Int, settings: OmniDotPreferences): MatrixState {
+        var columns = state.columns
+        while (columns < state.total) {
+            val rows = ceil(state.total / columns.toFloat()).toInt()
+            val g = gridGeometry(width, height, settings.copy(matrixScale = 1f), columns, rows)
+            val fullWidth = width * (1f - 2 * .075f)
+            if (columns * g.cell + (columns - 1) * g.gap >= fullWidth - 1f) break
+            columns++
+        }
+        return state.copy(columns = columns, rows = ceil(state.total / columns.toFloat()).toInt())
     }
+
+    data class GridGeometry(val left: Float, val top: Float, val cell: Float, val gap: Float, val adjustedTop: Float)
 
     fun render(
         size: Size,
@@ -106,6 +121,9 @@ class AdaptiveMatrixEngine {
         columns: Int,
         rows: Int,
         gapRatio: Float = settings.dotSpacing,
+        // Time matrices fill the screen width and hang from the heading; extra rows from the
+        // Height setting may run down to the screen bottom before the dots have to shrink.
+        fillWidth: Boolean = settings.preset != MatrixPreset.GOALS,
     ): GridGeometry {
         val margin = width * 0.075f
         val aspectRatio = height.toFloat() / width
@@ -119,21 +137,19 @@ class AdaptiveMatrixEngine {
         val top = height * adjustedTop
         val bottom = height * (1f - bottomFraction + settings.verticalOffset)
         val availableWidth = width - margin * 2
-        val availableHeight = bottom - top
+        // Leave room under the grid for the "80d left" label when it sits below.
+        val screenBottom = height * if (settings.labelPosition == LabelPosition.BELOW) .92f else .97f
+        val availableHeight = (if (fillWidth) screenBottom else bottom) - top
         val fitted = min(
             availableWidth / (columns + (columns - 1) * gapRatio),
             availableHeight / (rows + (rows - 1) * gapRatio),
         )
         val cell = fitted * settings.matrixScale
         val gap = cell * gapRatio
-        // Height stretches the row pitch after fitting, so the grid really grows or shrinks around
-        // its centre; squashing stops at touching rows and stretching stops at the screen edges.
-        val rowGap = max(0f, (cell + gap) * settings.heightStretch - cell)
-            .coerceAtMost(if (rows > 1) max(0f, (height * .96f - rows * cell) / (rows - 1)) else 0f)
         val gridWidth = columns * cell + (columns - 1) * gap
-        val gridHeight = rows * cell + (rows - 1) * rowGap
-        val gridTop = (top + (availableHeight - gridHeight) / 2f).coerceIn(height * .02f, max(height * .02f, height * .98f - gridHeight))
-        return GridGeometry((width - gridWidth) / 2f, gridTop, cell, gap, adjustedTop, rowGap)
+        val gridHeight = rows * cell + (rows - 1) * gap
+        val gridTop = if (fillWidth) top else top + (availableHeight - gridHeight) / 2f
+        return GridGeometry((width - gridWidth) / 2f, gridTop, cell, gap, adjustedTop)
     }
 
     private fun titlePaint(size: Size) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -151,7 +167,7 @@ class AdaptiveMatrixEngine {
     }
 
     private fun drawTimeMatrix(canvas: Canvas, size: Size, settings: OmniDotPreferences, today: LocalDate) {
-        val state = stateFor(settings, today)
+        val state = fitToWidth(stateFor(settings, today), size.width, size.height, settings)
         val labelBelow = settings.labelPosition == LabelPosition.BELOW
         val isLockscreenSafeYear = settings.preset == MatrixPreset.YEAR_PROGRESS
         val g = gridGeometry(size.width, size.height, settings, state.columns, state.rows)
@@ -159,7 +175,7 @@ class AdaptiveMatrixEngine {
         val detailPaint = detailPaint(size)
         if (!labelBelow && !isLockscreenSafeYear) {
             canvas.drawText(settings.preset.title.uppercase(), g.left, max(titlePaint.textSize, g.top - size.height * .045f), titlePaint)
-            canvas.drawText(state.label, g.left, max(titlePaint.textSize + detailPaint.textSize, g.top - size.height * .018f), detailPaint)
+            drawNumberInTodayColor(canvas, state.label, g.left, max(titlePaint.textSize + detailPaint.textSize, g.top - size.height * .018f), detailPaint, settings)
         }
 
         val past = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = settings.accentColor }
@@ -167,7 +183,7 @@ class AdaptiveMatrixEngine {
         val future = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = settings.futureColor }
         repeat(state.total) { index ->
             val x = g.left + (index % state.columns) * (g.cell + g.gap)
-            val y = g.top + (index / state.columns) * g.rowPitch
+            val y = g.top + (index / state.columns) * (g.cell + g.gap)
             val paint = when {
                 index == state.currentIndex -> current
                 index < state.completed -> past
@@ -182,8 +198,8 @@ class AdaptiveMatrixEngine {
                 textSize = max(28f, size.width * .065f)
                 letterSpacing = .04f
             }
-            canvas.drawText(state.label, g.left, g.headingY(size.height, .055f), remainingPaint)
-            canvas.drawText("YEAR IN DOTS", g.left, g.headingY(size.height, .03f), detailPaint)
+            drawNumberInTodayColor(canvas, state.label, g.left, size.height * (g.adjustedTop - .055f), remainingPaint, settings)
+            canvas.drawText("YEAR IN DOTS", g.left, size.height * (g.adjustedTop - .03f), detailPaint)
         }
     }
 
@@ -198,22 +214,33 @@ class AdaptiveMatrixEngine {
         }
     }
 
-    /** "80d left · 78%" centred under the grid, the days in today's colour and the percent muted. */
+    /** "80d left · 78%" centred under the grid: the number in today's colour, the words white, the percent muted. */
     private fun drawLabelBelow(canvas: Canvas, size: Size, g: GridGeometry, state: MatrixState, settings: OmniDotPreferences) {
         val textSize = max(14f, size.width * .028f)
-        val lead = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = settings.todayColor
+        val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
             this.textSize = textSize
             typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
         }
-        val rest = Paint(lead).apply { color = MUTED_TEXT }
+        val rest = Paint(words).apply { color = MUTED_TEXT }
         val tail = " · ${state.percent}%"
-        val width = lead.measureText(state.shortLabel) + rest.measureText(tail)
+        val width = words.measureText(state.shortLabel) + rest.measureText(tail)
         val x = (size.width - width) / 2f
-        val gridBottom = g.top + g.gridHeight(state.rows)
+        val gridBottom = g.top + state.rows * g.cell + (state.rows - 1) * g.gap
         val y = gridBottom + max(g.cell * 2.2f, textSize * 2.2f)
-        canvas.drawText(state.shortLabel, x, y, lead)
-        canvas.drawText(tail, x + lead.measureText(state.shortLabel), y, rest)
+        val end = drawNumberInTodayColor(canvas, state.shortLabel, x, y, words, settings)
+        canvas.drawText(tail, end, y, rest)
+    }
+
+    /** Draws [text] with its leading number ("80" in "80 DAYS LEFT") in today's colour; returns the end x. */
+    private fun drawNumberInTodayColor(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, settings: OmniDotPreferences): Float {
+        val number = text.takeWhile(Char::isDigit)
+        val words = text.drop(number.length)
+        val numberPaint = Paint(paint).apply { color = settings.todayColor }
+        canvas.drawText(number, x, y, numberPaint)
+        val wordsX = x + numberPaint.measureText(number)
+        canvas.drawText(words, wordsX, y, paint)
+        return wordsX + paint.measureText(words)
     }
 
     private fun drawGoals(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
@@ -221,15 +248,15 @@ class AdaptiveMatrixEngine {
         val g = gridGeometry(size.width, size.height, settings, matrix.columns, matrix.rows, GAP_RATIO)
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
         val detail = detailPaint(size)
-        canvas.drawText(matrix.title, g.left, g.headingY(size.height, .055f), title)
-        canvas.drawText(matrix.detail, g.left, g.headingY(size.height, .03f), detail)
+        canvas.drawText(matrix.title, g.left, size.height * (g.adjustedTop - .055f), title)
+        canvas.drawText(matrix.detail, g.left, size.height * (g.adjustedTop - .03f), detail)
 
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = max(1.5f, g.cell * .12f) }
         matrix.cells.forEachIndexed { index, date ->
             if (date == null) return@forEachIndexed
             val x = g.left + (index % matrix.columns) * (g.cell + g.gap)
-            val y = g.top + (index / matrix.columns) * g.rowPitch
+            val y = g.top + (index / matrix.columns) * (g.cell + g.gap)
             val rect = RectF(x, y, x + g.cell, y + g.cell)
             when (val state = GoalDays.dayState(date, goals, today)) {
                 is DayState.Achieved -> drawTierShape(canvas, rect, state.tier, fill)

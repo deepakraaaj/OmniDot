@@ -97,25 +97,30 @@ class AdaptiveMatrixEngineTest {
     }
 
     @Test
-    fun `height stretch spreads rows apart without changing column spacing`() {
-        val normal = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .5f), columns = 15, rows = 25)
-        val tall = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .5f, heightStretch = 1.6f), columns = 15, rows = 25)
-        assertEquals(normal.gap, normal.rowGap, 0.001f)
-        assertEquals(.5f, tall.gap / tall.cell, 0.001f)
-        assertTrue(tall.gridHeight(25) > normal.gridHeight(25))
-        assertTrue(tall.top + tall.gridHeight(25) < 2400f)
+    fun `shorter height wraps the year into fewer, longer rows`() {
+        val today = LocalDate.of(2026, 10, 12)
+        val normal = engine.stateFor(OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS), today)
+        val short = engine.stateFor(OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS, heightStretch = .5f), today)
+        val tall = engine.stateFor(OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS, heightStretch = 2f), today)
+        assertEquals(21 to 18, normal.columns to normal.rows)
+        assertEquals(42 to 9, short.columns to short.rows)
+        assertTrue(tall.columns < normal.columns && tall.rows > normal.rows)
+        listOf(normal, short, tall).forEach { assertTrue(it.columns * it.rows >= it.total) }
     }
 
     @Test
-    fun `squashing height never overlaps rows`() {
-        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .2f, heightStretch = .5f), columns = 15, rows = 25)
-        assertEquals(0f, g.rowGap, 0.001f)
+    fun `life in weeks reflows too and never drops below five columns`() {
+        val state = engine.stateFor(OmniDotPreferences(preset = MatrixPreset.LIFE_IN_WEEKS, heightStretch = .5f), LocalDate.of(2026, 1, 1))
+        assertEquals(104 to 40, state.columns to state.rows)
+        assertEquals(5, engine.reflowColumns(7, 365, 2f))
     }
 
     @Test
-    fun `maximum height stretch keeps the grid on screen`() {
-        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(heightStretch = 2f, matrixScale = 1.6f), columns = 52, rows = 80)
-        assertTrue(g.top >= 0f)
-        assertTrue(g.top + g.gridHeight(80) <= 2400f)
+    fun `tallest reflow still spans the full width`() {
+        val settings = OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS, heightStretch = 2f)
+        val state = engine.fitToWidth(engine.stateFor(settings, LocalDate.of(2026, 10, 12)), 1080, 2400, settings)
+        val g = engine.gridGeometry(1080, 2400, settings, state.columns, state.rows)
+        assertEquals(1080 * .85f, state.columns * g.cell + (state.columns - 1) * g.gap, 1f)
+        assertTrue(g.top + state.rows * g.cell + (state.rows - 1) * g.gap <= 2400 * .92f + 1f)
     }
 }

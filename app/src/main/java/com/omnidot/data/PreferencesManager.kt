@@ -36,7 +36,7 @@ data class OmniDotPreferences(
     val labelPosition: LabelPosition = LabelPosition.BELOW,
     /** Gap between dots as a fraction of the dot size. */
     val dotSpacing: Float = .55f,
-    /** Vertical stretch of the dot grid: >1 spreads rows apart, <1 packs them tighter. */
+    /** Height of the dot grid: >1 wraps into more rows (fewer dots per row), <1 into fewer rows. */
     val heightStretch: Float = 1f,
     val automaticUpdates: Boolean = true,
     val verticalOffset: Float = 0f,
