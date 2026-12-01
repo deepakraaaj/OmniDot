@@ -8,9 +8,9 @@ object GoalListOps {
 
     fun remove(list: List<Goal>, id: String): List<Goal> = list.filterNot { it.id == id }
 
-    fun setCheckIn(list: List<Goal>, id: String, date: LocalDate, done: Boolean, today: LocalDate): List<Goal> =
-        list.map { if (it.id == id) it.withCheckIn(date, done, today) else it }
+    fun setCheckIn(list: List<Goal>, id: String, date: LocalDate, done: Boolean, today: LocalDate, at: Long = System.currentTimeMillis()): List<Goal> =
+        list.map { if (it.id == id) it.withCheckIn(date, done, today, at) else it }
 
-    fun toggle(list: List<Goal>, id: String, date: LocalDate, today: LocalDate): List<Goal> =
-        list.map { if (it.id == id) it.toggle(date, today) else it }
+    fun toggle(list: List<Goal>, id: String, date: LocalDate, today: LocalDate, at: Long = System.currentTimeMillis()): List<Goal> =
+        list.map { if (it.id == id) it.toggle(date, today, at) else it }
 }

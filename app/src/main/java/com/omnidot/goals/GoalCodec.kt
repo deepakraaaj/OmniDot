@@ -16,6 +16,10 @@ object GoalCodec {
                 g.endDate?.let { put("end", it.toString()) }
                 put("checkIns", JSONArray(g.checkIns.sorted().map { it.toString() }))
                 put("archived", g.archived)
+                g.color?.let { put("color", it) }
+                if (g.checkInAt.isNotEmpty()) {
+                    put("checkInAt", JSONObject().apply { g.checkInAt.toSortedMap().forEach { (d, t) -> put(d.toString(), t) } })
+                }
             })
         }
     }.toString()
@@ -29,6 +33,13 @@ object GoalCodec {
         return (0 until array.length()).mapNotNull { index ->
             runCatching { decodeOne(array.getJSONObject(index)) }.getOrNull()
         }
+    }
+
+    private fun decodeTimes(times: JSONObject?): Map<LocalDate, Long> {
+        if (times == null) return emptyMap()
+        return times.keys().asSequence().mapNotNull { key ->
+            runCatching { LocalDate.parse(key) to times.getLong(key) }.getOrNull()
+        }.toMap()
     }
 
     private fun decodeOne(item: JSONObject): Goal? {
@@ -47,6 +58,8 @@ object GoalCodec {
                 .mapNotNull { runCatching { LocalDate.parse(checks.getString(it)) }.getOrNull() }
                 .toSet(),
             archived = item.optBoolean("archived", false),
+            color = if (item.has("color")) runCatching { item.getInt("color") }.getOrNull() else null,
+            checkInAt = decodeTimes(item.optJSONObject("checkInAt")),
         )
     }
 }

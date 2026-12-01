@@ -1,6 +1,8 @@
 package com.omnidot.goals
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -40,5 +42,24 @@ class GoalCodecTest {
         assertEquals(false, GoalCodec.isCorrupt(""))
         assertEquals(false, GoalCodec.isCorrupt("[]"))
         assertEquals(true, GoalCodec.isCorrupt("{broken"))
+    }
+
+    @Test
+    fun `colour and check-in times round trip`() {
+        val g = goal.copy(color = 0xFF6ED48A.toInt(), checkInAt = mapOf(LocalDate.of(2026, 10, 2) to 1764583200000L))
+        assertEquals(listOf(g), GoalCodec.decode(GoalCodec.encode(listOf(g))))
+    }
+
+    @Test
+    fun `old json without colour or times still loads`() {
+        val raw = """[{"id":"a","title":"Read","emoji":"📖","tier":"SMALL","start":"2026-11-01","checkIns":["2026-11-02"]}]"""
+        val g = GoalCodec.decode(raw).single()
+        assertNull(g.color); assertTrue(g.checkInAt.isEmpty()); assertEquals(setOf(LocalDate.of(2026, 11, 2)), g.checkIns)
+    }
+
+    @Test
+    fun `bad check-in time entries are skipped`() {
+        val raw = """[{"id":"a","title":"Read","tier":"SMALL","start":"2026-11-01","checkInAt":{"2026-11-02":5,"oops":6,"2026-11-03":"x"}}]"""
+        assertEquals(mapOf(LocalDate.of(2026, 11, 2) to 5L), GoalCodec.decode(raw).single().checkInAt)
     }
 }

@@ -1,6 +1,8 @@
 package com.omnidot.goals
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -31,5 +33,18 @@ class GoalListOpsTest {
         assertTrue(done[1].checkIns.isEmpty())
         assertTrue(GoalListOps.toggle(done, "a", today, today)[0].checkIns.isEmpty())
         assertEquals(listOf(b), GoalListOps.remove(done, "a"))
+    }
+
+    @Test
+    fun `checking in records the time and undoing clears it`() {
+        val on = GoalListOps.setCheckIn(listOf(a), "a", today, true, today, at = 42L).single()
+        assertEquals(42L, on.checkInAt[today])
+        val off = GoalListOps.setCheckIn(listOf(on), "a", today, false, today, at = 99L).single()
+        assertFalse(today in off.checkIns); assertNull(off.checkInAt[today])
+    }
+
+    @Test
+    fun `toggle records the time`() {
+        assertEquals(7L, GoalListOps.toggle(listOf(a), "a", today, today, at = 7L).single().checkInAt[today])
     }
 }

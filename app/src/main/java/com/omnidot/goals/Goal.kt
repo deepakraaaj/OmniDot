@@ -21,17 +21,20 @@ data class Goal(
     val endDate: LocalDate?,
     val checkIns: Set<LocalDate>,
     val archived: Boolean = false,
+    val color: Int? = null,
+    val checkInAt: Map<LocalDate, Long> = emptyMap(),
 ) {
     fun activeOn(date: LocalDate): Boolean =
         !archived && !date.isBefore(startDate) && (endDate == null || !date.isAfter(endDate))
 
     fun canCheckIn(date: LocalDate, today: LocalDate): Boolean = activeOn(date) && !date.isAfter(today)
 
-    fun toggle(date: LocalDate, today: LocalDate): Goal =
-        withCheckIn(date, date !in checkIns, today)
+    fun toggle(date: LocalDate, today: LocalDate, at: Long = System.currentTimeMillis()): Goal =
+        withCheckIn(date, date !in checkIns, today, at)
 
-    fun withCheckIn(date: LocalDate, done: Boolean, today: LocalDate): Goal {
+    fun withCheckIn(date: LocalDate, done: Boolean, today: LocalDate, at: Long = System.currentTimeMillis()): Goal {
         if (!canCheckIn(date, today)) return this
-        return copy(checkIns = if (done) checkIns + date else checkIns - date)
+        return if (done) copy(checkIns = checkIns + date, checkInAt = checkInAt + (date to at))
+        else copy(checkIns = checkIns - date, checkInAt = checkInAt - date)
     }
 }

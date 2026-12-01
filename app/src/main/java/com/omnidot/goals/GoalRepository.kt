@@ -19,10 +19,10 @@ class GoalRepository(private val context: Context) {
     suspend fun current(): List<Goal> = goals.first()
     suspend fun save(goal: Goal) = update { GoalListOps.upsert(it, goal) }
     suspend fun delete(id: String) = update { GoalListOps.remove(it, id) }
-    suspend fun toggle(id: String, date: LocalDate, today: LocalDate = LocalDate.now()) =
-        update { GoalListOps.toggle(it, id, date, today) }
-    suspend fun setCheckIn(id: String, date: LocalDate, done: Boolean, today: LocalDate = LocalDate.now()) =
-        update { GoalListOps.setCheckIn(it, id, date, done, today) }
+    suspend fun toggle(id: String, date: LocalDate, today: LocalDate = LocalDate.now(), at: Long = System.currentTimeMillis()) =
+        update { GoalListOps.toggle(it, id, date, today, at) }
+    suspend fun setCheckIn(id: String, date: LocalDate, done: Boolean, today: LocalDate = LocalDate.now(), at: Long = System.currentTimeMillis()) =
+        update { GoalListOps.setCheckIn(it, id, date, done, today, at) }
 
     private suspend fun update(transform: (List<Goal>) -> List<Goal>) {
         context.goalDataStore.edit { values ->
