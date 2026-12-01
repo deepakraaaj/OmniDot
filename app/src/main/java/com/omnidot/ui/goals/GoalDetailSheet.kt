@@ -25,6 +25,7 @@ import java.util.Locale
 @Composable
 fun GoalDetailSheet(
     goal: Goal,
+    color: Int,
     onDismiss: () -> Unit,
     onToggle: (LocalDate) -> Unit,
     onEdit: () -> Unit,
@@ -41,7 +42,7 @@ fun GoalDetailSheet(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(goal.title, style = MaterialTheme.typography.titleLarge)
-                    Text("$done of $elapsed days · 🔥 ${GoalDays.currentStreak(goal, today)} in a row",
+                    Text("$done of $elapsed days",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TierShape(goal.tier, 16.dp)
@@ -66,7 +67,7 @@ fun GoalDetailSheet(
                                 val enabled = goal.canCheckIn(date, today)
                                 Box(
                                     Modifier.fillMaxSize().clip(CircleShape)
-                                        .then(if (checked) Modifier.background(goal.tier.color()) else Modifier)
+                                        .then(if (checked) Modifier.background(androidx.compose.ui.graphics.Color(color)) else Modifier)
                                         .then(if (date == today && !checked) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
                                         .clickable(enabled = enabled) { onToggle(date) },
                                     contentAlignment = Alignment.Center,

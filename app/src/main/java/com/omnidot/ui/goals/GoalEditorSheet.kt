@@ -13,7 +13,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.omnidot.goals.EmojiInput
 import com.omnidot.goals.Goal
+import com.omnidot.goals.GoalPalette
 import com.omnidot.goals.GoalTier
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -23,12 +31,18 @@ private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GoalEditorSheet(initial: Goal?, onDismiss: () -> Unit, onSave: (Goal) -> Unit) {
+fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, onSave: (Goal) -> Unit) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var tier by remember { mutableStateOf(initial?.tier ?: GoalTier.SMALL) }
     var emoji by remember { mutableStateOf(initial?.emoji ?: tier.defaultEmoji) }
     var start by remember { mutableStateOf(initial?.startDate ?: LocalDate.now()) }
+    var color by remember {
+        mutableStateOf(
+            if (initial != null) GoalPalette.colorOf(initial, goals.indexOfFirst { it.id == initial.id })
+            else GoalPalette.nextFree(goals.mapIndexed { i, g -> g.copy(color = GoalPalette.colorOf(g, i)) })
+        )
+    }
     var end by remember { mutableStateOf(initial?.endDate) }
 
     fun pick(current: LocalDate, min: LocalDate?, onPicked: (LocalDate) -> Unit) {
@@ -65,6 +79,18 @@ fun GoalEditorSheet(initial: Goal?, onDismiss: () -> Unit, onSave: (Goal) -> Uni
                     }
                 }
             }
+            Text("Colour", style = MaterialTheme.typography.labelLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                GoalPalette.colors.forEach { c ->
+                    val selected = c == color
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape)
+                            .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                            .selectable(selected = selected, role = Role.RadioButton) { color = c }
+                            .padding(5.dp).clip(CircleShape).background(Color(c)),
+                    )
+                }
+            }
             OutlinedButton(onClick = { pick(start, null) { start = it; if (end?.isBefore(it) == true) end = it } }, modifier = Modifier.fillMaxWidth()) {
                 Text("Starts ${start.format(dateFormat)}")
             }
@@ -77,7 +103,7 @@ fun GoalEditorSheet(initial: Goal?, onDismiss: () -> Unit, onSave: (Goal) -> Uni
             Button(
                 onClick = {
                     onSave((initial ?: Goal(UUID.randomUUID().toString(), "", "", tier, start, null, emptySet()))
-                        .copy(title = title.trim(), emoji = emoji.ifBlank { tier.defaultEmoji }, tier = tier, startDate = start, endDate = end))
+                        .copy(title = title.trim(), emoji = emoji.ifBlank { tier.defaultEmoji }, tier = tier, startDate = start, endDate = end, color = color))
                 },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
