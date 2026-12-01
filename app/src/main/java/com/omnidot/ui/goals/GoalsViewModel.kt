@@ -7,6 +7,7 @@ import com.omnidot.core.DotShape
 import com.omnidot.core.LabelPosition
 import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
+import com.omnidot.core.MatrixSyncPolicy
 import com.omnidot.core.MatrixSyncWorker
 import com.omnidot.core.WallpaperRefresher
 import com.omnidot.data.OmniDotPreferences
@@ -78,7 +79,11 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setFutureColor(color: Int) = edit { prefs.setFutureColor(color) }
     fun setAutomaticUpdates(enabled: Boolean) = viewModelScope.launch {
         prefs.setAutomaticUpdates(enabled)
-        if (enabled) MatrixSyncWorker.scheduleNext(getApplication()) else MatrixSyncWorker.cancel(getApplication())
+        when {
+            enabled -> MatrixSyncWorker.scheduleNext(getApplication())
+            // A placed widget keeps the midnight chain alive.
+            !MatrixSyncPolicy.shouldChain(false, WidgetRefresher.placedCount(getApplication())) -> MatrixSyncWorker.cancel(getApplication())
+        }
     }
 
     fun apply() = viewModelScope.launch {

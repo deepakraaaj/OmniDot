@@ -27,3 +27,17 @@ data class WidgetModel(val fill: DayFill?, val title: String, val line: String, 
             if (title.length <= LABEL_MAX) title else title.take(LABEL_MAX) + "…"
     }
 }
+
+sealed interface ChipSlot {
+    data class Chip(val goal: WidgetGoal) : ChipSlot
+    data class More(val count: Int) : ChipSlot
+}
+
+/** Lays [goals] out in rows of [perRow], at most [maxRows] rows. When they do not all fit, the last slot says how many are left. */
+fun chipRows(goals: List<WidgetGoal>, maxRows: Int, perRow: Int): List<List<ChipSlot>> {
+    val capacity = maxRows.coerceAtLeast(0) * perRow
+    if (capacity == 0) return emptyList()
+    val slots: List<ChipSlot> = if (goals.size <= capacity) goals.map { ChipSlot.Chip(it) }
+    else goals.take(capacity - 1).map { ChipSlot.Chip(it) } + ChipSlot.More(goals.size - (capacity - 1))
+    return slots.chunked(perRow)
+}

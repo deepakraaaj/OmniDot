@@ -23,7 +23,13 @@ class MatrixSyncWorker(
         WidgetRefresher.refresh(applicationContext)
         val preferences = PreferencesManager(applicationContext)
         val settings = preferences.current()
-        if (!settings.automaticUpdates) return Result.success()
+        if (!settings.automaticUpdates) {
+            // Lock updates are off, but a placed widget still needs tomorrow's rollover.
+            if (MatrixSyncPolicy.shouldChain(false, WidgetRefresher.placedCount(applicationContext))) {
+                scheduleNext(applicationContext, policy = ExistingWorkPolicy.APPEND_OR_REPLACE)
+            }
+            return Result.success()
+        }
 
         try {
             WallpaperRefresher.refreshIfEnabled(applicationContext)
