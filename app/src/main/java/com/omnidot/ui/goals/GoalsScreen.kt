@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,8 +30,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalPalette
-import com.omnidot.goals.VesselCopy
-import com.omnidot.ui.vessel.DayVessel
 import com.omnidot.ui.components.SectionHeader
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -64,22 +61,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                 Text("Mark the days you showed up. Your lock screen keeps count.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item {
-                val fill = GoalDays.dayFill(today, goals, today)
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (fill == null) {
-                        Text(VesselCopy.emptyState(active.isNotEmpty()), style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 24.dp))
-                    } else {
-                        DayVessel(fill, prefs.vesselShape, prefs.profileVariant, Modifier.height(240.dp))
-                        Spacer(Modifier.height(8.dp))
-                        Text(VesselCopy.count(fill), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-                        Text(VesselCopy.line(fill), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    }
-                }
-            }
+            item { ProgressCard(goals, active.isNotEmpty(), today, prefs.vesselShape, prefs.profileVariant) }
             if (todays.isNotEmpty()) {
                 item { SectionHeader("Today") }
                 items(todays, key = { "today-${it.id}" }) { goal ->
