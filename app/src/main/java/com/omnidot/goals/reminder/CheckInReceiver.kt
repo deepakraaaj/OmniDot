@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.omnidot.core.WallpaperRefresher
 import com.omnidot.goals.GoalRepository
+import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,6 +25,7 @@ class CheckInReceiver : BroadcastReceiver() {
             try {
                 GoalRepository(context).setCheckIn(goalId, day, done = true)
                 runCatching { WallpaperRefresher.refreshIfEnabled(context) }
+                WidgetRefresher.refresh(context)
             } finally {
                 pending.finish()
             }

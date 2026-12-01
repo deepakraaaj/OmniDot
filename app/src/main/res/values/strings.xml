@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">OmniDot</string>
+    <string name="widget_day_vessel_description">Today\'s vessel. Tap a goal to check it in.</string>
 </resources>
-

@@ -16,6 +16,7 @@ import com.omnidot.goals.GoalRepository
 import com.omnidot.goals.reminder.CheckInReminderWorker
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
+import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -93,5 +94,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun edit(block: suspend () -> Unit) = viewModelScope.launch { block(); _applyStatus.value = ApplyStatus.Idle }
 
-    private suspend fun refresh() { runCatching { WallpaperRefresher.refreshIfEnabled(getApplication()) } }
+    private suspend fun refresh() {
+        runCatching { WallpaperRefresher.refreshIfEnabled(getApplication()) }
+        WidgetRefresher.refresh(getApplication())
+    }
 }

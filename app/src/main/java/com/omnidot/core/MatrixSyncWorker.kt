@@ -8,6 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.omnidot.data.PreferencesManager
+import com.omnidot.widget.WidgetRefresher
 import java.time.Duration
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
@@ -18,6 +19,8 @@ class MatrixSyncWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
+        // Before the automaticUpdates check: the widget rolls over to the new day even with lock updates off.
+        WidgetRefresher.refresh(applicationContext)
         val preferences = PreferencesManager(applicationContext)
         val settings = preferences.current()
         if (!settings.automaticUpdates) return Result.success()
