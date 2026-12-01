@@ -15,6 +15,8 @@ import com.omnidot.core.DotShape
 import com.omnidot.core.LabelPosition
 import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
+import com.omnidot.vessel.ProfileVariant
+import com.omnidot.vessel.VesselShape
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -48,6 +50,8 @@ data class OmniDotPreferences(
     val reminderMinuteOfDay: Int = 21 * 60,
     val voiceStyle: VoiceStyle = VoiceStyle.CALM,
     val reminderLastNotifiedDay: Long? = null,
+    val vesselShape: VesselShape = VesselShape.CIRCLE,
+    val profileVariant: ProfileVariant = ProfileVariant.NEUTRAL,
 )
 
 class PreferencesManager(private val context: Context) {
@@ -71,6 +75,8 @@ class PreferencesManager(private val context: Context) {
         val labelPosition = stringPreferencesKey("label_position")
         val dotSpacing = floatPreferencesKey("dot_spacing")
         val heightStretch = floatPreferencesKey("height_stretch")
+        val vesselShape = stringPreferencesKey("vessel_shape")
+        val profileVariant = stringPreferencesKey("profile_variant")
     }
 
     val preferences: Flow<OmniDotPreferences> = context.omniDotDataStore.data.map { values ->
@@ -95,6 +101,8 @@ class PreferencesManager(private val context: Context) {
             reminderMinuteOfDay = (values[Keys.reminderMinute] ?: defaults.reminderMinuteOfDay).coerceIn(0, 1439),
             voiceStyle = VoiceStyle.fromStored(values[Keys.voiceStyle]),
             reminderLastNotifiedDay = values[Keys.reminderLastNotified],
+            vesselShape = VesselShape.fromStored(values[Keys.vesselShape]),
+            profileVariant = ProfileVariant.fromStored(values[Keys.profileVariant]),
         )
     }
 
@@ -112,6 +120,8 @@ class PreferencesManager(private val context: Context) {
     suspend fun setLabelPosition(position: LabelPosition) = edit { it[Keys.labelPosition] = position.name }
     suspend fun setDotSpacing(spacing: Float) = edit { it[Keys.dotSpacing] = spacing.coerceIn(.1f, 1.2f) }
     suspend fun setHeightStretch(stretch: Float) = edit { it[Keys.heightStretch] = stretch.coerceIn(.5f, 2f) }
+    suspend fun setVesselShape(shape: VesselShape) = edit { it[Keys.vesselShape] = shape.name }
+    suspend fun setProfileVariant(variant: ProfileVariant) = edit { it[Keys.profileVariant] = variant.name }
     suspend fun setLockPeriod(period: LockPeriod) = edit { it[Keys.lockPeriod] = period.name }
     suspend fun setWallpaperEnabled(enabled: Boolean) = edit { it[Keys.wallpaperEnabled] = enabled }
     suspend fun setReminder(enabled: Boolean) = edit { it[Keys.reminderEnabled] = enabled }

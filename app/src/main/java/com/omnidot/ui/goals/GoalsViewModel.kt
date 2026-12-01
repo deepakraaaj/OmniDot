@@ -14,6 +14,8 @@ import com.omnidot.data.PreferencesManager
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalRepository
 import com.omnidot.goals.reminder.CheckInReminderWorker
+import com.omnidot.vessel.ProfileVariant
+import com.omnidot.vessel.VesselShape
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,6 +70,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setLabelPosition(position: LabelPosition) = edit { prefs.setLabelPosition(position) }
     fun setDotSpacing(spacing: Float) = edit { prefs.setDotSpacing(spacing) }
     fun setHeightStretch(stretch: Float) = edit { prefs.setHeightStretch(stretch) }
+    fun setVesselShape(shape: VesselShape) = edit { prefs.setVesselShape(shape); refresh() }
+    fun setProfileVariant(variant: ProfileVariant) = edit { prefs.setProfileVariant(variant); refresh() }
     fun setPastColor(color: Int) = edit { prefs.setAccentColor(color) }
     fun setTodayColor(color: Int) = edit { prefs.setTodayColor(color) }
     fun setFutureColor(color: Int) = edit { prefs.setFutureColor(color) }

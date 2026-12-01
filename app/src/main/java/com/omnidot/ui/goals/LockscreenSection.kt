@@ -4,7 +4,10 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,7 +28,12 @@ import com.omnidot.core.LabelPosition
 import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
 import com.omnidot.data.OmniDotPreferences
+import com.omnidot.goals.DayFill
 import com.omnidot.goals.Goal
+import com.omnidot.goals.GoalPalette
+import com.omnidot.ui.vessel.DayVessel
+import com.omnidot.vessel.ProfileVariant
+import com.omnidot.vessel.VesselShape
 import com.omnidot.ui.components.PhonePreview
 import com.omnidot.ui.components.SectionHeader
 import com.omnidot.ui.components.SurfaceCard
@@ -51,6 +59,10 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
     preview?.let { PhonePreview(it) }
     Spacer(Modifier.height(16.dp))
     SurfaceCard {
+        if (prefs.preset == MatrixPreset.GOALS) {
+            ShapePicker(prefs.vesselShape, prefs.profileVariant, vm::setVesselShape, vm::setProfileVariant)
+            Spacer(Modifier.height(8.dp))
+        }
         Dropdown("Show", MatrixPreset.entries, prefs.preset, { it.title }, vm::setPreset)
         if (prefs.preset == MatrixPreset.GOALS) Dropdown("Period", LockPeriod.entries, prefs.lockPeriod, { it.label }, vm::setPeriod)
         if (prefs.preset == MatrixPreset.LIFE_IN_WEEKS) {
@@ -132,6 +144,48 @@ private fun ColorChoice(label: String, options: List<Int>, selected: Int, onSele
                         this.selected = isSelected
                     },
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShapePicker(
+    shape: VesselShape,
+    variant: ProfileVariant,
+    onShape: (VesselShape) -> Unit,
+    onVariant: (ProfileVariant) -> Unit,
+) {
+    val sample = remember { DayFill(LocalDate.now(), 4, listOf(GoalPalette.colors[0], GoalPalette.colors[1])) }
+    Text("Day shape", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 8.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        VesselShape.entries.forEach { option ->
+            val isSelected = option == shape
+            val outline = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(if (isSelected) 3.dp else 1.dp, outline, RoundedCornerShape(10.dp))
+                    .clickable { onShape(option) }
+                    .padding(4.dp)
+                    .semantics {
+                        contentDescription = "${option.label} day shape"
+                        this.selected = isSelected
+                    },
+            ) {
+                DayVessel(sample, option, variant, Modifier.size(48.dp), animated = false)
+            }
+        }
+    }
+    if (shape == VesselShape.PROFILE) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            ProfileVariant.entries.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = option == variant,
+                    onClick = { onVariant(option) },
+                    shape = SegmentedButtonDefaults.itemShape(index, ProfileVariant.entries.size),
+                ) { Text(option.label) }
+            }
         }
     }
 }
