@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -19,7 +20,11 @@ import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalTier
 import com.omnidot.goals.GoalsMatrix
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
@@ -303,21 +308,30 @@ class AdaptiveMatrixEngine {
 
     private fun RectF.inset(by: Float) = RectF(left + by, top + by, right - by, bottom - by)
 
-    suspend fun applyToLockscreen(context: Context, settings: OmniDotPreferences, goals: List<Goal>) = withContext(Dispatchers.IO) {
-        val wallpaperManager = WallpaperManager.getInstance(context)
-        check(wallpaperManager.isWallpaperSupported) { "Wallpapers are disabled on this device" }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            check(wallpaperManager.isSetWallpaperAllowed) { "Wallpaper changes are blocked by device policy" }
-        }
-        // desiredMinimumWidth commonly describes a horizontally scrolling *home-screen*
-        // wallpaper (often 2x the panel width). FLAG_LOCK needs the physical panel bounds;
-        // using the former causes OEM lock screens to crop the matrix in half.
-        val displaySize = physicalDisplaySize(context)
-        val bitmap = render(displaySize, settings, goals)
-        try {
-            wallpaperManager.setBitmap(bitmap, null, true, WallpaperManager.FLAG_LOCK)
-        } finally {
-            bitmap.recycle()
+    suspend fun applyToLockscreen(context: Context, settings: OmniDotPreferences, goals: List<Goal>) = writeLock.withLock {
+        withContext(Dispatchers.IO) {
+            val wallpaperManager = WallpaperManager.getInstance(context)
+            check(wallpaperManager.isWallpaperSupported) { "Wallpapers are disabled on this device" }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                check(wallpaperManager.isSetWallpaperAllowed) { "Wallpaper changes are blocked by device policy" }
+            }
+            // desiredMinimumWidth commonly describes a horizontally scrolling *home-screen*
+            // wallpaper (often 2x the panel width). FLAG_LOCK needs the physical panel bounds;
+            // using the former causes OEM lock screens to crop the matrix in half.
+            val displaySize = physicalDisplaySize(context)
+            // Encode fully before touching the system file. setBitmap streams PNG compression
+            // straight into it, so an overlapping write or a process kill mid-encode leaves a
+            // truncated PNG that the lock screen draws as the top rows over black.
+            val png = render(displaySize, settings, goals).let { bitmap ->
+                try {
+                    ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+            val fullFrame = Rect(0, 0, displaySize.width, displaySize.height)
+            val id = wallpaperManager.setStream(ByteArrayInputStream(png), fullFrame, true, WallpaperManager.FLAG_LOCK)
+            check(id != 0) { "The lock screen rejected the wallpaper" }
         }
     }
 
@@ -334,6 +348,8 @@ class AdaptiveMatrixEngine {
     }
 
     companion object {
+        /** One wallpaper write at a time across the process: goal toggles, Apply, workers and receivers all set it. */
+        private val writeLock = Mutex()
         private const val GAP_RATIO = .42f
         private const val BACKGROUND = 0xFF121417.toInt()
         private const val INACTIVE = -14_277_082 // #FF262626
