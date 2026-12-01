@@ -35,6 +35,9 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
     // Geometry for the last box drawn into.
     private val lastBox = RectF()
+    private var lastToday = false
+    private val area = RectF() // where the shape is fitted, inside the halo and dot margins
+    private var dotR = 0f
     private val matrix = Matrix()
     private val body = Path()
     private val details = unitDetails.map { Path() }
@@ -63,7 +66,8 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         today: Boolean = false,
     ) {
         if (box.width() <= 0f || box.height() <= 0f) return
-        fit(box)
+        fit(box, today)
+        if (scale <= 0f) return
         val shapeH = unitH * scale
         val lineW = max(1f, shapeH * 0.007f)
         val glow = frame.glow.coerceIn(0f, 1f)
@@ -76,8 +80,10 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         fill.color = style.empty
         canvas.drawPaint(fill)
         val surfaceY = table.levelY(frame.level)
-        if (active > 0 && colors.isNotEmpty() && frame.level > 0.003f) {
-            drawLiquid(canvas, colors, active, frame, surfaceY, style.detailed, lineW)
+        // Until the pour lands, the new colour (last) is still falling and the old top keeps the wave.
+        val layers = if (frame.pour?.landed == false) colors.dropLast(1) else colors
+        if (active > 0 && layers.isNotEmpty() && frame.level > 0.003f) {
+            drawLiquid(canvas, layers, active, frame, surfaceY, style.detailed, lineW)
         }
         if (glow > 0.01f) drawInnerLight(canvas, glow)
         if (style.detailed) {
@@ -96,22 +102,27 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         frame.pour?.let { drawPour(canvas, box, it, surfaceY, shapeH) }
 
         if (today) {
-            val r = (shapeH * 0.04f).coerceIn(1.5f, 6f)
             fill.shader = null
             fill.color = style.todayMarker
-            canvas.drawCircle(box.centerX(), box.bottom + r * 2f, r, fill)
+            canvas.drawCircle(area.centerX(), area.bottom + dotR * 1.5f, dotR, fill)
         }
     }
 
     private fun px(ux: Float) = cx + (ux - 0.5f) * scale
     private fun py(uy: Float) = cy + (uy - 0.5f) * scale
 
-    private fun fit(box: RectF) {
-        if (box == lastBox && scale > 0f) return
+    // The shape always sits inside a margin wide enough for the full halo, glowing or not, so it
+    // never changes size when the day fills; on today a strip below it is kept for the dot.
+    private fun fit(box: RectF, today: Boolean) {
+        if (box == lastBox && today == lastToday && scale > 0f) return
         lastBox.set(box)
-        scale = min(box.width() / unitW, box.height() / unitH)
-        cx = box.centerX()
-        cy = box.centerY()
+        lastToday = today
+        val halo = HALO_BLUR * box.height()
+        dotR = (box.height() * 0.03f).coerceIn(1.5f, 6f)
+        area.set(box.left + halo, box.top + halo, box.right - halo, box.bottom - halo - if (today) dotR * 3f else 0f)
+        scale = max(0f, min(area.width() / unitW, area.height() / unitH))
+        cx = area.centerX()
+        cy = area.centerY()
         matrix.setScale(scale, scale)
         matrix.postTranslate(cx - 0.5f * scale, cy - 0.5f * scale)
         unitBody.transform(matrix, body)
@@ -191,7 +202,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
     // Warm light behind the shape: an elliptical radial gradient fitted to the shape's bounds.
     private fun drawHalo(canvas: Canvas, box: RectF, glow: Float) {
-        val blur = 0.12f * box.height() * glow
+        val blur = HALO_BLUR * box.height() * glow
         val rx = unitW * scale / 2f + blur
         val ry = unitH * scale / 2f + blur
         val edge = (unitH * scale / 2f) / ry
@@ -248,7 +259,10 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private companion object {
         const val HALO = 0xFFD9A8 // colour only; alpha added per draw
         const val INNER_LIGHT = 0xFFECC8
-        const val WAVE_K = 12.8f // radians per unit of shape height, as in the mockup
+        const val HALO_BLUR = 0.12f // halo reach as a fraction of the box height
+        // Wave frequency in radians per unit-box unit; x is divided by the pixel scale before it is
+        // applied. 12.8 matches the mockup's 0.06 rad per path unit over its 214-unit-tall shape.
+        const val WAVE_K = 12.8f
     }
 }
 

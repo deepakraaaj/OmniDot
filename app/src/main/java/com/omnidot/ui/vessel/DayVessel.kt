@@ -22,6 +22,7 @@ import com.omnidot.vessel.VesselMotion
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselShape
 import com.omnidot.vessel.VesselStyle
+import java.time.LocalDate
 
 /** A day drawn as [shape] filling with its goal colours. A colour added to the end of [fill] pours in. */
 @Composable
@@ -38,15 +39,16 @@ fun DayVessel(
     }
     val painter = remember(shape, variant) { VesselPainter(shape, variant) }
     val motion = remember { VesselMotion(fill?.fraction ?: 0f) }
-    val shown = remember { ShownColors(fill?.colors.orEmpty()) }
+    val shown = remember { ShownColors(fill?.date, fill?.colors.orEmpty()) }
     var frame by remember { mutableStateOf(VesselFrame(level = fill?.fraction ?: 0f)) }
 
     LaunchedEffect(fill, animated, reducedMotion) {
         val colors = fill?.colors.orEmpty()
         val previous = shown.colors
         val poured = colors.lastOrNull()?.takeIf {
-            colors.size == previous.size + 1 && colors.subList(0, previous.size) == previous
+            fill?.date == shown.date && colors.size == previous.size + 1 && colors.subList(0, previous.size) == previous
         }
+        shown.date = fill?.date
         shown.colors = colors
         motion.target(fill?.fraction ?: 0f, poured)
         if (!animated || reducedMotion) {
@@ -73,5 +75,5 @@ fun DayVessel(
     }
 }
 
-/** The colours last handed to the motion, to tell a new check-in from any other change. */
-private class ShownColors(var colors: List<Int>)
+/** The day and colours last handed to the motion, to tell a new check-in from any other change. */
+private class ShownColors(var date: LocalDate?, var colors: List<Int>)

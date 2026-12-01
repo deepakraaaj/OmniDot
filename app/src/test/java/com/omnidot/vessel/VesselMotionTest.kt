@@ -47,4 +47,12 @@ class VesselMotionTest {
         val b = m.step(.6f, false).waveAmp
         assertEquals(.006f + (a - .006f) / 2f, b, 1e-4f)
     }
+
+    @Test fun `pour lands when the level starts rising`() {
+        val m = VesselMotion(0f); m.target(.25f, pouring = 7)
+        val before = m.step(.2f, false)
+        assertTrue(!before.pour!!.landed); assertEquals(0f, before.level, 1e-6f)
+        val after = m.step(.1f, false)
+        assertTrue(after.pour!!.landed); assertTrue(after.level > 0f)
+    }
 }

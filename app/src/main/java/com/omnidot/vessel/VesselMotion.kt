@@ -5,8 +5,14 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
+private const val POUR_SECONDS = 0.8f
+private const val RISE_DELAY = 0.25f
+
 /** A colour stream falling into the vessel; [progress] runs 0..1 over the pour. */
-data class Pour(val color: Int, val progress: Float)
+data class Pour(val color: Int, val progress: Float) {
+    /** True once the stream has reached the surface and the level has started to rise. */
+    val landed: Boolean get() = progress >= RISE_DELAY / POUR_SECONDS
+}
 
 /** A rising bubble, in unit-box coordinates. */
 data class Bubble(val x: Float, val y: Float, val r: Float)
@@ -108,8 +114,6 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
         const val SPLASH_AMP = 0.03f
         const val WAVE_HALF_LIFE = 0.6f
         const val WAVE_SPEED = 2f
-        const val POUR_SECONDS = 0.8f
-        const val RISE_DELAY = 0.25f
         const val FULL_LEVEL = 0.98f
         const val MAX_BUBBLES = 40
     }
