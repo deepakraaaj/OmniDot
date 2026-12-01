@@ -126,10 +126,21 @@ class AdaptiveMatrixEngineTest {
         assertTrue(g.top + state.rows * g.cell + (state.rows - 1) * g.gap <= 2400 * .92f + 1f)
     }
 
-    private fun goalsGeometry(period: LockPeriod): Pair<AdaptiveMatrixEngine.GridGeometry, Int> {
+    private fun goalsGeometry(
+        period: LockPeriod,
+        width: Int = 1080,
+        height: Int = 2400,
+        verticalOffset: Float = 0f,
+        matrixScale: Float = 1f,
+    ): Pair<AdaptiveMatrixEngine.GridGeometry, Int> {
         val matrix = GoalsMatrix.build(emptyList(), period, LocalDate.of(2026, 12, 1))
-        val settings = OmniDotPreferences(preset = MatrixPreset.GOALS, lockPeriod = period)
-        return engine.gridGeometry(1080, 2400, settings, matrix.columns, matrix.rows, .42f) to matrix.rows
+        val settings = OmniDotPreferences(
+            preset = MatrixPreset.GOALS,
+            lockPeriod = period,
+            verticalOffset = verticalOffset,
+            matrixScale = matrixScale,
+        )
+        return engine.gridGeometry(width, height, settings, matrix.columns, matrix.rows, .42f) to matrix.rows
     }
 
     @Test
@@ -148,5 +159,27 @@ class AdaptiveMatrixEngineTest {
     fun `no today vessel for this year`() {
         val (g, rows) = goalsGeometry(LockPeriod.THIS_YEAR)
         assertNull(engine.todayVesselBox(1080, 2400, g, rows, LockPeriod.THIS_YEAR))
+    }
+
+    @Test
+    fun `today vessel never overlaps the grid or leaves the screen at extreme settings`() {
+        data class Case(val period: LockPeriod, val vo: Float, val scale: Float, val w: Int = 1080, val h: Int = 2400)
+        val cases = listOf(
+            Case(LockPeriod.LAST_12_WEEKS, .15f, 1f),
+            Case(LockPeriod.THIS_MONTH, 0f, 1.6f),
+            Case(LockPeriod.THIS_MONTH, .15f, 1.6f),
+            Case(LockPeriod.LAST_12_WEEKS, .15f, 1.6f),
+            Case(LockPeriod.THIS_MONTH, 0f, 1f, 1080, 1920),
+            Case(LockPeriod.LAST_12_WEEKS, 0f, 1f, 1080, 1920),
+        )
+        for (c in cases) {
+            val (g, rows) = goalsGeometry(c.period, c.w, c.h, c.vo, c.scale)
+            val box = engine.todayVesselBox(c.w, c.h, g, rows, c.period) ?: continue
+            val gridBottom = g.top + rows * (g.cell + g.gap) - g.gap
+            assertTrue("$c top", box.top > gridBottom)
+            assertTrue("$c left", box.left >= 0f)
+            assertTrue("$c right", box.right <= c.w)
+            assertTrue("$c bottom", box.bottom <= c.h)
+        }
     }
 }

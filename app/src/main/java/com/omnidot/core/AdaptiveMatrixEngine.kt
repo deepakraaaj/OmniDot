@@ -256,7 +256,11 @@ class AdaptiveMatrixEngine {
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
         val detail = detailPaint(size)
         canvas.drawText(matrix.title, g.left, size.height * (g.adjustedTop - .055f), title)
-        canvas.drawText(matrix.detail, g.left, size.height * (g.adjustedTop - .03f), detail)
+        val box = todayVesselBox(size.width, size.height, g, matrix.rows, settings.lockPeriod)
+        val todayFill = GoalDays.dayFill(today, goals, today)
+        // With no room for the today vessel, today's count joins the detail line instead.
+        val detailText = if (box == null && todayFill != null) "${matrix.detail} · ${VesselCopy.count(todayFill)}" else matrix.detail
+        drawFitted(canvas, detailText, g.left, size.height * (g.adjustedTop - .03f), size.width * .95f - g.left, detail)
 
         val painter = VesselPainter(settings.vesselShape, settings.profileVariant)
         val small = VesselStyle(detailed = false)
@@ -273,9 +277,9 @@ class AdaptiveMatrixEngine {
             }
         }
 
-        val box = todayVesselBox(size.width, size.height, g, matrix.rows, settings.lockPeriod) ?: return
+        if (box == null) return
         val rect = RectF(box.left, box.top, box.right, box.bottom)
-        val fill = GoalDays.dayFill(today, goals, today)
+        val fill = todayFill
         drawDay(canvas, painter, rect, fill, VesselStyle(detailed = true), today = true)
         val textX = rect.right + size.width * .04f
         val maxWidth = size.width * .95f - textX
@@ -296,24 +300,29 @@ class AdaptiveMatrixEngine {
 
     /** Draws [text] at [paint]'s size, shrunk just enough to fit in [maxWidth]. */
     private fun drawFitted(canvas: Canvas, text: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
+        val room = maxWidth.coerceAtLeast(1f)
         val width = paint.measureText(text)
-        val fitted = if (width <= maxWidth || width <= 0f) paint else Paint(paint).apply { textSize = paint.textSize * maxWidth / width }
+        val fitted = if (width <= room) paint else Paint(paint).apply { textSize = paint.textSize * room / width }
         canvas.drawText(text, x, y, fitted)
     }
 
     data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
     /**
-     * Where today's large vessel goes: under the grid, left-aligned with it, 0.11 of the screen
-     * wide and kept on screen. The year grid fills the space, so it has none.
+     * Where today's large vessel goes: under the grid, left-aligned with it (kept on screen),
+     * 0.11 of the screen wide, shrunk when the room above the gesture area is short. Null when
+     * there is no room for a readable vessel, and for the year grid, which fills the space.
      */
     internal fun todayVesselBox(width: Int, height: Int, grid: GridGeometry, rows: Int, period: LockPeriod): Box? {
         if (period == LockPeriod.THIS_YEAR) return null
-        val boxWidth = width * TODAY_VESSEL_WIDTH
-        val boxHeight = boxWidth * TODAY_VESSEL_ASPECT
         val gridBottom = grid.top + rows * (grid.cell + grid.gap) - grid.gap
-        val top = min(gridBottom + max(grid.gap, height * .02f), height - boxHeight)
-        return Box(grid.left, top, grid.left + boxWidth, top + boxHeight)
+        val top = gridBottom + max(grid.gap, height * .02f)
+        val boxHeight = min(width * TODAY_VESSEL_WIDTH * TODAY_VESSEL_ASPECT, height * TODAY_VESSEL_FLOOR - top)
+        val boxWidth = boxHeight / TODAY_VESSEL_ASPECT
+        if (boxWidth < width * TODAY_VESSEL_MIN_WIDTH) return null
+        val margin = width * .04f
+        val left = grid.left.coerceIn(margin, width - boxWidth - margin)
+        return Box(left, top, left + boxWidth, top + boxHeight)
     }
 
     private fun RectF.inset(by: Float) = RectF(left + by, top + by, right - by, bottom - by)
@@ -366,5 +375,7 @@ class AdaptiveMatrixEngine {
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B
         private const val TODAY_VESSEL_WIDTH = .11f
         private const val TODAY_VESSEL_ASPECT = 1.25f
+        private const val TODAY_VESSEL_MIN_WIDTH = .05f
+        private const val TODAY_VESSEL_FLOOR = .96f // keep clear of the gesture bar and lock shortcuts
     }
 }
