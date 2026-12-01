@@ -36,10 +36,10 @@ object VesselOutlines {
         "M60 232C66 218 72 206 74 196L54 190C64 182 60 168 54 150C46 124 44 96 52 74" +
             "C62 44 94 24 128 24C160 24 180 46 184 72" + FACE
 
-    // Fuller back of hair falling to the nape.
+    // Hair falling past the nape in a soft wave, a rounded bun on the upper back, a fringe at the brow.
     private const val FEMALE =
-        "M68 232C62 214 50 198 46 172C40 140 40 100 52 74" +
-            "C62 44 94 24 128 24C160 24 180 46 184 72" + FACE
+        "M70 232C62 220 58 210 60 198C46 190 38 172 40 152C42 132 42 112 46 96" +
+            "C30 88 22 68 30 52C36 40 52 38 62 46C76 32 100 24 128 24C158 22 176 36 180 52C182 58 183 64 184 72" + FACE
 
     private const val EAR = "M112 112C100 112 98 130 104 142C108 150 116 148 116 142"
 
