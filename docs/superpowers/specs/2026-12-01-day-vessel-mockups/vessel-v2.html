@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vessel prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#EEF1F6;--soft:rgba(238,241,246,.66);--faint:rgba(238,241,246,.38);--page:#1B2030}
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1200px 700px at 30% 0%,#27304a,var(--page));color:var(--ink);min-height:100vh;
+       font-family:"Bricolage Grotesque",system-ui,sans-serif;display:flex;gap:56px;justify-content:center;align-items:flex-start;
+       padding:40px 16px;flex-wrap:wrap}
+
+  /* phone */
+  .phone{width:360px;height:780px;border-radius:46px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 8px #0c0f17,0 0 0 9px #3a4156,0 40px 80px -20px #000a;transition:background 1.2s}
+  .phone[data-time=morning]{background:linear-gradient(180deg,#2E3A6B 0%,#7A5F8F 52%,#E8A07E 100%)}
+  .phone[data-time=day]{background:linear-gradient(180deg,#1D5D86 0%,#3E8DB0 55%,#9CCFD8 100%)}
+  .phone[data-time=night]{background:
+      radial-gradient(1.2px 1.2px at 40px 60px,#fff9,transparent),radial-gradient(1px 1px at 210px 40px,#fff8,transparent),
+      radial-gradient(1.4px 1.4px at 300px 120px,#fffa,transparent),radial-gradient(1px 1px at 120px 150px,#fff6,transparent),
+      radial-gradient(1px 1px at 260px 210px,#fff7,transparent),
+      linear-gradient(180deg,#070B1F 0%,#141B3D 60%,#232A55 100%)}
+  .screen{position:absolute;inset:0;padding:54px 24px 22px;display:flex;flex-direction:column}
+  .when{font-size:14px;color:var(--soft);letter-spacing:.01em}
+  .head{font-size:40px;line-height:1.02;font-weight:650;letter-spacing:-.025em;margin-top:6px;font-variation-settings:"opsz" 96;min-height:41px}
+  .sub{font-size:15px;color:var(--soft);margin-top:8px;min-height:20px}
+  .stage{position:relative;height:290px;margin:6px -24px 0}
+  #vessel{width:100%;height:100%;display:block}
+  .ring{position:absolute;left:50%;top:50%;width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;
+        border:2px solid #fff;opacity:0;pointer-events:none}
+  .phone.burst .ring{animation:ring 1.1s ease-out}
+  @keyframes ring{0%{transform:scale(.6);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+
+  .goals{list-style:none;padding:0;margin-top:4px}
+  .goal{display:flex;align-items:center;gap:14px;padding:11px 4px;border-bottom:1px solid rgba(255,255,255,.09);cursor:pointer;
+        user-select:none;-webkit-tap-highlight-color:transparent;border-radius:6px}
+  .goal:last-child{border-bottom:0}
+  .goal:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .goal .e{font-size:20px;width:26px;text-align:center}
+  .goal .t{flex:1;font-size:16.5px;transition:color .3s}
+  .goal.done .t{color:var(--soft)}
+  .goal svg{width:16px;height:20px;transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
+  .goal svg path{stroke-width:1.6;transition:fill .3s}
+  .goal.done svg{transform:scale(1.15)}
+  .goal:active{transform:scale(.985)}
+
+  .week{display:flex;justify-content:space-between;margin-top:auto;padding-top:10px}
+  .day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--faint)}
+  .day canvas{width:30px;height:38px}
+  .day.today{color:var(--ink)}
+
+  /* side column */
+  .side{width:380px;max-width:100%;display:flex;flex-direction:column;gap:28px;padding-top:8px}
+  .side h1{font-size:26px;font-weight:600;letter-spacing:-.015em;line-height:1.15}
+  .side p{color:var(--soft);font-size:15.5px;line-height:1.5;max-width:60ch}
+  .times{display:flex;gap:6px;background:rgba(255,255,255,.06);padding:5px;border-radius:999px;width:max-content}
+  .times button{font:inherit;font-size:14px;color:var(--soft);background:none;border:0;padding:8px 16px;border-radius:999px;cursor:pointer}
+  .times button[aria-pressed=true]{background:var(--ink);color:#1B2030}
+  .home{border-radius:28px;padding:22px;background:linear-gradient(160deg,#3b3f6e,#5d4a79 55%,#a86f7d);position:relative}
+  .widget{display:flex;gap:14px;align-items:center;border-radius:26px;padding:12px 16px 12px 8px;
+          background:rgba(255,255,255,.14);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.18)}
+  #wv{width:104px;height:128px;flex:none}
+  .wcount{font-size:22px;font-weight:650;letter-spacing:-.02em}
+  .wlist{list-style:none;padding:0;margin-top:6px}
+  .wlist li{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer;color:var(--ink)}
+  .wlist li.done{color:var(--soft)}
+  .wlist svg{width:10px;height:13px}
+  .cap{font-size:13.5px;color:var(--soft);margin-top:10px}
+  ul.notes{padding-left:18px;color:var(--soft);font-size:15px;line-height:1.55}
+  ul.notes li{margin-bottom:6px}
+  @media (prefers-reduced-motion:reduce){.phone.burst .ring{animation:none}}
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone" data-time="night">
+  <div class="screen">
+    <div class="when" id="when">Tuesday night</div>
+    <div class="head" id="head"></div>
+    <div class="sub" id="sub"></div>
+    <div class="stage"><canvas id="vessel"></canvas><div class="ring"></div></div>
+    <ul class="goals" id="goals"></ul>
+    <div class="week" id="week"></div>
+  </div>
+</div>
+
+<div class="side">
+  <div>
+    <h1>Tap a goal. Watch it pour in.</h1>
+    <p style="margin-top:10px">This one is live. Tap the goals on the phone or on the widget, tap a finished one again to take it back out, and fill all four.</p>
+  </div>
+  <div>
+    <div class="times" role="group" aria-label="Time of day">
+      <button data-t="morning" aria-pressed="false">Morning</button>
+      <button data-t="day" aria-pressed="false">Afternoon</button>
+      <button data-t="night" aria-pressed="true">Night</button>
+    </div>
+    <p class="cap">The sky behind the vessel follows your real day, so the screen never looks the same twice.</p>
+  </div>
+  <div>
+    <div class="home">
+      <div class="widget">
+        <canvas id="wv"></canvas>
+        <div><div class="wcount" id="wcount"></div><ul class="wlist" id="wlist"></ul></div>
+      </div>
+    </div>
+    <p class="cap">Home-screen widget. One tap marks a goal done without opening the app.</p>
+  </div>
+  <ul class="notes">
+    <li>Each goal pours its own colour, and every goal fills the same amount.</li>
+    <li>A half-full day still shows up in the week strip. Nothing resets to zero.</li>
+    <li>Hold a goal to edit it.</li>
+  </ul>
+</div>
+
+<script>
+const goals=[
+  {id:'w',e:'💧',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',e:'📖',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',e:'🏃',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',e:'✍️',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+let poured=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const drop=c=>`<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M8 1.5C8 1.5 2 9 2 12.8a6 6 0 0 0 12 0C14 9 8 1.5 8 1.5z" fill="${c||'none'}" stroke="${c||'rgba(255,255,255,.55)'}"/></svg>`;
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=r.width*d;cv.height=r.height*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+
+function geom(W,H){const top=H*.06,bot=H*.95,w=Math.min(W*.62,H*.72),cx=W/2;
+  return{top,bot,lt:cx-w/2,rt:cx+w/2,lb:cx-w*.37,rb:cx+w*.37,r:w*.16,cx,w}}
+function vesselPath(g){const p=new Path2D();p.moveTo(g.lt,g.top);p.lineTo(g.lb,g.bot-g.r);p.quadraticCurveTo(g.lb,g.bot,g.lb+g.r,g.bot);
+  p.lineTo(g.rb-g.r,g.bot);p.quadraticCurveTo(g.rb,g.bot,g.rb,g.bot-g.r);p.lineTo(g.rt,g.top);return p}
+function surfaceY(x,surf,s){return surf+Math.sin(x*.035+s.t*2)*s.amp+Math.sin(x*.071-s.t*2.7)*s.amp*.45}
+
+function drawVessel(ctx,W,H,s){
+  ctx.clearRect(0,0,W,H);
+  const g=geom(W,H),open=vesselPath(g),closed=new Path2D(open);closed.closePath();
+  if(s.glow>.01){ctx.save();ctx.shadowColor=s.glowColor;ctx.shadowBlur=60*s.glow;ctx.globalAlpha=.9*s.glow;ctx.fillStyle=s.glowColor;ctx.fill(closed);ctx.restore()}
+  ctx.save();ctx.clip(closed);
+  const gb=ctx.createLinearGradient(g.lt,0,g.rt,0);gb.addColorStop(0,'rgba(255,255,255,.13)');gb.addColorStop(.5,'rgba(255,255,255,.03)');gb.addColorStop(1,'rgba(255,255,255,.10)');
+  ctx.fillStyle=gb;ctx.fillRect(0,0,W,H);
+  const cap=(g.bot-g.top)*.9,surf=g.bot-cap*s.level;
+  if(s.level>.004&&s.colors.length){
+    const lg=ctx.createLinearGradient(0,g.bot,0,g.bot-cap),n=s.n,b=Math.min(.04,.4/n);
+    s.colors.forEach((c,i)=>{lg.addColorStop(i?i/n+b:0,c);lg.addColorStop((i+1)/n-b,c)});
+    lg.addColorStop(1,s.colors[s.colors.length-1]);
+    const liquid=new Path2D();liquid.moveTo(0,H);for(let x=0;x<=W;x+=3)liquid.lineTo(x,surfaceY(x,surf,s));liquid.lineTo(W,H);liquid.closePath();
+    ctx.fillStyle=lg;ctx.fill(liquid);
+    const sh=ctx.createLinearGradient(g.lb-g.w*.1,0,g.rb+g.w*.1,0);sh.addColorStop(0,'rgba(0,0,30,.32)');sh.addColorStop(.32,'rgba(255,255,255,.10)');sh.addColorStop(.62,'rgba(0,0,0,0)');sh.addColorStop(1,'rgba(0,0,30,.34)');
+    ctx.fillStyle=sh;ctx.fill(liquid);
+    const dk=ctx.createLinearGradient(0,surf,0,g.bot);dk.addColorStop(0,'rgba(255,255,255,.22)');dk.addColorStop(.07,'rgba(255,255,255,0)');dk.addColorStop(1,'rgba(0,0,30,.28)');
+    ctx.fillStyle=dk;ctx.fill(liquid);
+    ctx.beginPath();for(let x=g.lt-4;x<=g.rt+4;x+=3)x===g.lt-4?ctx.moveTo(x,surfaceY(x,surf,s)):ctx.lineTo(x,surfaceY(x,surf,s));
+    ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.4;ctx.stroke();
+    (s.bubbles||[]).forEach(p=>{if(p.y>surf+6){ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1;ctx.stroke()}});
+  }
+  const sp=ctx.createLinearGradient(0,g.top,0,g.bot);sp.addColorStop(0,'rgba(255,255,255,0)');sp.addColorStop(.28,'rgba(255,255,255,.42)');sp.addColorStop(.85,'rgba(255,255,255,0)');
+  ctx.strokeStyle=sp;ctx.lineCap='round';ctx.lineWidth=Math.max(2,g.w*.035);ctx.beginPath();ctx.moveTo(g.lt+g.w*.11,g.top+H*.1);ctx.lineTo(g.lb+g.w*.07,g.bot-H*.18);ctx.stroke();
+  ctx.lineWidth=Math.max(1,g.w*.012);ctx.beginPath();ctx.moveTo(g.rt-g.w*.08,g.top+H*.14);ctx.lineTo(g.rt-g.w*.12,g.top+H*.3);ctx.strokeStyle='rgba(255,255,255,.3)';ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,.42)';ctx.lineWidth=Math.max(1.2,g.w*.014);ctx.lineJoin='round';ctx.stroke(open);
+  ctx.beginPath();ctx.ellipse(g.cx,g.top,g.w/2,Math.max(2,H*.016),0,0,7);ctx.strokeStyle='rgba(255,255,255,.32)';ctx.lineWidth=1.1;ctx.stroke();
+}
+
+/* main state */
+const main=setup(document.getElementById('vessel'));
+const wv=setup(document.getElementById('wv'));
+const st={level:poured.length/goals.length,target:poured.length/goals.length,t:0,energy:0,pour:null,bubbles:[],glow:0};
+const colorsNow=()=>poured.map(id=>goals.find(g=>g.id===id).c);
+
+function render(){
+  const k=poured.length,n=goals.length;
+  let h,s;
+  if(k===0){h='Empty glass';s='Tap a goal when it’s done and it pours in.'}
+  else if(k===n){h='Full';s='Every goal poured in today. See you tomorrow.'}
+  else{h=`${k} of ${n} poured`;s=n-k===1?'One more fills it to the top.':k*2>=n?'Half a glass still counts.':'Every drop counts.'}
+  document.getElementById('head').textContent=h;document.getElementById('sub').textContent=s;
+  document.getElementById('wcount').textContent=`${k} of ${n}`;
+  const row=(g,cls)=>`<li class="${cls}${poured.includes(g.id)?' done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${poured.includes(g.id)}">`;
+  document.getElementById('goals').innerHTML=goals.map(g=>`${row(g,'goal')}<span class="e">${g.e}</span><span class="t">${g.t}</span>${drop(poured.includes(g.id)&&g.c)}</li>`).join('');
+  document.getElementById('wlist').innerHTML=goals.map(g=>`${row(g,'')}${drop(poured.includes(g.id)&&g.c)}${g.s}</li>`).join('');
+}
+function toggle(id){
+  const g=goals.find(x=>x.id===id);
+  if(poured.includes(id)){poured=poured.filter(x=>x!==id);st.target=poured.length/goals.length;st.energy=Math.max(st.energy,.45)}
+  else{poured.push(id);st.pour={c:g.c,start:performance.now()};
+    setTimeout(()=>{st.target=poured.length/goals.length;st.energy=1;
+      if(poured.length===goals.length){const p=document.getElementById('phone');p.classList.remove('burst');void p.offsetWidth;p.classList.add('burst')}},reduce?0:260)}
+  render();
+}
+document.addEventListener('click',e=>{const li=e.target.closest('[data-id]');if(li)toggle(li.dataset.id)});
+document.addEventListener('keydown',e=>{const li=e.target.closest&&e.target.closest('[data-id]');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(li.dataset.id)}});
+
+/* time of day */
+const labels={morning:'Tuesday morning',day:'Tuesday afternoon',night:'Tuesday night'};
+document.querySelectorAll('.times button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.times button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  document.getElementById('phone').dataset.time=b.dataset.t;document.getElementById('when').textContent=labels[b.dataset.t]});
+
+/* week strip: last 6 days are sample history, today is live */
+const C={g:'#6ED48A',b:'#5FA8F0',a:'#F2B84B',p:'#B58CF0'};
+const hist=[[['g','b','a','p'],4],[['g','b'],4],[['g','b','a'],3],[['g'],4],[['b','g','p','a'],4],[['g','a','b'],4]];
+const names=['W','T','F','S','S','M','T'];
+const week=document.getElementById('week');
+week.innerHTML=names.map((d,i)=>`<div class="day${i===6?' today':''}"><canvas></canvas>${d}</div>`).join('');
+const minis=[...week.querySelectorAll('canvas')].map(setup);
+hist.forEach(([cs,n],i)=>drawVessel(minis[i].c,minis[i].W,minis[i].H,{colors:cs.map(x=>C[x]),n,level:cs.length/n,t:0,amp:.4,glow:0}));
+
+render();
+function frame(now){
+  st.t=now/1000;
+  st.level+=(st.target-st.level)*(reduce?1:.045);
+  st.energy*=.975;
+  const amp=reduce?1:2.2+st.energy*9;
+  const full=poured.length===goals.length&&Math.abs(st.level-1)<.02;
+  st.glow+=((full?1:0)-st.glow)*.05;
+  const g=geom(main.W,main.H),surf=g.bot-(g.bot-g.top)*.9*st.level;
+  if(!reduce&&st.level>.05&&Math.random()<.05+st.energy*.6)st.bubbles.push({x:g.cx+(Math.random()-.5)*g.w*.55,y:g.bot-4,r:.8+Math.random()*2.4,v:.35+Math.random()*.9});
+  st.bubbles.forEach(p=>{p.y-=p.v;p.x+=Math.sin(p.y*.08)*.25});st.bubbles=st.bubbles.filter(p=>p.y>surf);
+  const cs=colorsNow(),top=cs[cs.length-1]||'#fff';
+  drawVessel(main.c,main.W,main.H,{colors:cs,n:goals.length,level:st.level,t:st.t,amp,bubbles:st.bubbles,glow:st.glow,glowColor:top});
+  if(st.pour&&!reduce){const p=(now-st.pour.start)/760;
+    if(p<1){const c=main.c,head=Math.min(1,p/.32),tail=Math.max(0,(p-.6)/.4),y0=tail*surf,y1=head*surf,x=g.cx+Math.sin(now/90)*1.2;
+      const sg=c.createLinearGradient(0,0,0,surf);sg.addColorStop(0,st.pour.c+'00');sg.addColorStop(.25,st.pour.c);sg.addColorStop(1,st.pour.c);
+      c.strokeStyle=sg;c.lineCap='round';c.lineWidth=7*(1-tail*.6);c.beginPath();c.moveTo(x,y0);c.lineTo(x,y1);c.stroke();
+      if(head>=1){for(let i=0;i<6;i++){const a=Math.PI*(1.15+i*.14),r=(p-.32)*60;c.beginPath();c.arc(x+Math.cos(a)*r,surf+Math.sin(a)*r*.7+(p-.32)*40*(p-.32)*4,2.2*(1-p),0,7);c.fillStyle=st.pour.c;c.fill()}}
+    }else st.pour=null}
+  drawVessel(wv.c,wv.W,wv.H,{colors:cs,n:goals.length,level:st.level,t:st.t,amp:reduce?.6:1.2+st.energy*4,glow:st.glow*.7,glowColor:top});
+  const today=minis[6];drawVessel(today.c,today.W,today.H,{colors:cs,n:goals.length,level:st.level,t:st.t,amp:.4,glow:0});
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

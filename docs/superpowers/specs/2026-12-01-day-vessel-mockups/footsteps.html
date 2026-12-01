@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One step at a time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,100&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#F3ECE4;--soft:rgba(243,236,228,.66);--faint:rgba(243,236,228,.4);--page:#15120F}
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1300px 760px at 50% -12%,#2c2520,var(--page));color:var(--ink);min-height:100vh;
+       font-family:"Figtree",system-ui,sans-serif;padding:40px 16px 64px;-webkit-font-smoothing:antialiased}
+  .serif{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .intro{max-width:1100px;margin:0 auto 32px}
+  .intro h1{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 96;font-size:34px;font-weight:400;letter-spacing:-.015em}
+  .intro p{color:var(--soft);font-size:15.5px;margin-top:8px;max-width:66ch;line-height:1.55}
+  .row{display:flex;gap:44px;justify-content:center;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+  figure{display:flex;flex-direction:column;align-items:center;gap:16px;width:330px;max-width:100%}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.55;width:100%}
+  figcaption b{color:var(--ink);font-weight:600;display:block;font-size:15.5px;margin-bottom:3px}
+  .phone{width:310px;height:660px;border-radius:44px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 7px #0d0b09,0 0 0 8px #3d3530,0 44px 80px -28px #000c}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+
+  /* lock screen */
+  .lock{background:radial-gradient(420px 300px at 50% 108%,#4a3428 0%,rgba(74,52,40,0) 70%),linear-gradient(180deg,#0E1117 0%,#17161c 55%,#231d1d 100%);
+        align-items:center;padding:46px 20px 26px}
+  .lock .date{font-size:15px;color:var(--soft)}
+  .lock .clock{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:80px;font-weight:300;letter-spacing:-.03em;line-height:1;margin-top:4px}
+  #lockpath{width:270px;height:392px;margin-top:10px}
+  .lock .today{margin-top:auto;font-size:14px;text-align:center;line-height:1.45}
+  .lock .today span{color:var(--soft);display:block}
+
+  /* home screen */
+  .home{background:linear-gradient(165deg,#3b3542 0%,#5d4a48 50%,#a07a5e 100%);padding:54px 16px 22px;gap:18px}
+  .w{border-radius:26px;background:rgba(22,17,14,.46);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,244,230,.13)}
+  .w4{display:flex;gap:8px;align-items:center;padding:12px 14px 12px 4px}
+  .w4 canvas{width:84px;height:118px;flex:none}
+  .wk{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100;font-size:25px;font-weight:450;letter-spacing:-.01em;line-height:1}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:4px}
+  .wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wl button{font:inherit;font-size:12.5px;color:var(--ink);background:rgba(255,244,230,.07);border:1px solid rgba(255,244,230,.18);
+             border-radius:999px;padding:4px 10px 4px 7px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s}
+  .wl button:hover{background:rgba(255,244,230,.14)}
+  .wl button.done{background:var(--c);border-color:transparent;color:#1b1511;font-weight:600}
+  .wl i{width:8px;height:8px;border-radius:50%;background:var(--c);display:block}
+  .wl button.done i{background:#1b1511;opacity:.35}
+  .w2{width:128px;height:128px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:default}
+  .w2 canvas{width:60px;height:86px}
+  .w2 div{font-size:14px;font-weight:600}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 0;justify-items:center;margin-top:auto}
+  .apps span{width:50px;height:50px;border-radius:16px;background:rgba(255,244,230,.15)}
+  .homerow{display:flex;gap:16px;align-items:flex-start}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.45;padding-top:10px}
+
+  /* app */
+  .app{background:radial-gradient(360px 260px at 50% 40%,#2d2520 0%,rgba(45,37,32,0) 75%),linear-gradient(180deg,#14110F 0%,#1b1714 100%);padding:44px 22px 18px}
+  .app .k{font-size:13.5px;color:var(--soft)}
+  .app .name{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 72;font-size:26px;font-weight:400;letter-spacing:-.01em;line-height:1.12;margin-top:4px;min-height:58px}
+  .app .stage{position:relative;height:250px;margin:0 -22px}
+  #foot{width:100%;height:100%}
+  .goals{list-style:none;padding:0}
+  .goals li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,244,230,.08);cursor:pointer;user-select:none;font-size:15px;border-radius:8px}
+  .goals li:last-child{border-bottom:0}
+  .goals li:focus-visible,.wl button:focus-visible{outline:2px solid #F3ECE4;outline-offset:2px}
+  .goals .dot{width:14px;height:14px;border-radius:50%;border:1.6px solid var(--c);transition:background .3s;flex:none}
+  .goals li.done .dot{background:var(--c)}
+  .goals li.done .t{color:var(--soft)}
+  .goals .t{flex:1}
+  .trail{margin-top:auto}
+  .trail .h{font-size:12.5px;color:var(--faint);display:flex;justify-content:space-between}
+  #trail{width:100%;height:60px;display:block}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>One step at a time</h1>
+  <p>Every day is a footprint, filling from heel to toe as your goals get done. Miss a day and it is just a lighter print; the walk carries on, because every life is made of steps and half a step is still forward. Tap goals in the widget or the app.</p>
+</div>
+
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">9:41</div>
+      <canvas id="lockpath" aria-label="Your walk over the last three weeks"></canvas>
+      <div class="today" id="locktoday"></div>
+    </div></div>
+    <figcaption><b>Lock screen</b>The last three weeks as one walk, oldest at the bottom, today at the top. Quiet days stay as faint prints in line. Redrawn only when you check in and at midnight.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w w4">
+        <canvas id="w4c"></canvas>
+        <div>
+          <div class="wk" id="w4k"></div>
+          <div class="wp" id="w4p"></div>
+          <div class="wl" id="w4l"></div>
+        </div>
+      </div>
+      <div class="homerow">
+        <div class="w w2"><canvas id="w2c"></canvas><div id="w2k"></div></div>
+        <p>Small size: just today's step. Tap it to open the app.</p>
+      </div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still picture and a button per goal. Tapping a goal redraws the picture once. Nothing moves, nothing runs in the background.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen app" id="app">
+      <div class="k" id="appk"></div>
+      <div class="name" id="appname" aria-live="polite"></div>
+      <div class="stage"><canvas id="foot" aria-hidden="true"></canvas></div>
+      <ul class="goals" id="goals"></ul>
+      <div class="trail"><div class="h"><span>This week</span><span id="walked"></span></div><canvas id="trail"></canvas></div>
+    </div></div>
+    <figcaption><b>In the app</b>Each goal pours its own colour into today's print, heel first. Finish all four and the toes fill, and the ground ripples like a firm step.</figcaption>
+  </figure>
+</div>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let done=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colorsNow=()=>done.map(id=>C[id]);
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+function rgba(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`}
+function shade(hex,k){const n=parseInt(hex.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;
+  const f=v=>Math.round(k<0?v*(1+k):v+(255-v)*k);return `rgb(${f(r)},${f(g)},${f(b)})`}
+
+/* ---------- the footprint (right foot, toes up; raw units, ~92 x 250) ---------- */
+const FOOT_CX=47,FOOT_CY=114,FOOT_H=250,BOT=238,TOP=-6,WIDE=1.16;
+const SOLE=(()=>{const p=new Path2D();
+  p.moveTo(48,238);
+  p.bezierCurveTo(68,238,79,224,79,202);
+  p.bezierCurveTo(79,174,82,142,87,110);
+  p.bezierCurveTo(91,82,93,58,85,44);
+  p.bezierCurveTo(76,28,54,21,32,23);
+  p.bezierCurveTo(14,25,6,44,8,68);
+  p.bezierCurveTo(10,94,27,118,29,148);
+  p.bezierCurveTo(31,176,18,190,20,208);
+  p.bezierCurveTo(22,228,32,238,48,238);
+  p.closePath();return p})();
+const TOES=[[21,7,10.5,12.5,-.12],[41,0,6.6,8.2,0],[56,4,6,7.2,.08],[69,13,5.4,6.4,.18],[80,25,4.8,5.6,.3]];
+const FOOT=(()=>{const p=new Path2D(SOLE);TOES.forEach(([x,y,rx,ry,a])=>{p.moveTo(x+rx*Math.cos(a),y+rx*Math.sin(a));p.ellipse(x,y,rx,ry,a,0,Math.PI*2)});return p})();
+
+/* draw one footprint.  x,y = centre in world, h = height in px, ang = rotation, left = mirror
+   s:{colors,n,level,t,amp,state:'today'|'missed'|'day',glow,alpha} */
+function drawFoot(ctx,x,y,h,ang,left,s){
+  const k=h/FOOT_H,px=1/k;              // px = one world pixel in raw units
+  if(s.glow>.01){ // soft halo, drawn in world space so it never clips to a box
+    ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale(.62,1);
+    const g=ctx.createRadialGradient(0,0,h*.08,0,0,h*.5);g.addColorStop(0,rgba(s.glowColor,.4*s.glow));g.addColorStop(.55,rgba(s.glowColor,.12*s.glow));g.addColorStop(1,rgba(s.glowColor,0));
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,h*.5,0,7);ctx.fill();ctx.restore()}
+  ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.scale((left?-k:k)*WIDE,k);ctx.translate(-FOOT_CX,-FOOT_CY);
+  ctx.globalAlpha=s.alpha??1;
+  const tiny=h<44;
+  // glow underneath (full day)
+  // the pressed impression
+  ctx.fillStyle=s.state==='missed'?'rgba(255,236,214,.045)':'rgba(255,236,214,.075)';ctx.fill(FOOT);
+  ctx.save();ctx.clip(FOOT);
+  if(!tiny){ // soft inner rim: the print is pressed into the ground
+    ctx.strokeStyle='rgba(0,0,0,.22)';ctx.lineWidth=9*px;ctx.stroke(FOOT);ctx.lineWidth=4*px;ctx.stroke(FOOT);}
+  const lv=s.level||0;
+  if(lv>.003&&s.colors.length){
+    const span=BOT-TOP+3,surf=BOT-span*Math.min(1,lv),n=s.n;
+    const lg=ctx.createLinearGradient(0,BOT,0,BOT-span),bl=tiny?.004:.02;
+    s.colors.forEach((c,i)=>{const a=i/n,b=(i+1)/n;
+      lg.addColorStop(Math.max(0,a+(i?bl:0)),shade(c,-.12));lg.addColorStop(Math.min(1,(a+b)/2),c);lg.addColorStop(Math.max(0,b-bl),shade(c,.12))});
+    lg.addColorStop(1,shade(s.colors[s.colors.length-1],.12));
+    const amp=(s.amp||0)*px,t=s.t||0;
+    const wy=xx=>surf+(amp?Math.sin(xx*.11+t*2.2)*amp+Math.sin(xx*.23-t*3.1)*amp*.4:0);
+    const liq=new Path2D();liq.moveTo(-10,BOT+10);for(let xx=-10;xx<=104;xx+=3)liq.lineTo(xx,wy(xx));liq.lineTo(104,BOT+10);liq.closePath();
+    ctx.fillStyle=lg;ctx.fill(liq);
+    // volume: darker at the rim, lit in the middle
+    const vg=ctx.createLinearGradient(0,0,94,0);
+    vg.addColorStop(0,'rgba(20,8,0,.34)');vg.addColorStop(.32,'rgba(255,255,255,.10)');vg.addColorStop(.55,'rgba(255,255,255,0)');vg.addColorStop(1,'rgba(20,8,0,.36)');
+    ctx.fillStyle=vg;ctx.fill(liq);
+    const hg=ctx.createLinearGradient(0,BOT,0,TOP);hg.addColorStop(0,'rgba(20,8,0,.22)');hg.addColorStop(.35,'rgba(20,8,0,0)');
+    ctx.fillStyle=hg;ctx.fill(liq);
+    if(!tiny){
+      ctx.save();ctx.clip(liq);ctx.strokeStyle='rgba(0,0,0,.18)';ctx.lineWidth=7*px;ctx.stroke(FOOT);ctx.restore();
+      // meniscus
+      if(lv<.995){ctx.beginPath();for(let xx=-10;xx<=104;xx+=3)xx===-10?ctx.moveTo(xx,wy(xx)):ctx.lineTo(xx,wy(xx));
+        ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=1.3*px;ctx.stroke();
+        ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=5*px;ctx.stroke();}
+      // glassy highlight along the inner arch
+      ctx.save();ctx.clip(liq);ctx.beginPath();ctx.moveTo(15,66);ctx.bezierCurveTo(17,92,32,116,35,146);
+      ctx.strokeStyle='rgba(255,255,255,.32)';ctx.lineCap='round';ctx.lineWidth=3.2*px;ctx.stroke();
+      ctx.beginPath();ctx.ellipse(40,212,10,5,-.2,0,7);ctx.fillStyle='rgba(255,255,255,.14)';ctx.fill();ctx.restore();
+    }
+  }
+  ctx.restore();
+  // rim of the print
+  const rim=s.state==='today'?'rgba(255,240,224,.62)':s.state==='missed'?'rgba(255,236,214,.2)':'rgba(255,236,214,.34)';
+  ctx.strokeStyle=rim;ctx.lineWidth=(s.state==='today'?1.4:1)*px*(tiny?1:1.2);ctx.lineJoin='round';ctx.stroke(FOOT);
+  ctx.restore();
+}
+
+/* ---------- sample history: 27 days before today ---------- */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const history=[];for(let i=0;i<27;i++){const k=rnd()<.13?0:Math.min(4,1+Math.floor(rnd()*4)+(rnd()<.3?1:0));
+  history.push([...goals.map(g=>g.id)].sort(()=>rnd()-.5).slice(0,k))}
+
+/* ---------- lock screen: a winding walk (static) ---------- */
+const L=setup(document.getElementById('lockpath'));
+function walkPoints(W,H,N){
+  const P=u=>({x:W/2+Math.sin(u*Math.PI*1.7+.5)*(W*.30),y:H-20-u*(H-50)});
+  const S=[],M=600;let acc=0,prev=P(0);S.push([0,0]);
+  for(let i=1;i<=M;i++){const p=P(i/M);acc+=Math.hypot(p.x-prev.x,p.y-prev.y);S.push([i/M,acc]);prev=p}
+  const out=[];
+  for(let j=0;j<N;j++){const target=acc*j/(N-1);let i=S.findIndex(s=>s[1]>=target);if(i<0)i=M;const u=S[i][0];
+    const a=P(Math.max(0,u-.004)),b=P(Math.min(1,u+.004)),dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+    out.push({...P(u),tx:dx/d,ty:dy/d})}
+  return out;
+}
+function drawLock(){
+  const c=L.c;c.clearRect(0,0,L.W,L.H);
+  const pts=walkPoints(L.W,L.H,21);
+  pts.forEach((p,i)=>{
+    const today=i===20,ids=today?done:history[i+6],left=(20-i)%2===1;
+    const off=(today?9:8)*(left?-1:1),x=p.x+(-p.ty)*off,y=p.y+p.tx*off,ang=Math.atan2(p.ty,p.tx)+Math.PI/2;
+    if(today){const g=c.createRadialGradient(x,y,2,x,y,30);g.addColorStop(0,'rgba(255,226,190,.16)');g.addColorStop(1,'rgba(255,226,190,0)');c.fillStyle=g;c.fillRect(x-32,y-32,64,64)}
+    drawFoot(c,x,y,today?44:31,ang,left,{colors:ids.map(id=>C[id]),n:4,level:ids.length/4,state:today?'today':ids.length?'day':'missed',
+      glow:today&&ids.length===4?.9:0,glowColor:C[ids[ids.length-1]]});
+  });
+  const k=done.length;
+  document.getElementById('locktoday').innerHTML=`Today, ${k} of 4 goals<span>${k===4?'A whole step. Well walked.':k?'Half a step is still forward.':'One goal is enough to step.'}</span>`;
+}
+
+/* ---------- widgets (static) ---------- */
+const W4=setup(document.getElementById('w4c')),W2=setup(document.getElementById('w2c'));
+function drawWidgets(){
+  const cs=colorsNow(),k=done.length,full=k===4;
+  [W4,W2].forEach((w,wi)=>{w.c.clearRect(0,0,w.W,w.H);
+    if(wi===0){const y=history[26];drawFoot(w.c,w.W*.3,w.H*.66,w.H*.5,-.1,true,{colors:y.map(id=>C[id]),n:4,level:y.length/4,state:'day',alpha:.55})}
+    drawFoot(w.c,wi?w.W/2:w.W*.64,wi?w.H/2:w.H*.47,w.H*(wi?.94:.84),wi?0:.08,false,{colors:cs,n:4,level:k/4,state:'today',glow:full?.8:0,glowColor:cs[cs.length-1]})});
+  document.getElementById('w4k').textContent=`${k} of 4 today`;
+  document.getElementById('w2k').textContent=`${k} of 4`;
+  document.getElementById('w4p').textContent=full?'A whole step today':k?'Still moving forward':'Tap a goal when it’s done';
+  document.getElementById('w4l').innerHTML=goals.map(g=>`<button style="--c:${g.c}" class="${done.includes(g.id)?'done':''}" data-id="${g.id}" aria-pressed="${done.includes(g.id)}"><i></i>${g.s}</button>`).join('');
+}
+
+/* ---------- app (animated) ---------- */
+const F=setup(document.getElementById('foot'));
+const titles=['A fresh step, waiting for you','One goal in. You’re moving.','Halfway, and still going forward','Nearly a whole step','A whole step today'];
+function drawApp(){
+  const k=done.length;
+  document.getElementById('appk').textContent=k===4?'All four done':`${k} of 4 goals done`;
+  document.getElementById('appname').textContent=titles[k];
+  document.getElementById('goals').innerHTML=goals.map(g=>`<li style="--c:${g.c}" class="${done.includes(g.id)?'done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${done.includes(g.id)}"><span class="dot"></span><span class="t">${g.t}</span></li>`).join('');
+  const walked=history.filter(h=>h.length).length+(k?1:0);
+  document.getElementById('walked').textContent=`${walked} steps on your walk`;
+}
+const T=setup(document.getElementById('trail'));
+function drawTrail(){
+  const c=T.c;c.clearRect(0,0,T.W,T.H);const days=[...history.slice(-6),done],n=days.length,gap=(T.W-30)/(n-1);
+  days.forEach((ids,i)=>{const today=i===n-1,left=(n-1-i)%2===1;
+    drawFoot(c,15+i*gap,T.H/2+(left?-8:8),today?40:34,Math.PI/2,left,{colors:ids.map(id=>C[id]),n:4,level:ids.length/4,state:today?'today':ids.length?'day':'missed'})});
+}
+
+const st={level:done.length/4,target:done.length/4,energy:0,glow:0,pour:null,ripples:[],drops:[]};
+function update(){drawLock();drawWidgets();drawApp();drawTrail()}
+function toggle(id){
+  const was=done.length;
+  if(done.includes(id)){done=done.filter(x=>x!==id);st.target=done.length/4;st.energy=Math.max(st.energy,.45)}
+  else{done.push(id);st.pour={c:C[id],start:performance.now()};setTimeout(()=>{st.target=done.length/4;st.energy=1},reduce?0:300)}
+  if(done.length===4&&was===3&&!reduce)setTimeout(()=>{const now=performance.now();st.ripples.push(now,now+260,now+520)},1300);
+  const f=document.activeElement&&document.activeElement.dataset?document.activeElement:null,fs=f&&f.dataset.id?(f.tagName==='LI'?'#goals':'#w4l')+' [data-id="'+f.dataset.id+'"]':null;
+  update();
+  if(fs)document.querySelector(fs)?.focus();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el)toggle(el.dataset.id)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('li[data-id]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(el.dataset.id)}});
+
+update();
+function frame(now){
+  const t=now/1000;
+  st.level+=(st.target-st.level)*(reduce?1:.045);st.energy*=.975;
+  const full=done.length===4&&Math.abs(st.level-1)<.02;st.glow+=((full?1:0)-st.glow)*(reduce?1:.05);
+  const c=F.c,W=F.W,H=F.H;c.clearRect(0,0,W,H);
+  const fh=226,cx=W/2+26,cy=H/2+2,k=fh/FOOT_H;
+  // ground ripples on a full day
+  st.ripples=st.ripples.filter(r0=>now-r0<1800);
+  st.ripples.forEach(r0=>{const p=(now-r0)/1800;if(p<0)return;c.beginPath();c.ellipse(cx,cy+40,40+p*150,14+p*52,0,0,7);
+    c.strokeStyle=`rgba(255,236,214,${.38*(1-p)})`;c.lineWidth=1.4;c.stroke()});
+  // yesterday, one stride behind
+  const y=history[26];
+  drawFoot(c,cx-84,cy+62,fh*.56,-.06,true,{colors:y.map(id=>C[id]),n:4,level:y.length/4,state:'day',alpha:.5});
+  const cs=colorsNow();
+  drawFoot(c,cx,cy,fh,.05,false,{colors:cs,n:4,level:st.level,t,amp:reduce?0:1.1+st.energy*5,state:'today',glow:st.glow,glowColor:cs[cs.length-1]||'#fff'});
+  // pour stream into the heel-to-toe line
+  if(st.pour&&!reduce){const p=(now-st.pour.start)/900;
+    if(p<1){const surfRaw=BOT-(BOT-TOP+3)*st.level,sx=cx+(52-FOOT_CX)*k+Math.sin(now/110)*.8,sy=cy+(surfRaw-FOOT_CY)*k;
+      const head=Math.min(1,p/.3),tail=Math.max(0,(p-.62)/.38),y0=tail*sy,y1=head*sy;
+      const sg=c.createLinearGradient(0,0,0,sy);sg.addColorStop(0,rgba(st.pour.c,0));sg.addColorStop(.25,rgba(st.pour.c,.95));sg.addColorStop(1,st.pour.c);
+      c.strokeStyle=sg;c.lineCap='round';c.lineWidth=5*(1-tail*.6);c.beginPath();c.moveTo(sx,y0);c.lineTo(sx,y1);c.stroke();
+      c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1.2;c.beginPath();c.moveTo(sx-1,y0);c.lineTo(sx-1,y1);c.stroke();
+      if(head>=1&&tail<1&&Math.random()<.5)st.drops.push({x:sx,y:sy,vx:(Math.random()-.5)*1.6,vy:-1.2-Math.random()*1.4,c:st.pour.c,life:1})}
+    else st.pour=null}
+  st.drops.forEach(d=>{d.x+=d.vx;d.y+=d.vy;d.vy+=.12;d.life-=.05});st.drops=st.drops.filter(d=>d.life>0);
+  st.drops.forEach(d=>{c.beginPath();c.arc(d.x,d.y,1.6,0,7);c.fillStyle=rgba(d.c,d.life);c.fill()});
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You, filling up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,100&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#F4ECE6;--soft:rgba(244,236,230,.66);--faint:rgba(244,236,230,.38);--page:#141117;--line:rgba(244,236,230,.1)}
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1200px 700px at 50% -8%,#2a2230,var(--page) 70%);color:var(--ink);min-height:100vh;
+       font-family:"Hanken Grotesk",system-ui,sans-serif;padding:40px 16px 64px;-webkit-font-smoothing:antialiased}
+  .serif{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .intro{max-width:1100px;margin:0 auto 34px}
+  .intro h1{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 96;font-size:34px;font-weight:400;letter-spacing:-.015em}
+  .intro p{color:var(--soft);font-size:15.5px;margin-top:8px;max-width:66ch;line-height:1.55}
+  .row{display:flex;gap:44px;justify-content:center;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+  figure{display:flex;flex-direction:column;align-items:center;gap:16px;width:330px;max-width:100%}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.55;width:100%;padding:0 4px}
+  figcaption b{color:var(--ink);font-weight:500;display:block;font-size:17px;margin-bottom:3px;font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .phone{width:310px;height:660px;border-radius:44px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 7px #0c0a0e,0 0 0 8px #3b3340,0 44px 80px -26px #000c}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid #FFE9D6;outline-offset:3px}
+
+  /* lock */
+  .lock{background:radial-gradient(420px 300px at 50% 108%,#3a2633 0%,transparent 70%),linear-gradient(180deg,#0D0B12 0%,#17121c 60%,#21171f 100%);align-items:center;padding:48px 24px 26px}
+  .lock .date{font-size:15px;color:var(--soft)}
+  .lock .clock{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:86px;font-weight:300;letter-spacing:-.035em;line-height:1;margin-top:4px}
+  .lock .gh{font-size:12.5px;color:var(--faint);margin-top:30px;align-self:flex-start;padding-left:4px}
+  #lockgrid{width:262px;height:272px;margin-top:8px}
+  .lock .todayrow{display:flex;align-items:center;gap:8px;margin-top:auto;width:100%;padding:0 6px}
+  #locktodayc{width:70px;height:80px;flex:none}
+  .lock .tt{font-size:14px;line-height:1.45}
+  .lock .tt span{display:block;color:var(--soft)}
+
+  /* home */
+  .home{background:radial-gradient(500px 400px at 85% 10%,#7a5266 0%,transparent 60%),linear-gradient(165deg,#2d2538 0%,#4a3446 55%,#8a5e5a 100%);padding:54px 16px 22px;gap:18px}
+  .w{border-radius:28px;background:rgba(20,15,22,.5);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,240,230,.12)}
+  .w4{display:flex;gap:8px;align-items:center;padding:14px 14px 14px 8px}
+  .w4 canvas{width:92px;height:112px;flex:none}
+  .wk{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100;font-size:25px;font-weight:450;letter-spacing:-.01em;line-height:1}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:4px}
+  .wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wl button{font-size:12.5px;background:rgba(255,240,230,.07);border:1px solid rgba(255,240,230,.16);
+             border-radius:999px;padding:4px 10px 4px 7px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s}
+  .wl button.done{background:var(--c);border-color:transparent;color:#1a1418;font-weight:600}
+  .wl i{width:8px;height:8px;border-radius:50%;background:var(--c);display:block}
+  .wl button.done i{background:#1a1418;opacity:.3}
+  .w2{width:132px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+  .w2 canvas{width:70px;height:82px}
+  .w2 div{font-size:14px;font-weight:500}
+  .homerow{display:flex;gap:16px;align-items:flex-start}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.5;padding-top:12px}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;justify-items:center;margin-top:auto}
+  .apps span{width:50px;height:50px;border-radius:17px;background:rgba(255,240,230,.13)}
+
+  /* app */
+  .app{background:radial-gradient(360px 300px at 50% 36%,#2b2030 0%,transparent 75%),linear-gradient(180deg,#110E14 0%,#18131b 100%);padding:46px 22px 18px}
+  .app .k{font-size:13.5px;color:var(--soft)}
+  .app .msg{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 48;font-size:25px;font-weight:400;letter-spacing:-.01em;line-height:1.15;margin-top:4px;min-height:58px}
+  .app .stage{position:relative;height:248px;margin:0 -22px}
+  #person{width:100%;height:100%}
+  .goals{list-style:none;padding:0}
+  .goals li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;font-size:15.5px;border-radius:6px}
+  .goals li:last-child{border:0}
+  .goals .dot{width:15px;height:15px;border-radius:50%;border:1.6px solid var(--c);transition:background .3s,box-shadow .3s;flex:none}
+  .goals li.done .dot{background:var(--c);box-shadow:0 0 10px -1px var(--c)}
+  .goals li.done .t{color:var(--soft)}
+  .week{margin-top:auto;padding-top:6px}
+  .week .h{font-size:12.5px;color:var(--faint);margin-bottom:4px}
+  .week .s{display:flex;justify-content:space-between}
+  .week canvas{width:34px;height:40px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>You, filling up</h1>
+  <p>Each day is a calm figure that fills with colour as you finish goals. A goal is something you put into yourself, so half done means half full of something good, and a full day makes the whole person glow. Tap goals in the widget or the app.</p>
+</div>
+
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">9:41</div>
+      <div class="gh">Your last five weeks</div>
+      <canvas id="lockgrid" aria-label="Last five weeks of days"></canvas>
+      <div class="todayrow"><canvas id="locktodayc"></canvas><div class="tt" id="locktoday"></div></div>
+    </div></div>
+    <figcaption><b>Lock screen</b>Five weeks of you, one small head and shoulders per day, so the shape still reads at 24 pixels. Today sits below in full. A still image, redrawn when you check in and at midnight.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w w4">
+        <canvas id="w4c"></canvas>
+        <div>
+          <div class="wk" id="w4k"></div>
+          <div class="wp" id="w4p"></div>
+          <div class="wl" id="w4l"></div>
+        </div>
+      </div>
+      <div class="homerow">
+        <div class="w w2" tabindex="0" role="img" id="w2"><canvas id="w2c"></canvas><div id="w2k"></div></div>
+        <p>Small size: just today's figure. Tap it to open the app.</p>
+      </div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still image and a button per goal. Tapping a goal redraws the figure once. Nothing animates and nothing runs in the background.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen app" id="app">
+      <div class="k" id="appk"></div>
+      <div class="msg" id="appmsg"></div>
+      <div class="stage"><canvas id="person"></canvas></div>
+      <ul class="goals" id="goals"></ul>
+      <div class="week"><div class="h">This week</div><div class="s" id="week"></div></div>
+    </div></div>
+    <figcaption><b>In the app</b>Tap a goal and its colour drifts in like a breath and settles as a new layer. The figure breathes slowly. Fill all four and the whole person lights up from the heart.</figcaption>
+  </figure>
+</div>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const N=goals.length,C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let poured=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colorsNow=()=>poured.map(id=>C[id]);
+const listNames=ids=>{const n=ids.map(id=>goals.find(g=>g.id===id).s);return n.length<2?n.join(''):n.slice(0,-1).join(', ')+' and '+n[n.length-1]};
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+
+/* ---------- shapes: right half as cubic segments, mirrored ---------- */
+function mirrored(w,start,segs,p=new Path2D()){
+  const m=x=>w-x;p.moveTo(start[0],start[1]);
+  segs.forEach(s=>p.bezierCurveTo(...s));
+  for(let i=segs.length-1;i>=0;i--){const s=segs[i],from=i?segs[i-1].slice(4):start;p.bezierCurveTo(m(s[2]),s[3],m(s[0]),s[1],m(from[0]),from[1])}
+  p.closePath();return p;
+}
+/* calm seated figure, 200 x 240 units */
+const SEATED=(()=>{const w=200,p=mirrored(w,[100,12],[
+  [115,12,126,24,126,40],     // crown to temple
+  [126,53,121,62,113,66],     // jaw
+  [110,68,110,73,111,77],     // neck
+  [115,82,127,86,138,92],     // shoulder slope
+  [150,99,157,110,157,125],   // shoulder
+  [157,142,160,154,165,165],  // upper arm
+  [170,174,177,182,184,190],  // forearm to knee
+  [193,199,194,214,184,222],  // knee
+  [168,233,128,234,100,233],  // base
+]);
+  /* arms drawn as soft inner contours rather than cut-outs */
+  const lines=new Path2D();
+  lines.moveTo(136,124);lines.bezierCurveTo(140,146,142,166,146,186);
+  lines.moveTo(64,124);lines.bezierCurveTo(60,146,58,166,54,186);
+  return{w,h:240,top:12,bot:234,path:p,outline:p,lines,heart:[100,118],rule:'nonzero'}})();
+/* head and shoulders mark for tiny sizes, 100 x 100 units */
+const BUST=(()=>{const w=100,p=new Path2D();
+  p.ellipse(50,26,19,21,0,0,Math.PI*2);
+  mirrored(w,[50,52],[
+    [56,52,59,53,61,55],
+    [66,59,80,61,88,67],
+    [95,73,97,84,97,99],
+    [80,100,64,100,50,100]],p);
+  return{w,h:100,top:5,bot:100,path:p,outline:p,heart:[50,72],rule:'nonzero'}})();
+
+/* ---------- draw one person into a box ----------
+   s:{shape,colors,level,t,amp,glow,motes,lw,breath,dim} */
+function drawPerson(ctx,x,y,W,H,s){
+  const S=s.shape,k=Math.min(W/S.w,H/S.h)*(s.breath||1),ox=x+(W-S.w*k)/2,oy=y+H-S.h*k;
+  const level=Math.max(0,Math.min(1,s.level)),span=S.bot-S.top,surf=S.bot-span*level;
+  const px=1/k; // one css pixel in shape units
+  ctx.save();ctx.translate(ox,oy);ctx.scale(k,k);
+  const [hx,hy]=S.heart;
+
+  /* outer aura on a full day */
+  if(s.glow>.01){
+    ctx.save();ctx.globalAlpha=.55*s.glow;
+    const ag=ctx.createRadialGradient(hx,hy,0,hx,hy,S.w*(s.aura||.6));
+    ag.addColorStop(0,'rgba(255,236,214,.55)');ag.addColorStop(.5,mix(s.colors,'.2'));ag.addColorStop(1,'rgba(255,236,214,0)');
+    ctx.fillStyle=ag;ctx.fillRect(hx-S.w,hy-S.w,S.w*2,S.w*2);ctx.restore();
+    ctx.save();ctx.shadowColor=`rgba(255,226,196,${.75*s.glow})`;ctx.shadowBlur=(s.aura?26:12)*k*s.glow+2;ctx.fillStyle=`rgba(255,226,196,${.25*s.glow})`;ctx.fill(S.path,S.rule);ctx.restore();
+  }
+
+  ctx.save();ctx.clip(S.path,S.rule);
+  /* empty body: warm frosted glass */
+  const eg=ctx.createLinearGradient(0,S.top,0,S.bot);
+  eg.addColorStop(0,`rgba(255,236,222,${s.dim?.07:.1})`);eg.addColorStop(1,`rgba(255,236,222,${s.dim?.03:.05})`);
+  ctx.fillStyle=eg;ctx.fill(S.path,S.rule);
+
+  if(level>.003&&s.colors.length){
+    const n=N,lg=ctx.createLinearGradient(0,S.bot,0,S.top),b=.03;
+    s.colors.forEach((c,i)=>{lg.addColorStop(i?Math.min(1,i/n+b):0,c);lg.addColorStop(Math.min(1,(i+1)/n-b),c)});
+    lg.addColorStop(1,s.colors[s.colors.length-1]);
+    const amp=s.amp||0,t=s.t||0,wy=xx=>surf+(amp?Math.sin(xx*.045+t*1.8)*amp+Math.sin(xx*.11-t*2.4)*amp*.4:0);
+    const liq=new Path2D();liq.moveTo(-10,S.h+10);for(let xx=-10;xx<=S.w+10;xx+=2)liq.lineTo(xx,wy(xx));liq.lineTo(S.w+10,S.h+10);liq.closePath();
+    ctx.fillStyle=lg;ctx.fill(liq);
+    /* volume: light from upper left, falling off to the rims */
+    const vg=ctx.createRadialGradient(hx-S.w*.16,hy-S.h*.12,S.w*.04,hx,hy+S.h*.12,S.w*.62);
+    vg.addColorStop(0,'rgba(255,255,255,.26)');vg.addColorStop(.5,'rgba(255,255,255,0)');vg.addColorStop(1,'rgba(30,8,30,.42)');
+    ctx.fillStyle=vg;ctx.fill(liq);
+    /* depth: deeper colour near the floor */
+    const dg=ctx.createLinearGradient(0,S.bot,0,S.bot-span*.35);dg.addColorStop(0,'rgba(25,6,25,.32)');dg.addColorStop(1,'rgba(25,6,25,0)');
+    ctx.fillStyle=dg;ctx.fill(liq);
+    /* meniscus band and surface line */
+    if(level<.995){
+      const mg=ctx.createLinearGradient(0,surf-2*px,0,surf+10*px);mg.addColorStop(0,'rgba(255,255,255,.35)');mg.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle=mg;ctx.fill(liq);
+      if(k*S.w>40){ctx.beginPath();for(let xx=-10;xx<=S.w+10;xx+=2)xx===-10?ctx.moveTo(xx,wy(xx)):ctx.lineTo(xx,wy(xx));
+        ctx.strokeStyle='rgba(255,250,240,.7)';ctx.lineWidth=1.1*px;ctx.stroke()}
+    }
+    (s.motes||[]).forEach(m=>{if(m.y>surf+3){ctx.beginPath();ctx.arc(m.x,m.y,m.r,0,7);ctx.fillStyle=`rgba(255,250,240,${m.a})`;ctx.fill()}});
+  }
+  /* inner light on a full day */
+  if(s.glow>.01){
+    ctx.globalCompositeOperation='screen';
+    const ig=ctx.createRadialGradient(hx,hy,0,hx,hy,S.w*.55);
+    ig.addColorStop(0,`rgba(255,246,232,${.85*s.glow})`);ig.addColorStop(.45,`rgba(255,236,214,${.3*s.glow})`);ig.addColorStop(1,'rgba(255,236,214,0)');
+    ctx.fillStyle=ig;ctx.fillRect(0,0,S.w,S.h);ctx.globalCompositeOperation='source-over';
+  }
+  if(S.lines&&k*S.w>60){ctx.lineCap='round';ctx.lineWidth=2.4*px;ctx.strokeStyle='rgba(28,10,30,.28)';ctx.stroke(S.lines);
+    ctx.save();ctx.translate(-1.2*px,0);ctx.lineWidth=1*px;ctx.strokeStyle=`rgba(255,244,232,${.16+(s.glow||0)*.2})`;ctx.stroke(S.lines);ctx.restore()}
+  /* soft inner rim, like skin catching light */
+  ctx.lineWidth=(k*S.w>40?5:3)*px;ctx.strokeStyle=`rgba(255,240,228,${.1+(s.glow||0)*.3})`;ctx.stroke(S.outline);
+  ctx.restore();
+  ctx.lineWidth=(s.lw||1)*px;ctx.lineJoin='round';ctx.strokeStyle=`rgba(255,236,222,${s.dim?.3:.42+(s.glow||0)*.35})`;ctx.stroke(S.outline);
+  ctx.restore();
+}
+function mix(cs,a){if(!cs.length)return `rgba(255,236,214,${a})`;let r=0,g=0,b=0;cs.forEach(c=>{r+=parseInt(c.slice(1,3),16);g+=parseInt(c.slice(3,5),16);b+=parseInt(c.slice(5,7),16)});const n=cs.length;return `rgba(${r/n|0},${g/n|0},${b/n|0},${a})`}
+
+/* ---------- sample history (a believable, mostly-good month) ---------- */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const history=[];for(let i=0;i<34;i++){const r=rnd(),k=r<.08?0:r<.22?1:r<.45?2:r<.72?3:4;
+  history.push([...goals.map(g=>g.id)].sort(()=>rnd()-.5).slice(0,k))}
+
+/* ---------- lock screen (static) ---------- */
+const L=setup(document.getElementById('lockgrid')),LT=setup(document.getElementById('locktodayc'));
+function drawLock(){
+  const c=L.c;c.clearRect(0,0,L.W,L.H);const cols=7,rows=5,cw=L.W/cols,ch=L.H/rows;
+  for(let i=0;i<35;i++){const col=i%cols,row=(i/cols)|0,today=i===34,ids=today?poured:history[i];
+    const bw=27,bh=29,bx=col*cw+(cw-bw)/2,by=row*ch+(ch-bh)/2-3;
+    const full=ids.length===N;
+    drawPerson(c,bx,by,bw,bh,{shape:BUST,colors:ids.map(id=>C[id]),level:ids.length/N,glow:full?.6:0,dim:!ids.length,lw:1});
+    if(today){c.beginPath();c.arc(col*cw+cw/2,by+bh+6,2,0,7);c.fillStyle='#F4ECE6';c.fill()}
+  }
+  LT.c.clearRect(0,0,LT.W,LT.H);
+  drawPerson(LT.c,6,5,LT.W-12,LT.H-10,{shape:SEATED,colors:colorsNow(),level:poured.length/N,glow:poured.length===N?1:0,lw:1});
+  const k=poured.length;
+  document.getElementById('locktoday').innerHTML=k===N?`Full today<span>All four goals done</span>`:
+    k?`Today, ${k} of ${N}<span>${listNames(poured)} done</span>`:`Today, a fresh start<span>Nothing poured in yet</span>`;
+}
+
+/* ---------- widgets (static) ---------- */
+const W4=setup(document.getElementById('w4c')),W2=setup(document.getElementById('w2c'));
+function drawWidgets(){
+  const cs=colorsNow(),k=poured.length,full=k===N;
+  [W4,W2].forEach(w=>{w.c.clearRect(0,0,w.W,w.H);drawPerson(w.c,7,6,w.W-14,w.H-12,{shape:SEATED,colors:cs,level:k/N,glow:full?1:0,lw:1})});
+  document.getElementById('w4k').textContent=full?'Full today':`${k} of ${N}`;
+  document.getElementById('w2k').textContent=full?'Full today':`${k} of ${N}`;
+  document.getElementById('w2').setAttribute('aria-label',`Today ${k} of ${N} goals done`);
+  document.getElementById('w4p').textContent=full?'You filled yourself up':k?'You showed up today':'Tap a goal when it’s done';
+  document.getElementById('w4l').innerHTML=goals.map(g=>`<button style="--c:${g.c}" class="${poured.includes(g.id)?'done':''}" data-id="${g.id}" aria-pressed="${poured.includes(g.id)}"><i></i>${g.s}</button>`).join('');
+}
+
+/* ---------- app (animated) ---------- */
+const P=setup(document.getElementById('person'));
+const st={level:poured.length/N,target:poured.length/N,energy:0,motes:[],glow:poured.length===N?1:0,breaths:[],rings:[],sparks:[]};
+const msgs=['A fresh day. Start with one.','A good start.','Halfway full. You showed up.','Nearly full.','Full today. All of you.'];
+function drawApp(){
+  const k=poured.length;
+  document.getElementById('appk').textContent=k===N?'Every goal done':k?`${k} of ${N} goals poured in`:'Nothing poured in yet';
+  document.getElementById('appmsg').textContent=msgs[k];
+  document.getElementById('goals').innerHTML=goals.map(g=>`<li style="--c:${g.c}" class="${poured.includes(g.id)?'done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${poured.includes(g.id)}"><span class="dot"></span><span class="t">${g.t}</span></li>`).join('');
+}
+const weekEl=document.getElementById('week');
+const weekDays=[...history.slice(-6),null];
+const dayNames=['Wed','Thu','Fri','Sat','Sun','Mon','Today'];
+weekEl.innerHTML=weekDays.map((_,i)=>`<canvas title="${dayNames[i]}"></canvas>`).join('');
+const weekC=[...weekEl.querySelectorAll('canvas')].map(setup);
+function drawWeek(){weekC.forEach((w,i)=>{const ids=weekDays[i]||poured;w.c.clearRect(0,0,w.W,w.H);
+  drawPerson(w.c,4,3,w.W-8,w.H-6,{shape:SEATED,colors:ids.map(id=>C[id]),level:ids.length/N,glow:ids.length===N?.7:0,dim:!ids.length,lw:1})})}
+
+function update(){drawLock();drawWidgets();drawApp();drawWeek()}
+function geom(){const S=SEATED,k=Math.min(P.W/S.w,(P.H-16)/S.h),ox=(P.W-S.w*k)/2,oy=P.H-8-S.h*k;return{k,ox,oy}}
+function toggle(id){
+  const wasFull=poured.length===N;
+  if(poured.includes(id)){poured=poured.filter(x=>x!==id);st.target=poured.length/N;st.energy=Math.max(st.energy,.35)}
+  else{poured.push(id);
+    if(reduce){st.target=poured.length/N}
+    else{const now=performance.now();
+      /* breathe in: motes of the goal colour drift in toward the heart */
+      for(let i=0;i<22;i++){const a=Math.random()*Math.PI*2,r=130+Math.random()*60;st.breaths.push({a,r,c:C[id],start:now+i*14,d:720+Math.random()*260,s:1.4+Math.random()*2})}
+      setTimeout(()=>{st.target=poured.length/N;st.energy=1},420)}
+    if(poured.length===N&&!wasFull&&!reduce)setTimeout(()=>{st.rings.push({start:performance.now()});
+      for(let i=0;i<16;i++)st.sparks.push({x:(Math.random()-.5)*60,y:0,vy:.4+Math.random()*.6,vx:(Math.random()-.5)*.3,life:1,r:1+Math.random()*1.6})},1500)}
+  update();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el)toggle(el.dataset.id)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('li[data-id]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(el.dataset.id)}});
+
+update();
+function frame(now){
+  const t=now/1000,c=P.c;
+  st.level+=(st.target-st.level)*(reduce?1:.045);st.energy*=.978;
+  const full=poured.length===N&&Math.abs(st.level-1)<.02;st.glow+=((full?1:0)-st.glow)*(reduce?1:.04);
+  c.clearRect(0,0,P.W,P.H);
+  const S=SEATED,{k,ox,oy}=geom(),surf=S.bot-(S.bot-S.top)*st.level;
+  /* motes rising inside the liquid, in shape units */
+  if(!reduce&&st.level>.04&&Math.random()<.06+st.energy*.4)st.motes.push({x:40+Math.random()*120,y:S.bot-4,r:.8+Math.random()*1.5,v:.25+Math.random()*.5,a:.25+Math.random()*.35});
+  st.motes.forEach(m=>{m.y-=m.v;m.x+=Math.sin(m.y*.07)*.2});st.motes=st.motes.filter(m=>m.y>surf);
+  const breath=reduce?1:1+Math.sin(t*2*Math.PI/5.5)*.008;
+  /* full-day ring of light */
+  st.rings=st.rings.filter(r=>{const p=(now-r.start)/1800;if(p>1)return false;
+    const cx=ox+S.heart[0]*k,cy=oy+S.heart[1]*k;const e=1-Math.pow(1-p,2),rr=40+e*80,g=c.createRadialGradient(cx,cy,rr*.6,cx,cy,rr);g.addColorStop(0,'rgba(255,232,206,0)');g.addColorStop(.85,`rgba(255,232,206,${.3*Math.sin(p*Math.PI)})`);g.addColorStop(1,'rgba(255,232,206,0)');c.fillStyle=g;c.fillRect(cx-rr,cy-rr,rr*2,rr*2);return true});
+  drawPerson(c,0,8,P.W,P.H-16,{shape:S,colors:colorsNow(),level:st.level,t,amp:reduce?0:1.4+st.energy*6,glow:st.glow,motes:st.motes,breath,lw:1.2,aura:.5});
+  /* breaths drifting in */
+  st.breaths=st.breaths.filter(b=>{const p=(now-b.start)/b.d;if(p<0)return true;if(p>1)return false;
+    const e=1-Math.pow(1-p,3),cx=ox+S.heart[0]*k,cy=oy+S.heart[1]*k,r=b.r*(1-e),a=b.a+e*1.2;
+    c.beginPath();c.arc(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.8,b.s*(1-e*.5),0,7);c.fillStyle=b.c;c.globalAlpha=Math.sin(p*Math.PI)*.9;c.shadowColor=b.c;c.shadowBlur=8;c.fill();c.globalAlpha=1;c.shadowBlur=0;return true});
+  /* sparks rising off the head when full */
+  st.sparks=st.sparks.filter(s=>{s.y-=s.vy;s.x+=s.vx;s.life-=.008;if(s.life<=0)return false;
+    c.beginPath();c.arc(ox+(100+s.x)*k,oy+(30)*k+s.y,s.r,0,7);c.fillStyle=`rgba(255,240,222,${s.life*.8})`;c.fill();return true});
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

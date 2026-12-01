@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>In your hands</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,100&family=Instrument+Sans:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#F4EADC;--soft:rgba(244,234,220,.66);--faint:rgba(244,234,220,.4);--page:#15110E;--line:#F1E2CC}
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1200px 700px at 50% -12%,#2e231c,var(--page) 70%);background-color:var(--page);color:var(--ink);min-height:100vh;
+       font-family:"Instrument Sans",system-ui,sans-serif;padding:40px 16px 64px}
+  .serif{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .intro{max-width:1120px;margin:0 auto 34px}
+  .intro h1{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:40px;font-weight:340;letter-spacing:-.02em;line-height:1.05}
+  .intro p{color:var(--soft);font-size:16px;margin-top:10px;max-width:62ch;line-height:1.55}
+  .row{display:flex;gap:44px;justify-content:center;flex-wrap:wrap;max-width:1120px;margin:0 auto}
+  figure{display:flex;flex-direction:column;align-items:center;gap:16px;width:320px;max-width:100%}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.5;width:100%;padding:0 6px}
+  figcaption b{color:var(--ink);font-weight:500;display:block;font-size:17px;margin-bottom:3px;font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .phone{width:310px;height:660px;border-radius:44px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 7px #0c0a08,0 0 0 8px #3b322b,0 44px 80px -28px #000c}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+
+  /* lock */
+  .lock{background:radial-gradient(420px 360px at 50% 34%,#3a2a20 0%,rgba(0,0,0,0) 70%),linear-gradient(180deg,#120E0C 0%,#1B1411 60%,#241914 100%);align-items:center;padding:48px 22px 24px}
+  .lock .date{font-size:15px;color:var(--soft)}
+  .lock .clock{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 144;font-size:82px;font-weight:300;letter-spacing:-.03em;line-height:1;margin-top:4px}
+  #locktoday{width:150px;height:104px;margin-top:26px}
+  .lock .status{font-size:14px;text-align:center;line-height:1.4;margin-top:4px}
+  .lock .status span{color:var(--soft);display:block}
+  #lockgrid{width:256px;height:216px;margin-top:34px}
+  .lock .gl{font-size:12px;color:var(--faint);margin-top:6px}
+  .lock .status{min-height:40px}
+
+  /* home */
+  .home{background:radial-gradient(500px 400px at 20% 0%,#7b5a48 0%,rgba(0,0,0,0) 70%),linear-gradient(165deg,#4a382f 0%,#5a4038 45%,#2d2430 100%);padding:54px 16px 22px;gap:18px}
+  .w{border-radius:28px;background:rgba(22,16,13,.5);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,240,220,.12)}
+  .wl4{display:flex;gap:6px;align-items:center;padding:12px 14px 14px 8px}
+  .wl4 canvas{width:112px;height:96px;flex:none}
+  .wk{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100;font-size:22px;font-weight:400;letter-spacing:-.01em;line-height:1.05}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:3px}
+  .wb{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .wb button{font-size:12.5px;background:rgba(255,240,220,.06);border:1px solid rgba(255,240,220,.16);border-radius:999px;
+             padding:5px 8px;display:flex;align-items:center;gap:6px;cursor:pointer;text-align:left}
+  .wb button i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--c);flex:none}
+  .wb button.done{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+  .wb button.done i{background:var(--c)}
+  .homerow{display:flex;gap:16px;align-items:flex-start}
+  .ws{width:132px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+  .ws canvas{width:96px;height:80px}
+  .ws div{font-size:13.5px;color:var(--soft)}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.45;padding-top:12px}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 0;justify-items:center;margin-top:auto}
+  .apps span{width:50px;height:50px;border-radius:16px;background:rgba(255,240,220,.12)}
+
+  /* app */
+  .app{background:radial-gradient(380px 300px at 50% 30%,#33251d 0%,rgba(0,0,0,0) 72%),linear-gradient(180deg,#130F0D 0%,#1A1411 100%);padding:46px 22px 18px}
+  .app .k{font-size:13.5px;color:var(--soft)}
+  .app .name{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 72;font-size:28px;font-weight:340;letter-spacing:-.015em;line-height:1.1;margin-top:4px;min-height:31px}
+  .stage{position:relative;height:236px;margin:4px -22px 0}
+  #big{width:100%;height:100%}
+  .goals{list-style:none;padding:0;margin-top:2px}
+  .goals li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid rgba(255,240,220,.07);cursor:pointer;user-select:none;font-size:15px;border-radius:8px}
+  .goals li:last-child{border:0}
+  .goals .dot{width:16px;height:16px;border-radius:50%;border:1.6px solid var(--c);transition:background .3s,box-shadow .3s;flex:none}
+  .goals li.done .dot{background:var(--c);box-shadow:0 0 10px -1px var(--c)}
+  .goals li.done .t{color:var(--soft)}
+  .week{margin-top:auto;padding-top:8px}
+  .week .h{font-size:12.5px;color:var(--faint);margin-bottom:4px}
+  #week{width:100%;height:46px;display:block}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>In your hands</h1>
+  <p>Each day is a small pool held in your own two hands. Every goal you finish pours in its colour, and even one is something you carry. Fill it to the fingertips and it catches the light.</p>
+</div>
+
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">9:41</div>
+      <canvas id="locktoday" aria-label="Today"></canvas>
+      <div class="status" id="lockstatus"></div>
+      <canvas id="lockgrid" aria-label="Last five weeks"></canvas>
+      <div class="gl">Your last five weeks</div>
+    </div></div>
+    <figcaption><b>Lock screen</b>Today's hands up top, then one small pair for every recent day. A still picture, redrawn only when you check in and at midnight.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w wl4">
+        <canvas id="w4c"></canvas>
+        <div style="flex:1;min-width:0">
+          <div class="wk" id="w4k"></div>
+          <div class="wp" id="w4p"></div>
+          <div class="wb" id="w4b"></div>
+        </div>
+      </div>
+      <div class="homerow">
+        <div class="w ws" tabindex="0" role="img" aria-label="Today's hands"><canvas id="w2c"></canvas><div id="w2k"></div></div>
+        <p>Small size: just today's hands. Tap to open the app.</p>
+      </div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still image and a button per goal. Tap a goal and the picture is redrawn once. Nothing moves, nothing runs in the background.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen app" id="app">
+      <div class="k" id="appk"></div>
+      <div class="name" id="appname"></div>
+      <div class="stage"><canvas id="big"></canvas></div>
+      <ul class="goals" id="goals"></ul>
+      <div class="week"><div class="h">This week</div><canvas id="week"></canvas></div>
+    </div></div>
+    <figcaption><b>In the app</b>Tap a goal and its colour pours into your hands, settling as its own layer. All four reach the fingertips, and the water catches the light.</figcaption>
+  </figure>
+</div>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let held=['w','r'];
+const N=goals.length;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LINE='241,226,204';
+
+/* ---------- geometry (base units, hands centred on x=100) ---------- */
+const BOT=146,RIM=58;
+// inner bowl, left side: cubic (36,58)(36,108)(64,146)(100,146)
+const bowlPts=[];for(let i=0;i<=300;i++){const t=i/300,u=1-t;
+  bowlPts.push([u*u*u*36+3*u*u*t*36+3*u*t*t*64+t*t*t*100,u*u*u*58+3*u*u*t*108+3*u*t*t*146+t*t*t*146])}
+function halfW(y){if(y>=BOT)return 0;for(let i=1;i<bowlPts.length;i++){const a=bowlPts[i-1],b=bowlPts[i];
+  if(b[1]>=y){const f=(y-a[1])/((b[1]-a[1])||1);return 100-(a[0]+(b[0]-a[0])*f)}}return 0}
+// cumulative area so every goal is an equal share of the pool
+const areaY=[],areaA=[];{let A=0;for(let y=BOT;y>=RIM;y-=.25){A+=2*halfW(y)*.25;areaY.push(y);areaA.push(A)}}
+const ATOT=areaA[areaA.length-1];
+function levelY(f){if(f<=0)return BOT;if(f>=1)return RIM;const target=f*ATOT;
+  for(let i=0;i<areaA.length;i++)if(areaA[i]>=target)return areaY[i];return RIM}
+
+/* cupped hands, left hand built here and mirrored. Fingertips form the rim. */
+const OUT=[[10,66],[8,110],[50,160],[100,160]];
+const outerPts=[];for(let i=0;i<=300;i++){const t=i/300,u=1-t,b=[u*u*u,3*u*u*t,3*u*t*t,t*t*t];
+  outerPts.push([b.reduce((a,v,j)=>a+v*OUT[j][0],0),b.reduce((a,v,j)=>a+v*OUT[j][1],0)])}
+function outerX(y){if(y<=66)return 10;for(let i=1;i<outerPts.length;i++){const a=outerPts[i-1],b=outerPts[i];
+  if(b[1]>=y){const f=(y-a[1])/((b[1]-a[1])||1);return a[0]+(b[0]-a[0])*f}}return 100}
+const tipBase=x=>58+Math.pow((36-x)/26,2)*8;
+// fingers listed inner to outer: width and how far the tip rises
+const FING={4:[[7,8],[7.2,10.5],[6.4,9],[5.4,6.5]],2:[[13,11],[13,8.5]]};
+function topEdge(p,nb){let x=36;p.moveTo(36,58);
+  FING[nb].forEach(([w,k])=>{const xa=x,xb=x-w;p.bezierCurveTo(xa-w*.05,tipBase(xa)-k,xb+w*.12,tipBase(xb)-k*.95,xb,tipBase(xb));x=xb})}
+// thumb rests along the outside of the fingers
+function thumb(p){p.moveTo(outerX(114),114);p.bezierCurveTo(2,104,-1,74,2.2,62);p.bezierCurveTo(3,56.5,8.6,56.5,9.2,62);p.bezierCurveTo(9.8,67,9.6,71,outerX(76),76)}
+function buildHand(nb){
+  const band=new Path2D();topEdge(band,nb);band.bezierCurveTo(8,110,50,160,100,160);band.lineTo(100,146);band.bezierCurveTo(64,146,36,108,36,58);band.closePath();
+  thumb(band);band.lineTo(outerX(114),114);band.closePath();
+  const outline=new Path2D();topEdge(outline,nb);outline.bezierCurveTo(8,110,50,160,100,160);
+  const th=new Path2D();thumb(th);
+  const fingers=[];let x=36;
+  FING[nb].slice(0,-1).forEach(([w],i)=>{x-=w;const xv=x,yv=tipBase(xv)+.3,f=(36-xv)/26,len=26+i*14,pts=[];
+    for(let y=yv;y<=yv+len;y+=1.5){const ix=100-halfW(y),ox=outerX(y);pts.push([ix+f*(ox-ix),y])}
+    fingers.push({pts,y0:yv,y1:yv+len})});
+  return{band,outline,thumb:th,fingers};
+}
+const HAND={full:buildHand(4),mini:buildHand(2),
+  bowl:new Path2D('M36 58 C36 108 64 146 100 146 C136 146 164 108 164 58 Z'),
+  bowlLine:new Path2D('M36 60 C36 108 64 146 100 146'),
+  seam:new Path2D('M100 146 L100 160'),
+  pool:new Path2D('M36 30 L36 58 C36 108 64 146 100 146 C136 146 164 108 164 58 L164 30 Z')};
+const VIEW={full:[-2,42,204,122],mid:[-2,42,204,122],mini:[-1,44,202,120]};
+
+/* ---------- colour helpers ---------- */
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(h,t,a)=>{const c=hex(h),d=t==='w'?[255,250,240]:[18,10,6];return`rgb(${c.map((v,i)=>Math.round(v+(d[i]-v)*a)).join(',')})`};
+const rgba=(h,a)=>`rgba(${hex(h).join(',')},${a})`;
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height,d}}
+
+/* draw one pair of hands into a box.
+   s: {colors, level(0..1), mode, t, tilt, ripples, light(0..1), stroke px, glow} */
+function drawHands(ctx,bx,by,bw,bh,s){
+  const v=VIEW[s.mode||'full'],sc=Math.min(bw/v[2],bh/v[3]);
+  const ox=bx+(bw-v[2]*sc)/2-v[0]*sc,oy=by+(bh-v[3]*sc)/2-v[1]*sc;
+  const px=x=>x/sc, mini=s.mode==='mini', full=s.mode==='full';
+  ctx.save();ctx.translate(ox,oy);ctx.scale(sc,sc);
+  const mirror=fn=>{fn();ctx.save();ctx.translate(200,0);ctx.scale(-1,1);fn();ctx.restore()};
+  const cs=s.colors, top=cs[cs.length-1], H=mini?HAND.mini:HAND.full;
+
+  // warm light behind when held full
+  if(s.light>.01&&top){const g=ctx.createRadialGradient(100,70,4,100,80,mini?90:120);
+    g.addColorStop(0,`rgba(255,236,200,${.20*s.light})`);g.addColorStop(.4,rgba(top,.12*s.light));g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(-60,-20,320,240)}
+
+  // the hands themselves: soft warm body
+  const bandFill=()=>{const g=ctx.createLinearGradient(0,48,0,162);
+    g.addColorStop(0,`rgba(${LINE},${mini?.26:.10})`);g.addColorStop(1,`rgba(${LINE},${mini?.16:.04})`);
+    ctx.fillStyle=g;ctx.fill(H.band)};
+  mirror(bandFill);
+
+  // the empty palm: a faint pool of shade so even zero reads as "open, ready"
+
+  // water
+  if(s.level>.003&&cs.length){
+    const ys=levelY(s.level),rx=halfW(ys)-(mini?0:.4),ry=Math.max(1.4,rx*.15),tilt=s.tilt||0;
+    ctx.save();
+    ctx.clip(HAND.pool);
+    // layered body: boundaries at equal-volume heights
+    const lg=ctx.createLinearGradient(0,BOT,0,RIM),n=s.n||N,b=.012;
+    cs.forEach((c,i)=>{const y0=levelY(i/n),y1=levelY((i+1)/n),p0=(BOT-y0)/(BOT-RIM),p1=(BOT-y1)/(BOT-RIM);
+      lg.addColorStop(Math.min(1,i?p0+b:0),c);lg.addColorStop(Math.max(0,Math.min(1,p1-b)),c)});
+    lg.addColorStop(1,top);
+    const body=new Path2D();body.rect(20,ys,160,BOT-ys+2);body.ellipse(100,ys,rx,ry,tilt,0,Math.PI*2);
+    ctx.fillStyle=lg;ctx.fill(body);
+    // depth: light from upper left, shade toward the palms
+    const rg=ctx.createRadialGradient(84,ys+(BOT-ys)*.25,2,100,ys+(BOT-ys)*.45,Math.max(30,rx*1.25));
+    rg.addColorStop(0,'rgba(255,250,235,.20)');rg.addColorStop(.5,'rgba(255,250,235,0)');rg.addColorStop(1,'rgba(24,10,4,.42)');
+    ctx.fillStyle=rg;ctx.fill(body);
+    const vg=ctx.createLinearGradient(0,ys,0,BOT);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(20,8,2,.28)');ctx.fillStyle=vg;ctx.fill(body);
+    // surface
+    const sf=new Path2D();sf.ellipse(100,ys,rx,ry,tilt,0,Math.PI*2);
+    const sg=ctx.createLinearGradient(100-rx,0,100+rx,0);
+    sg.addColorStop(0,mix(top,'w',.18));sg.addColorStop(.38,mix(top,'w',.42));sg.addColorStop(1,mix(top,'d',.12));
+    ctx.fillStyle=sg;ctx.fill(sf);
+    if(!mini){
+      // ripples on the surface
+      (s.ripples||[]).forEach(r=>{ctx.save();ctx.clip(sf);ctx.beginPath();ctx.ellipse(r.x,ys,r.r,r.r*.15,tilt,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(255,252,244,${.55*(1-r.a)})`;ctx.lineWidth=px(1);ctx.stroke();ctx.restore()});
+      // front lip of the surface
+      ctx.beginPath();ctx.ellipse(100,ys,rx,ry,tilt,.12,Math.PI-.12);ctx.strokeStyle='rgba(255,252,244,.6)';ctx.lineWidth=px(1.1);ctx.stroke();
+      // caustic glint inside the body
+      if(BOT-ys>14){ctx.beginPath();ctx.ellipse(72+((BOT-ys)*.05),ys+(BOT-ys)*.42,2.2,Math.min(12,(BOT-ys)*.22),.5,0,Math.PI*2);
+        ctx.fillStyle='rgba(255,252,244,.16)';ctx.fill()}
+    }
+    // catching the light: a bright sheen across the surface when full
+    if(s.light>.01){ctx.save();ctx.clip(sf);const t=s.t||0,cx=100+Math.sin(t*.7)*rx*.45;
+      const lg2=ctx.createRadialGradient(cx,ys-ry*.2,0,cx,ys,rx*.55);lg2.addColorStop(0,`rgba(255,253,246,${.85*s.light})`);lg2.addColorStop(1,'rgba(255,253,246,0)');
+      ctx.fillStyle=lg2;ctx.fillRect(20,ys-ry-2,160,ry*2+4);ctx.restore()}
+    ctx.restore();
+  }
+
+  // linework
+  const L=a=>`rgba(${LINE},${a})`;
+  ctx.lineCap='round';ctx.lineJoin='round';
+  if(!mini){
+    ctx.strokeStyle=L(.24);ctx.lineWidth=px(.9);mirror(()=>ctx.stroke(HAND.bowlLine));
+    ctx.lineWidth=px((s.stroke||1.35)*.8);
+    mirror(()=>H.fingers.forEach(f=>{const g=ctx.createLinearGradient(0,f.y0,0,f.y1);g.addColorStop(0,L(.85));g.addColorStop(1,L(0));
+      ctx.strokeStyle=g;ctx.beginPath();f.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()}));
+    ctx.strokeStyle=L(.5);ctx.lineWidth=px(1);ctx.stroke(HAND.seam);
+  }
+  ctx.strokeStyle=L(.92);ctx.lineWidth=px(s.stroke||1.35);mirror(()=>{ctx.stroke(H.outline);ctx.stroke(H.thumb)});
+  // fingertip sparkles when full
+  if(s.light>.3&&!mini){const t=s.t||0;[[24,46],[176,46],[100,48]].forEach(([x,y],i)=>{
+      const a=s.light*(.5+.5*Math.sin(t*2.2+i*2.1));if(a<.05)return;const r=px(3.6+2*a);
+      ctx.save();ctx.translate(x,y-4);ctx.fillStyle=`rgba(255,250,236,${a})`;ctx.beginPath();
+      ctx.moveTo(0,-r);ctx.quadraticCurveTo(0,0,r,0);ctx.quadraticCurveTo(0,0,0,r);ctx.quadraticCurveTo(0,0,-r,0);ctx.quadraticCurveTo(0,0,0,-r);ctx.fill();ctx.restore()})}
+  ctx.restore();
+}
+
+/* ---------- sample history: 29 past days ---------- */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const history=[];for(let i=0;i<29;i++){const r=rnd(),k=r<.08?0:r<.25?1:r<.5?2:r<.75?3:4;
+  history.push([...goals.map(g=>g.id)].sort(()=>rnd()-.5).slice(0,k))}
+const colorsOf=ids=>ids.map(id=>C[id]);
+
+/* ---------- lock screen ---------- */
+const LT=setup(document.getElementById('locktoday')),LG=setup(document.getElementById('lockgrid'));
+const lines=k=>k===N?['Full to the fingertips','Every goal held today']:k===0?['Hands open','Ready when you are']:
+  [`${k} of ${N} held today`,k===1?'Something to carry':'Still filling'];
+function drawLock(){
+  LT.c.clearRect(0,0,LT.W,LT.H);
+  drawHands(LT.c,0,0,LT.W,LT.H,{colors:colorsOf(held),level:held.length/N,mode:'mid',light:held.length===N?.8:0,stroke:1.4});
+  const l=lines(held.length);document.getElementById('lockstatus').innerHTML=`${l[0]}<span>${l[1]}</span>`;
+  const c=LG.c;c.clearRect(0,0,LG.W,LG.H);const cols=7,rows=5,cw=LG.W/cols,ch=LG.H/rows;
+  for(let i=0;i<35;i++){const col=i%cols,row=(i/cols)|0,x=col*cw,y=row*ch;
+    if(i>29){c.beginPath();c.arc(x+cw/2,y+ch*.48,1.6,0,7);c.fillStyle=`rgba(${LINE},.22)`;c.fill();continue}
+    const ids=i===29?held:history[i];
+    drawHands(c,x+2,y+2,cw-4,ch-9,{colors:colorsOf(ids),level:ids.length/N,mode:'mini',stroke:1.15,light:ids.length===N?.55:0});
+    if(i===29){c.beginPath();c.arc(x+cw/2,y+ch-3,1.8,0,7);c.fillStyle='rgba(244,234,220,.95)';c.fill()}
+  }
+}
+
+/* ---------- widgets ---------- */
+const W4=setup(document.getElementById('w4c')),W2=setup(document.getElementById('w2c'));
+function drawWidgets(){
+  const k=held.length,f=k===N;
+  W4.c.clearRect(0,0,W4.W,W4.H);drawHands(W4.c,0,0,W4.W,W4.H,{colors:colorsOf(held),level:k/N,mode:'mid',light:f?.85:0});
+  W2.c.clearRect(0,0,W2.W,W2.H);drawHands(W2.c,0,0,W2.W,W2.H,{colors:colorsOf(held),level:k/N,mode:'mid',light:f?.85:0,stroke:1.5});
+  document.getElementById('w4k').textContent=f?'Full today':`${k} of ${N} held`;
+  document.getElementById('w4p').textContent=f?'It caught the light':k?lines(k)[1]:'Tap a goal when it’s done';
+  document.getElementById('w2k').textContent=`${k} of ${N}`;
+  document.getElementById('w4b').innerHTML=goals.map(g=>`<button style="--c:${g.c}" class="${held.includes(g.id)?'done':''}" data-id="${g.id}" aria-pressed="${held.includes(g.id)}" aria-label="${g.t}"><i></i>${g.s}</button>`).join('');
+}
+
+/* ---------- app ---------- */
+const B=setup(document.getElementById('big')),WK=setup(document.getElementById('week'));
+const st={level:held.length/N,target:held.length/N,tilt:0,tv:0,ripples:[],light:0,pour:null,motes:[]};
+function drawAppText(){
+  const k=held.length;
+  document.getElementById('appk').textContent='Tuesday, 1 December';
+  document.getElementById('appname').textContent=k===N?'Full to the fingertips':k===0?'Your hands are open':`${k} of ${N}, held`;
+  const ul=document.getElementById('goals'),focused=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.id:null;
+  ul.innerHTML=goals.map(g=>`<li style="--c:${g.c}" class="${held.includes(g.id)?'done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${held.includes(g.id)}"><span class="dot"></span><span class="t">${g.t}</span></li>`).join('');
+  if(focused&&focused.length===1&&document.activeElement===document.body){const el=ul.querySelector(`[data-id="${focused}"]`);el&&el.focus()}
+}
+function drawWeek(){const c=WK.c;c.clearRect(0,0,WK.W,WK.H);const days=[...history.slice(-1),held,null,null,null,null,null];
+  const cw=WK.W/7;days.forEach((ids,i)=>{const x=i*cw;
+    if(!ids){c.beginPath();c.arc(x+cw/2,WK.H*.45,1.6,0,7);c.fillStyle=`rgba(${LINE},.2)`;c.fill();return}
+    drawHands(c,x+4,0,cw-8,WK.H-8,{colors:colorsOf(ids),level:ids.length/N,mode:'mini',stroke:1.2,light:ids.length===N?.5:0});
+    if(i===1){c.beginPath();c.arc(x+cw/2,WK.H-2.5,1.8,0,7);c.fillStyle='rgba(244,234,220,.95)';c.fill()}})}
+
+function update(){drawLock();drawWidgets();drawAppText();drawWeek();if(reduce)renderBig(0)}
+function toggle(id){
+  if(held.includes(id)){held=held.filter(x=>x!==id);st.target=held.length/N;st.tv+=.008}
+  else{held.push(id);if(reduce){st.target=held.length/N}else{st.pour={c:C[id],start:performance.now(),landed:false}}}
+  update();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el)toggle(el.dataset.id)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('li[data-id]');
+  if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const id=el.dataset.id;toggle(id);document.querySelector(`#goals [data-id="${id}"]`).focus()}});
+
+const BX=()=>[30,26,B.W-60,B.H-36];
+function geom(){const v=VIEW.full,[bx,by,bw,bh]=BX(),sc=Math.min(bw/v[2],bh/v[3]);return{sc,ox:bx+(bw-v[2]*sc)/2-v[0]*sc,oy:by+(bh-v[3]*sc)/2-v[1]*sc}}
+function renderBig(t){
+  const c=B.c;c.clearRect(0,0,B.W,B.H);
+  const full=held.length===N;
+  if(reduce){st.level=st.target;st.light=full?1:0;st.tilt=0}
+  // pour stream drawn behind the hands' front line but over the pool
+  drawHands(c,...BX(),{colors:colorsOf(held.filter(id=>!(st.pour&&!st.pour.landed&&C[id]===st.pour.c))),
+    level:st.level,mode:'full',t,tilt:st.tilt,ripples:st.ripples,light:st.light,stroke:1.5});
+  if(st.pour){const g=geom(),p=(performance.now()-st.pour.start)/900,ys=levelY(st.level)*g.sc+g.oy,x=100*g.sc+g.ox+6;
+    const head=Math.min(1,p/.35),tail=Math.max(0,(p-.62)/.38),y0=tail*ys,y1=head*ys;
+    if(p<1){const sg=c.createLinearGradient(0,0,0,ys);sg.addColorStop(0,rgba(st.pour.c,0));sg.addColorStop(.35,rgba(st.pour.c,.95));sg.addColorStop(1,st.pour.c);
+      c.strokeStyle=sg;c.lineCap='round';c.lineWidth=5*(1-tail*.7);c.beginPath();c.moveTo(x+Math.sin(t*9)*.6,y0);c.lineTo(x,y1);c.stroke();
+      c.strokeStyle='rgba(255,252,244,.45)';c.lineWidth=1.2*(1-tail);c.beginPath();c.moveTo(x-1.2,Math.max(y0,ys*.3));c.lineTo(x-1.2,y1);c.stroke()}
+  }
+  st.motes.forEach(m=>{c.beginPath();c.arc(m.x,m.y,m.r,0,7);c.fillStyle=`rgba(255,246,226,${m.a})`;c.fill()});
+}
+function frame(now){
+  const t=now/1000;
+  if(st.pour){const p=(now-st.pour.start)/900;
+    if(p>.35&&!st.pour.landed){st.pour.landed=true;st.target=held.length/N;st.tv+=.012;st.ripples.push({x:106,r:2,a:0},{x:106,r:0,a:-.25})}
+    if(p>=1)st.pour=null}
+  st.level+=(st.target-st.level)*.045;
+  st.tv+=-st.tilt*.06;st.tv*=.94;st.tilt+=st.tv;
+  st.ripples.forEach(r=>{r.a+=.012;if(r.a>0)r.r+=.55});st.ripples=st.ripples.filter(r=>r.a<1);
+  const full=held.length===N&&Math.abs(st.level-1)<.03,was=st.light>.5;st.light+=((full?1:0)-st.light)*.03;
+  if(full&&!was&&st.light>.5){const g=geom();for(let i=0;i<22;i++)st.motes.push({x:(100+(Math.random()-.5)*130)*g.sc+g.ox,y:(58+Math.random()*10)*g.sc+g.oy,r:.6+Math.random()*1.4,v:.3+Math.random()*.6,a:.9})}
+  st.motes.forEach(m=>{m.y-=m.v;m.x+=Math.sin(m.y*.05)*.2;m.a*=.985});st.motes=st.motes.filter(m=>m.a>.04);
+  renderBig(t);requestAnimationFrame(frame);
+}
+update();
+if(reduce)renderBig(0);else requestAnimationFrame(frame);
+</script>
+</body>
+</html>

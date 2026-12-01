@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A full heart</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT@9..144,300..600,0..100&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page:#140E0E; --ink:#F6ECE6; --soft:rgba(246,236,230,.64); --faint:rgba(246,236,230,.38);
+    --paper:#F7F0EA; --paper-ink:#2B1E1D; --paper-soft:rgba(43,30,29,.58);
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1200px 700px at 50% -8%,#2B1C1C,var(--page) 70%);color:var(--ink);min-height:100vh;
+       font-family:"Figtree",system-ui,sans-serif;padding:44px 16px 64px;-webkit-font-smoothing:antialiased}
+  .serif{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100}
+  .intro{max-width:1100px;margin:0 auto 36px;text-align:center}
+  .intro h1{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 120;font-weight:340;font-size:44px;letter-spacing:-.015em;line-height:1.05}
+  .intro p{color:var(--soft);font-size:16px;margin:12px auto 0;max-width:60ch;line-height:1.55}
+  .row{display:flex;gap:44px;justify-content:center;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+  figure{display:flex;flex-direction:column;align-items:center;gap:16px;width:322px;max-width:100%}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.55;width:100%;padding:0 6px}
+  figcaption b{color:var(--ink);font-weight:600;display:block;font-size:15.5px;margin-bottom:3px}
+  .phone{width:310px;height:660px;border-radius:44px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 7px #0C0808,0 0 0 8px #3A2C2A,0 44px 80px -26px rgba(0,0,0,.8)}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid #FFD8C2;outline-offset:3px}
+
+  /* lock screen */
+  .lock{background:radial-gradient(420px 380px at 50% 112%,#4A2730 0%,rgba(74,39,48,0) 70%),linear-gradient(180deg,#0E0A0E 0%,#1A1217 62%,#26171D 100%);align-items:center;padding:50px 20px 26px}
+  .lock .date{font-size:15px;color:var(--soft);letter-spacing:.01em}
+  .lock .clock{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 144;font-weight:300;font-size:86px;letter-spacing:-.03em;line-height:1;margin-top:4px}
+  .cal{margin-top:30px;width:266px}
+  .cal .mo{display:flex;justify-content:space-between;font-size:12.5px;color:var(--faint);margin:0 4px 8px}
+  .cal .wd{display:grid;grid-template-columns:repeat(7,1fr);font-size:11px;color:var(--faint);text-align:center;margin-bottom:4px}
+  #lockgrid{width:266px;height:244px;display:block}
+  .lock .today{margin-top:auto;text-align:center;font-size:14.5px;line-height:1.45;color:var(--ink)}
+  .lock .today span{display:block;color:var(--soft);font-size:13.5px}
+
+  /* home screen */
+  .home{background:radial-gradient(360px 300px at 18% 20%,#7A4C52 0%,rgba(122,76,82,0) 70%),linear-gradient(165deg,#3A2531 0%,#6B4049 48%,#C98A6E 100%);padding:54px 16px 22px;gap:18px}
+  .w{border-radius:28px;background:rgba(28,16,18,.4);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,236,226,.14)}
+  .w4{display:flex;gap:6px;align-items:center;padding:14px 14px 14px 8px}
+  .w4 canvas{width:96px;height:96px;flex:none}
+  .wk{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100;font-size:22px;font-weight:420;letter-spacing:-.01em;line-height:1.1}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:2px}
+  .wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wl button{font-size:12.5px;background:rgba(255,240,232,.08);border:1px solid rgba(255,236,226,.2);border-radius:999px;
+             padding:4px 10px 4px 7px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s}
+  .wl button:hover{background:rgba(255,240,232,.16)}
+  .wl button.done{background:var(--c);border-color:transparent;color:#21151A;font-weight:600}
+  .wl i{width:8px;height:8px;border-radius:50%;background:var(--c);display:block}
+  .wl button.done i{background:#21151A;opacity:.3}
+  .homerow{display:flex;gap:16px;align-items:flex-start}
+  .w2{width:132px;height:132px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:none}
+  .w2 canvas{width:82px;height:82px}
+  .w2 div{font-size:14px;font-weight:600}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.5;padding-top:12px}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;justify-items:center;margin-top:auto}
+  .apps span{width:50px;height:50px;border-radius:16px;background:rgba(255,240,232,.16)}
+
+  /* app */
+  .app{background:linear-gradient(180deg,#FBF6F1 0%,var(--paper) 55%,#F1E5DC 100%);color:var(--paper-ink);padding:46px 22px 20px}
+  .app .k{font-size:13.5px;color:var(--paper-soft)}
+  .app .msg{font-family:"Fraunces",Georgia,serif;font-variation-settings:"SOFT" 100,"opsz" 60;font-weight:400;font-size:26px;letter-spacing:-.012em;line-height:1.12;margin-top:6px;min-height:60px;transition:opacity .3s;text-wrap:balance}
+  .stage{height:236px;margin:0 -22px;position:relative}
+  #big{width:100%;height:100%;display:block}
+  .goals{list-style:none;padding:0;margin-top:4px}
+  .goals li{display:flex;align-items:center;gap:13px;padding:11px 4px;border-bottom:1px solid rgba(43,30,29,.09);cursor:pointer;user-select:none;font-size:15.5px;border-radius:10px}
+  .goals li:last-child{border-bottom:0}
+  .goals li:focus-visible{outline:2px solid #B0603F;outline-offset:0}
+  .goals .dot{width:18px;height:18px;border-radius:50%;border:1.8px solid var(--c);flex:none;display:grid;place-items:center;transition:background .3s}
+  .goals li.done .dot{background:var(--c)}
+  .goals .dot svg{opacity:0;transition:opacity .25s}
+  .goals li.done .dot svg{opacity:1}
+  .goals .t{flex:1}
+  .goals li.done .t{color:var(--paper-soft)}
+  .week{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;padding:12px 2px 0;border-top:1px solid rgba(43,30,29,.09)}
+  .week .h{font-size:12.5px;color:var(--paper-soft)}
+  .week .d{display:flex;gap:6px}
+  .week .d div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--paper-soft)}
+  .week canvas{width:22px;height:22px}
+</style>
+</head>
+<body>
+<header class="intro">
+  <h1>A full heart</h1>
+  <p>Each day is a heart that fills, one colour for each goal you keep. You put your heart into your day, and half a heart is still a heart.</p>
+</header>
+
+<main class="row">
+  <figure>
+    <div class="phone"><div class="screen lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">9:41</div>
+      <div class="cal">
+        <div class="mo"><span>November</span><span>December</span></div>
+        <div class="wd"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+        <canvas id="lockgrid" aria-label="Five weeks of daily hearts"></canvas>
+      </div>
+      <div class="today" id="locktoday"></div>
+    </div></div>
+    <figcaption><b>Lock screen</b>Five weeks as a calendar of small hearts. Fuller hearts mean more goals kept. Today sits in a soft ring. Redrawn only when you check in and at midnight.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w w4">
+        <canvas id="w4c"></canvas>
+        <div>
+          <div class="wk" id="w4k"></div>
+          <div class="wp" id="w4p"></div>
+          <div class="wl" id="w4l"></div>
+        </div>
+      </div>
+      <div class="homerow">
+        <div class="w w2"><canvas id="w2c"></canvas><div id="w2k"></div></div>
+        <p>Small size: just today's heart. Tap it to open the app.</p>
+      </div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still picture and a button per goal. Tap a goal and the heart is redrawn once. Nothing moves, nothing runs in the background.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen app">
+      <div class="k" id="appk"></div>
+      <div class="msg" id="appmsg"></div>
+      <div class="stage"><canvas id="big" aria-hidden="true"></canvas></div>
+      <ul class="goals" id="goals"></ul>
+      <div class="week"><span class="h">This week</span><div class="d" id="week"></div></div>
+    </div></div>
+    <figcaption><b>In the app</b>The heart beats gently while you are here. Each goal pours in its own colour. Keep all four and it gives one warm, bigger beat and a soft glow.</figcaption>
+  </figure>
+</main>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const N=goals.length, C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let done=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DPR=()=>window.devicePixelRatio||1;
+
+function setup(cv){const d=DPR(),r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+
+/* ---------- the heart: unit-box path, a touch asymmetric so it feels drawn, not stamped ---------- */
+function heartPath(x,y,w,h){
+  const X=u=>x+u*w,Y=v=>y+v*h,p=new Path2D();
+  p.moveTo(X(.5),Y(.235));
+  p.bezierCurveTo(X(.55),Y(.085),X(.69),Y(.015),X(.82),Y(.035));
+  p.bezierCurveTo(X(.965),Y(.06),X(1.025),Y(.22),X(.995),Y(.375));
+  p.bezierCurveTo(X(.96),Y(.56),X(.77),Y(.74),X(.545),Y(.955));
+  p.bezierCurveTo(X(.52),Y(.985),X(.485),Y(.988),X(.46),Y(.958));
+  p.bezierCurveTo(X(.235),Y(.74),X(.03),Y(.56),X(.005),Y(.37));
+  p.bezierCurveTo(X(-.02),Y(.21),X(.045),Y(.055),X(.19),Y(.03));
+  p.bezierCurveTo(X(.32),Y(.008),X(.455),Y(.085),X(.5),Y(.235));
+  p.closePath();return p;
+}
+
+/* area profile so that "2 of 4" really fills half the heart's area, not half its height */
+const areaY=(()=>{const S=400,m=20,cv=document.createElement('canvas');cv.width=S+m*2;cv.height=S+m*2;
+  const c=cv.getContext('2d');c.fill(heartPath(m,m,S,S));const d=c.getImageData(0,0,cv.width,cv.height).data;
+  const rows=[];for(let y=0;y<S;y++){let n=0;const yy=y+m;for(let x=0;x<cv.width;x++)if(d[(yy*cv.width+x)*4+3]>127)n++;rows.push(n)}
+  const total=rows.reduce((a,b)=>a+b,0),cum=[];let acc=0;for(let y=S-1;y>=0;y--){acc+=rows[y];cum[y]=acc/total}
+  let top=0;while(top<S&&rows[top]===0)top++;let bot=S-1;while(bot>0&&rows[bot]===0)bot--;
+  return f=>{if(f<=0)return (bot+1)/S;if(f>=1)return top/S-.03;for(let y=bot;y>=0;y--)if(cum[y]>=f)return y/S;return 0}})();
+
+const hexA=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+
+/* draw one heart. o:{cols,level,t,amp,theme,glow,bubbles,future} */
+function drawHeart(ctx,x,y,w,h,o){
+  const p=heartPath(x,y,w,h),dark=o.theme!=='light',cols=o.cols||[],lvl=o.level||0,small=w<40,d=DPR();
+  const sc=ctx.getTransform().a/d;
+  if(o.future){ctx.save();ctx.setLineDash([1.5,2.6]);ctx.lineCap='round';ctx.strokeStyle=dark?'rgba(246,236,230,.22)':'rgba(43,30,29,.2)';ctx.lineWidth=1;ctx.stroke(p);ctx.restore();return}
+  if(o.glow>.01){const gx=x+w*.5,gy=y+h*.5,gr=ctx.createRadialGradient(0,0,0,0,0,1),R=o.glowR||.7;
+    gr.addColorStop(0,`rgba(255,190,150,${Math.min(1,.6*o.glow)})`);gr.addColorStop(.55,`rgba(255,170,140,${.26*o.glow})`);gr.addColorStop(1,'rgba(255,170,140,0)');
+    ctx.save();ctx.translate(gx,gy);ctx.scale(w*R,h*R);ctx.fillStyle=gr;ctx.beginPath();ctx.arc(0,0,1,0,7);ctx.fill();ctx.restore()}
+  // body
+  ctx.save();ctx.clip(p);
+  const body=ctx.createLinearGradient(x,y,x+w,y+h);
+  if(dark){body.addColorStop(0,'rgba(255,206,196,.34)');body.addColorStop(1,'rgba(230,160,160,.18)')}
+  else{body.addColorStop(0,'#FCF3EE');body.addColorStop(1,'#EFDCD3')}
+  ctx.fillStyle=body;ctx.fillRect(x-2,y-2,w+4,h+4);
+  // liquid
+  if(lvl>.003&&cols.length){
+    const n=N,bot=y+h,surf=y+areaY(lvl)*h,lg=ctx.createLinearGradient(0,bot,0,y),bl=small?.006:.018;
+    const stop=u=>Math.min(1,Math.max(0,1-u));
+    cols.forEach((c,i)=>{const a=stop(areaY(i/n)),b=stop(areaY((i+1)/n));
+      lg.addColorStop(Math.min(1,i?a+bl:a),c);lg.addColorStop(Math.max(0,i<cols.length-1?b-bl:1),c)});
+    const amp=o.amp||0,t=o.t||0,wy=xx=>surf+(amp?Math.sin((xx-x)/w*7+t*2.1)*amp+Math.sin((xx-x)/w*13-t*2.9)*amp*.4:0);
+    const liq=new Path2D();liq.moveTo(x-2,bot+2);for(let xx=x-2;xx<=x+w+2;xx+=small?w/6:2)liq.lineTo(xx,wy(xx));liq.lineTo(x+w+2,wy(x+w+2));liq.lineTo(x+w+2,bot+2);liq.closePath();
+    if(small)ctx.fillStyle=lg,ctx.fill(liq);
+    else{ // each goal is its own gently wavy stratum
+      ctx.fillStyle=cols[cols.length-1];ctx.fill(liq);
+      for(let i=cols.length-2;i>=0;i--){const by=y+areaY((i+1)/n)*h,ph=i*1.7,
+        bw=xx=>Math.max(wy(xx)+1,by+Math.sin((xx-x)/w*5.5+ph+t*1.1)*w*.012*(1+amp*.15)+Math.sin((xx-x)/w*11-ph)*w*.004);
+        const lp=new Path2D();lp.moveTo(x-2,bot+2);for(let xx=x-2;xx<=x+w+2;xx+=2)lp.lineTo(xx,bw(xx));lp.lineTo(x+w+2,bot+2);lp.closePath();
+        ctx.fillStyle=cols[i];ctx.fill(lp);
+        ctx.beginPath();for(let xx=x-2;xx<=x+w+2;xx+=2)xx===x-2?ctx.moveTo(xx,bw(xx)):ctx.lineTo(xx,bw(xx));
+        ctx.strokeStyle='rgba(255,250,242,.28)';ctx.lineWidth=w*.006;ctx.stroke()}
+    }
+    // depth: light falls in from the surface, deeper is richer
+    const dg=ctx.createLinearGradient(0,surf,0,bot);dg.addColorStop(0,'rgba(255,250,240,.22)');dg.addColorStop(.25,'rgba(255,250,240,.04)');dg.addColorStop(1,'rgba(60,10,30,.28)');
+    ctx.fillStyle=dg;ctx.fill(liq);
+    const rg=ctx.createRadialGradient(x+w*.3,y+h*.3,w*.05,x+w*.5,y+h*.55,w*.75);
+    rg.addColorStop(0,'rgba(255,255,255,.16)');rg.addColorStop(.6,'rgba(255,255,255,0)');rg.addColorStop(1,'rgba(70,10,30,.22)');
+    ctx.fillStyle=rg;ctx.fill(liq);
+    if(!small){ // meniscus
+      ctx.beginPath();for(let xx=x-2;xx<=x+w+2;xx+=2)xx===x-2?ctx.moveTo(xx,wy(xx)):ctx.lineTo(xx,wy(xx));
+      ctx.strokeStyle='rgba(255,252,246,.7)';ctx.lineWidth=Math.max(1,w*.008);ctx.stroke();
+      ctx.save();ctx.translate(0,w*.014);ctx.strokeStyle='rgba(255,252,246,.16)';ctx.lineWidth=w*.02;ctx.stroke();ctx.restore();
+    }
+    (o.bubbles||[]).forEach(b=>{if(b.y>surf+3){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);ctx.fillStyle='rgba(255,252,246,.55)';ctx.fill()}});
+  }
+  // inner shadow gives the heart volume
+  const ring=new Path2D();ring.rect(x-w,y-h,w*3,h*3);ring.addPath(p);
+  ctx.shadowColor=dark?(small?'rgba(20,4,10,.32)':'rgba(10,0,6,.5)'):'rgba(110,50,40,.28)';ctx.shadowBlur=Math.max(1.5,w*(small?.07:.09))*d*sc;ctx.shadowOffsetY=w*.025*d*sc;
+  ctx.fillStyle='#000';ctx.fill(ring,'evenodd');
+  ctx.shadowColor='transparent';
+  // soft specular on the left lobe
+  const hl=new Path2D(),X=u=>x+u*w,Y=v=>y+v*h;hl.moveTo(X(.1),Y(.36));hl.quadraticCurveTo(X(.09),Y(.13),X(.27),Y(.1));
+  const hg=ctx.createLinearGradient(X(.1),Y(.36),X(.27),Y(.1));hg.addColorStop(0,'rgba(255,255,255,0)');hg.addColorStop(.6,`rgba(255,255,255,${dark?.42:.7})`);hg.addColorStop(1,`rgba(255,255,255,${dark?.15:.3})`);
+  ctx.strokeStyle=hg;ctx.lineCap='round';ctx.lineWidth=Math.max(1,w*.045);ctx.stroke(hl);
+  if(!small){ctx.beginPath();ctx.arc(X(.82),Y(.16),w*.018,0,7);ctx.fillStyle=`rgba(255,255,255,${dark?.3:.55})`;ctx.fill()}
+  ctx.restore();
+  // rim
+  ctx.strokeStyle=dark?'rgba(255,236,226,.42)':'rgba(120,70,60,.32)';ctx.lineWidth=small?1:Math.max(1,w*.009);ctx.lineJoin='round';ctx.stroke(p);
+}
+
+/* ---------- sample history: Nov 2 to Nov 30 ---------- */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const history=[];for(let i=0;i<29;i++){const r=rnd();const k=r<.06?0:r<.18?1:r<.42?2:r<.7?3:4;
+  history.push([...goals.map(g=>g.id)].sort(()=>rnd()-.5).slice(0,k))}
+
+const cntWord=k=>`${k} of ${N}`;
+const appLine=k=>['A fresh heart for a new day','One kept. You showed up.','Half a heart is still a heart','Nearly full, and already plenty','A full heart'][k];
+
+/* ---------- lock screen (static) ---------- */
+const L=setup(document.getElementById('lockgrid'));
+function drawLock(){
+  const c=L.c;c.clearRect(0,0,L.W,L.H);const cw=L.W/7,ch=L.H/5,s=31;
+  for(let i=0;i<35;i++){const col=i%7,row=Math.floor(i/7),cx=col*cw+cw/2,cy=row*ch+ch/2;
+    const isToday=i===29,future=i>29,ids=isToday?done:history[i]||[];
+    if(isToday){c.beginPath();c.arc(cx,cy+.5,s*.75,0,7);c.strokeStyle='rgba(255,226,210,.75)';c.lineWidth=1.2;c.stroke()}
+    drawHeart(c,cx-s/2,cy-s*.46,s,s*.92,{cols:ids.map(id=>C[id]),level:ids.length/N,future})}
+  document.getElementById('locktoday').innerHTML=`Today, ${cntWord(done.length)} kept<span>${done.length===N?'A full heart. Well done.':done.length?'Half a heart is still a heart.':'Your heart is waiting.'}</span>`;
+  if(done.length===1)document.querySelector('#locktoday span').textContent='You showed up today.';
+  if(done.length===3)document.querySelector('#locktoday span').textContent='Nearly full.';
+}
+
+/* ---------- widgets (static) ---------- */
+const W4=setup(document.getElementById('w4c')),W2=setup(document.getElementById('w2c'));
+function drawWidgets(){
+  const cs=done.map(id=>C[id]),full=done.length===N;
+  [W4,W2].forEach(w=>{w.c.clearRect(0,0,w.W,w.H);const s=w.W*.74;drawHeart(w.c,(w.W-s)/2,(w.H-s*.92)/2+1,s,s*.92,{cols:cs,level:done.length/N,glow:full?.8:0,glowR:.62})});
+  document.getElementById('w4k').textContent=full?'A full heart':`${cntWord(done.length)} today`;
+  document.getElementById('w2k').textContent=cntWord(done.length);
+  document.getElementById('w4p').textContent=full?'Every goal kept':done.length?'Tap a goal when it’s done':'Tap a goal to begin';
+  document.getElementById('w4l').innerHTML=goals.map(g=>`<button style="--c:${g.c}" class="${done.includes(g.id)?'done':''}" data-id="${g.id}" aria-pressed="${done.includes(g.id)}"><i></i>${g.s}</button>`).join('');
+}
+
+/* ---------- app ---------- */
+const tick='<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5.2l2 2L8 3" fill="none" stroke="#2B1E1D" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function drawAppText(){
+  const k=done.length;
+  document.getElementById('appk').textContent='Tuesday, 1 December';
+  document.getElementById('appmsg').textContent=appLine(k);
+  const focused=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#goals li');
+  const fid=focused&&focused.dataset.id;
+  document.getElementById('goals').innerHTML=goals.map(g=>`<li style="--c:${g.c}" class="${done.includes(g.id)?'done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${done.includes(g.id)}"><span class="dot">${tick}</span><span class="t">${g.t}</span></li>`).join('');
+  if(fid)document.querySelector(`#goals li[data-id="${fid}"]`).focus();
+}
+const weekDays=['M','T','W','T','F','S','S'],weekEl=document.getElementById('week');
+weekEl.innerHTML=weekDays.map(d=>`<div><canvas></canvas>${d}</div>`).join('');
+const weekC=[...weekEl.querySelectorAll('canvas')].map(setup);
+function drawWeek(){weekC.forEach((s,i)=>{s.c.clearRect(0,0,s.W,s.H);
+  // Mon 30 Nov, Tue 1 Dec (today), then future
+  const ids=i===0?history[28]:i===1?done:null,sz=s.W*.92;
+  drawHeart(s.c,(s.W-sz)/2,(s.H-sz*.92)/2,sz,sz*.92,{theme:'light',cols:(ids||[]).map(id=>C[id]),level:(ids||[]).length/N,future:!ids})})}
+
+const B=setup(document.getElementById('big'));
+const st={level:done.length/N,target:done.length/N,energy:0,bubbles:[],glow:done.length===N?1:0,pour:null,big:-1,wasFull:done.length===N};
+
+function update(){drawLock();drawWidgets();drawAppText();drawWeek()}
+function toggle(id){
+  if(done.includes(id)){done=done.filter(x=>x!==id);st.target=done.length/N;st.energy=Math.max(st.energy,.45)}
+  else{done.push(id);st.pour={c:C[id],start:performance.now()};setTimeout(()=>{st.target=done.length/N;st.energy=1},reduce?0:300)}
+  if(reduce){st.level=done.length/N}
+  update();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el)toggle(el.dataset.id)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('li[data-id]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(el.dataset.id)}});
+update();
+
+// lub-dub, about 62 beats a minute
+const beat=t=>{const p=(t%0.97)/0.97;return .028*Math.exp(-(((p-.06)/.045)**2))+.016*Math.exp(-(((p-.24)/.05)**2))};
+function frame(now){
+  const t=now/1000;
+  st.level+=(st.target-st.level)*(reduce?1:.045);st.energy*=.972;
+  const fullNow=done.length===N&&Math.abs(st.level-1)<.015;
+  if(fullNow&&!st.wasFull){st.big=now}st.wasFull=fullNow;
+  const bigP=st.big<0?1:(now-st.big)/1100,bigAmp=bigP<1?Math.sin(Math.PI*Math.min(1,bigP*1.6))*(1-bigP)*.14:0;
+  st.glow+=((fullNow?1:0)-st.glow)*.04;
+  const c=B.c;c.clearRect(0,0,B.W,B.H);
+  const w=184,h=w*.92,x=(B.W-w)/2,y=B.H-h-18,cx=x+w/2,cy=y+h*.55;
+  const s=reduce?1:1+beat(t)*(1+st.glow*.6)+bigAmp;
+  const surfY=y+areaY(st.level)*h;
+  if(!reduce&&st.level>.04&&Math.random()<.02+st.energy*.5)st.bubbles.push({x:cx+(Math.random()-.5)*w*.5,y:y+h*.9,r:.7+Math.random()*1.8,v:.3+Math.random()*.7});
+  st.bubbles.forEach(b=>{b.y-=b.v;b.x+=Math.sin(b.y*.09)*.2});st.bubbles=st.bubbles.filter(b=>b.y>surfY);
+  c.save();c.translate(cx,cy);c.scale(s,s);c.translate(-cx,-cy);
+  drawHeart(c,x,y,w,h,{theme:'light',cols:done.map(id=>C[id]),level:st.level,t,amp:reduce?0:1.2+st.energy*6+beat(t)*30,bubbles:st.bubbles,glow:Math.min(1.3,st.glow*(1+bigAmp*5))});
+  c.restore();
+  if(st.pour&&!reduce){const p=(now-st.pour.start)/820;
+    if(p<1){const top=y-34,head=Math.min(1,p/.35),tail=Math.max(0,(p-.55)/.45),y0=top+(surfY-top)*tail,y1=top+(surfY-top)*head,px=cx+Math.sin(now/120)*.8;
+      const sg=c.createLinearGradient(0,top,0,surfY);sg.addColorStop(0,hexA(st.pour.c,0));sg.addColorStop(.35,hexA(st.pour.c,.95));sg.addColorStop(1,hexA(st.pour.c,.95));
+      c.strokeStyle=sg;c.lineCap='round';c.lineWidth=5*(1-tail*.7);c.beginPath();c.moveTo(px,y0);c.lineTo(px,y1);c.stroke()}
+    else st.pour=null}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>You, filling up</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#F1ECE6;--soft:rgba(241,236,230,.66);--faint:rgba(241,236,230,.4)}
+  *{box-sizing:border-box;margin:0}
+  body{background:#15120F;color:var(--ink);font-family:Figtree,system-ui,sans-serif;padding:36px 16px 60px}
+  .intro{max-width:1120px;margin:0 auto 26px}
+  .intro h1{font-family:Fraunces,serif;font-weight:500;font-size:34px;letter-spacing:-.01em}
+  .intro p{color:var(--soft);font-size:15.5px;line-height:1.55;max-width:68ch;margin-top:6px}
+  .row{display:flex;gap:36px;justify-content:center;flex-wrap:wrap;max-width:1120px;margin:0 auto}
+  figure{width:320px;max-width:100%;display:flex;flex-direction:column;gap:14px}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.5}
+  figcaption b{display:block;color:var(--ink);font-family:Fraunces,serif;font-weight:500;font-size:17px;margin-bottom:2px}
+  .phone{width:320px;height:670px;border-radius:44px;overflow:hidden;position:relative;
+         box-shadow:0 0 0 7px #0a0907,0 0 0 8px #3a322a,0 40px 80px -24px #000c}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+  canvas{display:block}
+
+  .lock{background:radial-gradient(120% 70% at 50% 100%,#3a2a33 0%,#16121c 60%,#0d0b12 100%);align-items:center;padding:44px 22px 24px}
+  .lock .date{font-size:15px;color:var(--soft)}
+  .lock .clock{font-family:Fraunces,serif;font-weight:300;font-size:82px;line-height:1;letter-spacing:-.02em;margin-top:2px}
+  .lock .days{display:grid;grid-template-columns:repeat(7,1fr);width:100%;margin-top:26px;font-size:11px;color:var(--faint);text-align:center}
+  #lockgrid{width:276px;height:250px;margin-top:6px}
+  .lock .today{margin-top:auto;display:flex;align-items:center;gap:14px;width:100%}
+  #locktoday{width:70px;height:84px}
+  .lock .today div{font-size:14px;line-height:1.45}
+  .lock .today span{display:block;color:var(--soft)}
+
+  .home{background:linear-gradient(165deg,#463447 0%,#7a5160 55%,#c08a73 100%);padding:52px 16px 22px;gap:16px}
+  .w{border-radius:28px;background:rgba(20,14,16,.42);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.13)}
+  .w4{display:flex;align-items:center;gap:8px;padding:12px 14px 12px 8px}
+  #w4c{width:92px;height:112px;flex:none}
+  .wk{font-family:Fraunces,serif;font-size:25px;font-weight:500;line-height:1}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:4px}
+  .wl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .wl button{font:inherit;font-size:12.5px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);
+             border-radius:999px;padding:4px 10px 4px 7px;display:flex;align-items:center;gap:6px;cursor:pointer}
+  .wl button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+  .wl button.done{background:var(--c);border-color:transparent;color:#1a1414;font-weight:600}
+  .wl button.done i{background:#1a1414;opacity:.3}
+  .homerow{display:flex;gap:14px;align-items:flex-start}
+  .w2{width:128px;height:128px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+  #w2c{width:74px;height:90px}
+  .w2 div{font-size:14px;font-weight:600}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.45;padding-top:12px}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 0;justify-items:center;margin-top:auto}
+  .apps span{width:52px;height:52px;border-radius:17px;background:rgba(255,255,255,.15)}
+
+  .app{background:radial-gradient(110% 60% at 50% 38%,#2b2129 0%,#17131a 70%);padding:46px 22px 20px}
+  .app .k{font-size:13.5px;color:var(--soft)}
+  .app h2{font-family:Fraunces,serif;font-weight:500;font-size:30px;line-height:1.1;letter-spacing:-.01em;margin-top:4px;min-height:66px}
+  .stage{height:262px;margin:0 -22px;position:relative}
+  #big{width:100%;height:100%}
+  ul{list-style:none;padding:0}
+  .goals li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:15.5px;cursor:pointer;user-select:none}
+  .goals li:last-child{border:0}
+  .goals .dot{width:15px;height:15px;border-radius:50%;border:1.6px solid var(--c);transition:background .3s}
+  .goals li.done .dot{background:var(--c)}
+  .goals li.done .t{color:var(--soft)}
+  .week{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end}
+  .week .d{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--faint)}
+  .week canvas{width:28px;height:34px}
+  .week .d.t{color:var(--ink)}
+  li:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>You, filling up</h1>
+  <p>Each day is you, in profile. Every goal you finish pours its colour in from the neck up, and every goal counts the same. Half full is half of you looked after. A full day lights you up. Tap goals on the widget or in the app.</p>
+</div>
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">9:41</div>
+      <div class="days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      <canvas id="lockgrid"></canvas>
+      <div class="today"><canvas id="locktoday"></canvas><div id="locktxt"></div></div>
+    </div></div>
+    <figcaption><b>Lock screen</b>The last five weeks, one small profile per day. Today sits at the bottom, larger. A still picture, redrawn when you check in and at midnight.</figcaption>
+  </figure>
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w w4"><canvas id="w4c"></canvas><div><div class="wk" id="wk"></div><div class="wp" id="wp"></div><div class="wl" id="wl"></div></div></div>
+      <div class="homerow"><div class="w w2"><canvas id="w2c"></canvas><div id="w2k"></div></div><p>Small size: just today. Tap it to open the app.</p></div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still picture and a button per goal. Tap a goal and the picture is redrawn once. Nothing moves, nothing runs in the background.</figcaption>
+  </figure>
+  <figure>
+    <div class="phone"><div class="screen app">
+      <div class="k" id="ak"></div>
+      <h2 id="ah"></h2>
+      <div class="stage"><canvas id="big"></canvas></div>
+      <ul class="goals" id="goals"></ul>
+      <div class="week" id="week"></div>
+    </div></div>
+    <figcaption><b>In the app</b>Tap a goal and its colour pours in and settles. Fill all four and light rises through you from the neck to the crown.</figcaption>
+  </figure>
+</div>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let poured=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Side profile facing right, in a 200 x 240 box. */
+const PROFILE='M60 232C66 218 72 206 74 196L54 190C64 182 60 168 54 150C46 124 44 96 52 74C62 44 92 26 124 24C140 20 156 18 170 22C182 26 190 32 188 40C186 44 180 44 176 42C180 52 182 62 184 72C186 84 190 92 194 100C192 104 190 108 192 112C198 122 206 132 208 138C208 142 202 145 196 146C198 150 199 153 196 156C198 159 199 163 195 166C191 169 190 172 192 177C194 186 190 194 180 197C168 200 158 200 152 202C150 210 150 218 154 228Z';
+const BW=212,BH=240,BX=36,BY=20; // tight bounds of the path
+const shape=new Path2D(PROFILE);
+
+/* area table so every goal fills the same amount of head, not the same height */
+const area=(()=>{const N=240,cv=document.createElement('canvas');cv.width=BW;cv.height=N;const c=cv.getContext('2d');
+  c.fill(shape);const d=c.getImageData(0,0,BW,N).data;const rows=[];
+  for(let y=0;y<N;y++){let s=0;for(let x=0;x<BW;x++)s+=d[(y*BW+x)*4+3]>127;rows.push(s)}
+  const cum=[0];for(let y=N-1;y>=0;y--)cum.push(cum[cum.length-1]+rows[y]);const tot=cum[cum.length-1];
+  return f=>{const t=f*tot;let i=0;while(i<cum.length-1&&cum[i+1]<t)i++;return N-i}})(); // returns y in path units
+const TOP=18,BOT=232,X0=44,X1=210;
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=r.width*d;cv.height=r.height*d;const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height}}
+
+/* draw one profile into box (x,y,w,h). s:{colors,n,level,t,amp,glow,ring,detail} */
+function drawHead(ctx,x,y,w,h,s){
+  const sc=Math.min(w/(X1-X0),h/(BOT-TOP+4)),ox=x+(w-(X1-X0)*sc)/2-X0*sc,oy=y+(h-(BOT-TOP)*sc)/2-TOP*sc;
+  ctx.save();ctx.translate(ox,oy);ctx.scale(sc,sc);
+  const px=1/sc,small=sc<.25;
+  if(s.glow>.01){ctx.save();ctx.shadowColor='rgba(255,214,160,.9)';ctx.shadowBlur=40*sc*s.glow;ctx.globalAlpha=.55*s.glow;ctx.fillStyle='#ffd9a8';ctx.fill(shape);ctx.restore()}
+  ctx.save();ctx.clip(shape);
+  ctx.fillStyle=small?'rgba(241,236,230,.13)':'rgba(241,236,230,.08)';ctx.fillRect(0,0,240,260);
+  if(s.level>.003&&s.colors.length){
+    const n=s.n,surf=area(s.level);
+    const lg=ctx.createLinearGradient(0,BOT,0,TOP),b=.012;
+    const pos=f=>(BOT-area(f))/(BOT-TOP);
+    s.colors.forEach((c,i)=>{const a=pos(i/n),z=pos((i+1)/n);lg.addColorStop(Math.min(1,i?a+b:0),c);lg.addColorStop(Math.max(0,z-b),c)});
+    lg.addColorStop(1,s.colors[s.colors.length-1]);
+    const amp=s.amp||0,wy=xx=>surf+(amp?Math.sin(xx*.06+s.t*2)*amp+Math.sin(xx*.11-s.t*2.6)*amp*.4:0);
+    const liq=new Path2D();liq.moveTo(0,260);for(let xx=0;xx<=240;xx+=3)liq.lineTo(xx,wy(xx));liq.lineTo(240,260);liq.closePath();
+    ctx.fillStyle=lg;ctx.fill(liq);
+    if(!small){
+      const rg=ctx.createRadialGradient(150,120,10,120,130,140);rg.addColorStop(0,'rgba(255,255,255,.16)');rg.addColorStop(.6,'rgba(255,255,255,0)');rg.addColorStop(1,'rgba(20,0,30,.35)');
+      ctx.fillStyle=rg;ctx.fill(liq);
+      ctx.beginPath();for(let xx=0;xx<=240;xx+=3)xx?ctx.lineTo(xx,wy(xx)):ctx.moveTo(xx,wy(xx));ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1.4*px;ctx.stroke();
+      (s.bubbles||[]).forEach(p=>{if(p.y>surf+4){ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=px;ctx.stroke()}});
+    }
+  }
+  if(s.glow>.01){const lg2=ctx.createRadialGradient(150,110,0,150,110,120);lg2.addColorStop(0,`rgba(255,236,200,${.55*s.glow})`);lg2.addColorStop(1,'rgba(255,236,200,0)');ctx.fillStyle=lg2;ctx.fillRect(0,0,240,260)}
+  if(s.detail){ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=1.6*px;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(112,112);ctx.bezierCurveTo(100,112,98,130,104,142);ctx.bezierCurveTo(108,150,116,148,116,142);ctx.stroke();}
+  ctx.restore();
+  ctx.strokeStyle=s.glow>.5?'rgba(255,230,200,.85)':'rgba(241,236,230,.45)';ctx.lineWidth=Math.max(1,(small?1:1.5))*px;ctx.lineJoin='round';ctx.stroke(shape);
+  ctx.restore();
+  if(s.ring){ctx.beginPath();ctx.arc(x+w/2,y+h+3,1.6,0,7);ctx.fillStyle='#F1ECE6';ctx.fill()}
+}
+
+/* sample history: 33 past days */
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const hist=[];for(let i=0;i<33;i++){const k=rnd()<.1?0:1+Math.floor(rnd()*4);hist.push([...'wrkj'].sort(()=>rnd()-.5).slice(0,k))}
+
+const lockG=setup(document.getElementById('lockgrid')),lockT=setup(document.getElementById('locktoday'));
+const w4=setup(document.getElementById('w4c')),w2=setup(document.getElementById('w2c')),big=setup(document.getElementById('big'));
+const week=document.getElementById('week');
+week.innerHTML=['W','T','F','S','S','M','T'].map((d,i)=>`<div class="d${i==6?' t':''}"><canvas></canvas>${d}</div>`).join('');
+const wk=[...week.querySelectorAll('canvas')].map(setup);
+
+const cols=()=>poured.map(i=>C[i]);
+function texts(){const k=poured.length;
+  if(k===0)return['Nothing poured yet','Your day starts empty, and that is fine'];
+  if(k===4)return['Full today','All of you, looked after'];
+  if(k===3)return['3 of 4 today','One more and you are full'];
+  return[`${k} of 4 today`,k===2?'Halfway full. You showed up':'A start. It counts'];}
+
+function drawStatic(){
+  // lock grid: 5 weeks, Mon start; 1 Dec is a Tuesday, so the grid is 27 Oct .. 30 Nov + today
+  const c=lockG.c;c.clearRect(0,0,lockG.W,lockG.H);const cw=lockG.W/7,ch=lockG.H/5;
+  for(let i=0;i<35;i++){const col=i%7,row=Math.floor(i/7);const isToday=i===29;if(i>29)continue;
+    const ids=isToday?poured:hist[i]||[];
+    drawHead(c,col*cw+3,row*ch+3,cw-6,ch-12,{colors:ids.map(x=>C[x]),n:4,level:ids.length/4,glow:ids.length===4?.5:0,ring:isToday})}
+  const [h,sub]=texts();
+  lockT.c.clearRect(0,0,lockT.W,lockT.H);drawHead(lockT.c,0,0,lockT.W,lockT.H,{colors:cols(),n:4,level:poured.length/4,glow:poured.length===4?.8:0});
+  document.getElementById('locktxt').innerHTML=`${h}<span>${sub}</span>`;
+  [w4,w2].forEach(w=>{w.c.clearRect(0,0,w.W,w.H);drawHead(w.c,0,0,w.W,w.H,{colors:cols(),n:4,level:poured.length/4,glow:poured.length===4?.8:0,detail:true})});
+  document.getElementById('wk').textContent=h;document.getElementById('wp').textContent=sub;document.getElementById('w2k').textContent=`${poured.length} of 4`;
+  document.getElementById('wl').innerHTML=goals.map(g=>`<button style="--c:${g.c}" class="${poured.includes(g.id)?'done':''}" data-id="${g.id}" aria-pressed="${poured.includes(g.id)}"><i></i>${g.s}</button>`).join('');
+  document.getElementById('ak').textContent='Tuesday, 1 December';document.getElementById('ah').textContent=sub+'.';
+  document.getElementById('goals').innerHTML=goals.map(g=>`<li style="--c:${g.c}" class="${poured.includes(g.id)?'done':''}" data-id="${g.id}" tabindex="0" role="button" aria-pressed="${poured.includes(g.id)}"><span class="dot"></span><span class="t">${g.t}</span></li>`).join('');
+  wk.forEach((w,i)=>{const ids=i<6?hist[27+i]:poured;w.c.clearRect(0,0,w.W,w.H);drawHead(w.c,0,0,w.W,w.H,{colors:ids.map(x=>C[x]),n:4,level:ids.length/4,glow:ids.length===4?.5:0})});
+}
+
+const st={level:poured.length/4,target:poured.length/4,energy:0,glow:0,bubbles:[],pour:null};
+let focusId=null;
+function toggle(id){
+  focusId=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('li[data-id]')?id:null;
+  if(poured.includes(id)){poured=poured.filter(x=>x!==id);st.target=poured.length/4;st.energy=Math.max(st.energy,.4)}
+  else{poured.push(id);st.pour={c:C[id],start:performance.now()};setTimeout(()=>{st.target=poured.length/4;st.energy=1},reduce?0:300)}
+  drawStatic();if(focusId)document.querySelector(`li[data-id="${focusId}"]`)?.focus();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el)toggle(el.dataset.id)});
+document.addEventListener('keydown',e=>{const el=e.target.closest&&e.target.closest('li[data-id]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(el.dataset.id)}});
+
+drawStatic();
+function frame(now){
+  const t=now/1000;st.level+=(st.target-st.level)*(reduce?1:.045);st.energy*=.975;
+  const full=poured.length===4&&st.level>.98;st.glow+=((full?1:0)-st.glow)*(reduce?1:.04);
+  const c=big.c;c.clearRect(0,0,big.W,big.H);
+  // bubbles in path units
+  const surf=area(st.level);
+  if(!reduce&&st.level>.05&&Math.random()<.05+st.energy*.5)st.bubbles.push({x:80+Math.random()*90,y:BOT-4,r:1+Math.random()*2.6,v:.4+Math.random()});
+  st.bubbles.forEach(p=>{p.y-=p.v;p.x+=Math.sin(p.y*.09)*.3});st.bubbles=st.bubbles.filter(p=>p.y>surf);
+  const breathe=reduce?0:Math.sin(t*1.1)*.012;
+  const bw=big.W*(.9+breathe),bh=big.H*(.94+breathe);
+  drawHead(c,(big.W-bw)/2,(big.H-bh)/2,bw,bh,{colors:cols(),n:4,level:st.level,t,amp:reduce?0:1.2+st.energy*5,bubbles:st.bubbles,glow:st.glow,detail:true});
+  if(st.pour&&!reduce){const p=(now-st.pour.start)/800;
+    if(p<1){const sc=Math.min(bw/(X1-X0),bh/(BOT-TOP+4)),ox=(big.W-bw)/2+(bw-(X1-X0)*sc)/2-X0*sc,oy=(big.H-bh)/2+(bh-(BOT-TOP)*sc)/2-TOP*sc;
+      const sy=oy+surf*sc,x=ox+128*sc,head=Math.min(1,p/.3),tail=Math.max(0,(p-.6)/.4);
+      const g=c.createLinearGradient(0,0,0,sy);g.addColorStop(0,st.pour.c+'00');g.addColorStop(.35,st.pour.c);g.addColorStop(1,st.pour.c);
+      c.save();c.globalAlpha=.9;c.strokeStyle=g;c.lineCap='round';c.lineWidth=5*(1-tail*.6);c.beginPath();c.moveTo(x,tail*sy);c.lineTo(x,head*sy);c.stroke();c.restore()}
+    else st.pour=null}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

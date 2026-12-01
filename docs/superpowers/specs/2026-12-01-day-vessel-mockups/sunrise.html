@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your sun rises</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..650;1,9..144,300..500&family=Instrument+Sans:wght@400..600&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#F6EEE6;--soft:rgba(246,238,230,.68);--faint:rgba(246,238,230,.42);--page:#14111F}
+  *{box-sizing:border-box;margin:0}
+  body{background:radial-gradient(1200px 700px at 50% -15%,#2a2140,var(--page));color:var(--ink);min-height:100vh;
+       font-family:"Instrument Sans",system-ui,sans-serif;padding:40px 16px 64px}
+  .serif{font-family:"Fraunces",Georgia,serif}
+  .intro{max-width:1180px;margin:0 auto 30px}
+  .intro h1{font-family:"Fraunces",Georgia,serif;font-size:34px;font-weight:420;letter-spacing:-.015em;font-variation-settings:"opsz" 120}
+  .intro p{color:var(--soft);font-size:15.5px;margin-top:8px;max-width:70ch;line-height:1.55}
+  .row{display:flex;gap:40px;justify-content:center;flex-wrap:wrap;max-width:1180px;margin:0 auto}
+  figure{display:flex;flex-direction:column;align-items:center;gap:16px;width:330px;max-width:100%}
+  figcaption{font-size:14px;color:var(--soft);line-height:1.5;width:100%}
+  figcaption b{color:var(--ink);font-weight:500;display:block;font-size:17px;margin-bottom:3px;font-family:"Fraunces",Georgia,serif}
+  .phone{width:310px;height:660px;border-radius:42px;position:relative;overflow:hidden;flex:none;
+         box-shadow:0 0 0 7px #0a0910,0 0 0 8px #3b3448,0 40px 80px -24px #000c}
+  .screen{position:absolute;inset:0;display:flex;flex-direction:column}
+  button{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid #FFE2B6;outline-offset:3px}
+
+  /* lock */
+  .lock{align-items:center;padding:50px 22px 26px;background:var(--lockbg)}
+  .lock .date{font-size:14.5px;color:var(--soft)}
+  .lock .clock{font-family:"Fraunces",Georgia,serif;font-size:82px;font-weight:300;letter-spacing:-.03em;line-height:1;margin-top:4px;font-variation-settings:"opsz" 144}
+  #lockgrid{width:256px;height:262px;margin-top:40px}
+  .lock .today{margin-top:16px;text-align:center;line-height:1.4}
+  .lock .today .st{font-family:"Fraunces",Georgia,serif;font-style:italic;font-size:21px;font-weight:350}
+  .lock .today .ct{font-size:13.5px;color:var(--soft);margin-top:2px}
+
+  /* home */
+  .home{background:linear-gradient(170deg,#2b2747 0%,#4a3a5e 50%,#8a5f6e 100%);padding:54px 16px 22px;gap:18px}
+  .w{border-radius:26px;background:rgba(16,12,28,.5);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,240,225,.12);overflow:hidden;position:relative}
+  .w4{display:flex;gap:4px;align-items:stretch;height:150px}
+  .w4 canvas{width:118px;height:150px;flex:none}
+  .w4 .side{padding:16px 14px 14px 4px;display:flex;flex-direction:column;flex:1;min-width:0}
+  .wk{font-family:"Fraunces",Georgia,serif;font-size:21px;font-weight:420;line-height:1.05;letter-spacing:-.01em}
+  .wp{font-size:12.5px;color:var(--soft);margin-top:3px}
+  .wl{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+  .wl button{font-size:12.5px;background:rgba(255,240,225,.07);border:1px solid rgba(255,240,225,.18);
+             border-radius:999px;padding:5px 8px;display:flex;align-items:center;gap:6px;cursor:pointer;transition:background .15s}
+  .wl button:hover{background:rgba(255,240,225,.13)}
+  .wl button.done{background:var(--c);border-color:transparent;color:#1a1422;font-weight:600}
+  .wl i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--c);display:block;flex:none}
+  .wl button.done i{background:#1a1422;border-color:#1a1422;opacity:.4}
+  .homerow{display:flex;gap:16px;align-items:flex-start}
+  .w2{width:130px;height:130px;flex:none;display:flex;flex-direction:column;align-items:center;cursor:pointer;border:1px solid rgba(255,240,225,.12)}
+  .w2 canvas{width:130px;height:96px}
+  .w2 div{font-size:13.5px;margin-top:-2px}
+  .homerow p{font-size:12.5px;color:var(--soft);line-height:1.45;padding-top:12px}
+  .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 0;justify-items:center;margin-top:auto}
+  .apps span{width:50px;height:50px;border-radius:16px;background:rgba(255,240,225,.14)}
+
+  /* app */
+  .app{background:var(--ground,#0d0b1a)}
+  .stage{position:relative;height:352px;flex:none}
+  #scene{position:absolute;inset:0;width:100%;height:100%}
+  .head{position:absolute;left:22px;right:22px;top:44px;pointer-events:none}
+  .head .k{font-size:13px;color:var(--soft)}
+  .head .st{font-family:"Fraunces",Georgia,serif;font-size:31px;font-weight:380;letter-spacing:-.015em;line-height:1.1;margin-top:4px;font-variation-settings:"opsz" 96}
+  .head .sub{font-size:13.5px;color:var(--soft);margin-top:3px;max-width:240px}
+  .goals{list-style:none;padding:6px 20px 0;margin:0}
+  .goals li{display:flex}
+  .goals button{flex:1;display:flex;align-items:center;gap:12px;padding:10px 2px;background:none;border:0;border-bottom:1px solid rgba(255,240,225,.08);cursor:pointer;text-align:left;font-size:15px}
+  .goals li:last-child button{border-bottom:0}
+  .goals .dot{width:16px;height:16px;border-radius:50%;border:1.6px solid var(--c);transition:background .3s,box-shadow .3s;flex:none}
+  .goals button.done .dot{background:var(--c);box-shadow:0 0 10px var(--c)}
+  .goals button.done .t{color:var(--soft)}
+  .week{margin-top:auto;padding:0 20px 20px}
+  .week .h{font-size:12.5px;color:var(--faint);margin-bottom:4px}
+  #weekc{width:270px;height:46px;display:block}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Your sun rises</h1>
+  <p>Each day is a sun on the horizon. Every goal you finish adds a layer of its own light from the bottom up, until the sun has fully risen. Half a sun is still a sunrise, the same one every person on earth wakes up to.</p>
+</div>
+
+<div class="row">
+  <figure>
+    <div class="phone"><div class="screen lock" id="lock">
+      <div class="date">Tuesday, 1 December</div>
+      <div class="clock">7:12</div>
+      <canvas id="lockgrid" aria-label="Your last six weeks as small suns"></canvas>
+      <div class="today"><div class="st" id="lockst"></div><div class="ct" id="lockct"></div></div>
+    </div></div>
+    <figcaption><b>Lock screen</b>Six weeks of mornings, one small sun per day, each lit as far as you got. Full days wear rays. The wallpaper warms with today. A still image, redrawn when you check in.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen home">
+      <div class="w w4">
+        <canvas id="w4c"></canvas>
+        <div class="side">
+          <div class="wk" id="w4k"></div>
+          <div class="wp" id="w4p"></div>
+          <div class="wl" id="w4l"></div>
+        </div>
+      </div>
+      <div class="homerow">
+        <div class="w w2" role="img" aria-label="Today's sun"><canvas id="w2c"></canvas><div id="w2k"></div></div>
+        <p>Small size: just today's sun. Tap it to open the app.</p>
+      </div>
+      <div class="apps"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    </div></div>
+    <figcaption><b>Home-screen widget</b>One still picture and a button per goal. Tap a goal and the sun is redrawn once. Nothing moves, nothing runs in the background.</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone"><div class="screen app" id="app">
+      <div class="stage">
+        <canvas id="scene"></canvas>
+        <div class="head"><div class="k">Tuesday, 1 December</div><div class="st" id="appst"></div><div class="sub" id="appsub"></div></div>
+      </div>
+      <ul class="goals" id="goals"></ul>
+      <div class="week"><div class="h">Your last seven mornings</div><canvas id="weekc"></canvas></div>
+    </div></div>
+    <figcaption><b>In the app</b>Tap a goal and its light pours into the sun, which lifts a little. The sky warms and the stars fade. Finish all four and the sun breaks into rays.</figcaption>
+  </figure>
+</div>
+
+<script>
+const goals=[
+  {id:'w',t:'Drink 2 litres of water',s:'Water',c:'#6ED48A'},
+  {id:'r',t:'Read 20 pages',s:'Read',c:'#5FA8F0'},
+  {id:'k',t:'Run 5 km',s:'Run',c:'#F2B84B'},
+  {id:'j',t:'Journal for 5 minutes',s:'Journal',c:'#B58CF0'},
+];
+const N=goals.length,C=Object.fromEntries(goals.map(g=>[g.id,g.c]));
+let done=['w','r'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colorsOf=ids=>ids.map(id=>C[id]);
+
+/* ---------- colour helpers ---------- */
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const toHex=a=>'#'+a.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix=(a,b,t)=>{const x=hex(a),y=hex(b);return toHex(x.map((v,i)=>v+(y[i]-v)*t))};
+const rgba=(h,a)=>{const[r,g,b]=hex(h);return`rgba(${r},${g},${b},${a})`};
+
+/* area fraction of a circle -> height fraction, so every goal fills an equal share of the disc */
+const hMemo={};
+function hFrac(f){if(f<=0)return 0;if(f>=1)return 1;const k=Math.round(f*2000);if(hMemo[k]!==undefined)return hMemo[k];
+  let lo=0,hi=1;for(let i=0;i<26;i++){const m=(lo+hi)/2,th=2*Math.acos(1-2*m),a=(th-Math.sin(th))/(2*Math.PI);a<f?lo=m:hi=m}
+  return hMemo[k]=(lo+hi)/2}
+
+function setup(cv){const d=devicePixelRatio||1,r=cv.getBoundingClientRect();cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  const c=cv.getContext('2d');c.setTransform(d,0,0,d,0,0);return{c,W:r.width,H:r.height,d}}
+
+/* ---------- the sun ---------- */
+function drawSun(c,cx,cy,R,o){
+  const cols=o.colors||[],lv=Math.max(0,Math.min(1,o.level||0)),t=o.t||0,rays=o.rays||0,detail=R>16;
+  const top=cols.length?cols[cols.length-1]:'#FFD9A8',warm=mix(top,'#FFE2B6',.6);
+  if(lv>.002){const hr=R*(detail?2.15:1.75)+R*.55*rays,ha=.08+.26*lv+.22*rays+(o.pulse||0)*.25;
+    const hg=c.createRadialGradient(cx,cy,R*.55,cx,cy,hr);hg.addColorStop(0,rgba(warm,ha));hg.addColorStop(.42,rgba(warm,ha*.32));hg.addColorStop(1,rgba(warm,0));
+    c.fillStyle=hg;c.beginPath();c.arc(cx,cy,hr,0,7);c.fill()}
+  if(rays>.01){const n=detail?18:8;c.save();c.translate(cx,cy);c.rotate(o.spin||0);
+    for(let i=0;i<n;i++){const a=i/n*Math.PI*2,long=i%2===0;
+      if(detail){const r0=R*1.13,len=R*(long?.5:.3)*rays,w=R*(long?.065:.045);c.save();c.rotate(a);
+        const g=c.createLinearGradient(r0,0,r0+len,0);g.addColorStop(0,rgba('#FFEBC4',.9*rays));g.addColorStop(1,rgba('#FFEBC4',0));
+        c.fillStyle=g;c.beginPath();c.moveTo(r0,-w);c.lineTo(r0+len,0);c.lineTo(r0,w);c.closePath();c.fill();c.restore()}
+      else{const r0=R*1.3,r1=R*(long?1.66:1.5);c.strokeStyle=rgba('#FFE0A6',.95*rays);c.lineWidth=Math.max(1.2,R*.11);c.lineCap='round';
+        c.beginPath();c.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);c.lineTo(Math.cos(a)*r1,Math.sin(a)*r1);c.stroke()}}
+    c.restore()}
+  const disc=new Path2D();disc.arc(cx,cy,R,0,Math.PI*2);
+  const ug=c.createLinearGradient(0,cy+R,0,cy-R);ug.addColorStop(0,'rgba(255,168,140,.28)');ug.addColorStop(.6,'rgba(255,190,165,.12)');ug.addColorStop(1,'rgba(255,205,180,.06)');
+  c.fillStyle=ug;c.fill(disc);
+  if(lv>.002&&cols.length){
+    c.save();c.clip(disc);
+    const bot=cy+R,D=2*R,surf=bot-D*hFrac(lv),amp=o.amp||0,step=detail?2:R/5;
+    const wy=x=>surf+(amp?Math.sin(x*.09+t*2.2)*amp+Math.sin(x*.05-t*1.6)*amp*.6:0);
+    const lit=new Path2D();lit.moveTo(cx-R-2,bot+2);for(let x=cx-R-2;x<=cx+R+2;x+=step)lit.lineTo(x,wy(x));lit.lineTo(cx+R+2,bot+2);lit.closePath();
+    const lg=c.createLinearGradient(0,bot,0,cy-R),bl=detail?.075:.02;
+    cols.forEach((col,i)=>{const a=hFrac(i/N),b=hFrac((i+1)/N);lg.addColorStop(i?Math.min(1,a+bl):0,col);lg.addColorStop(Math.max(0,b-bl),col)});
+    lg.addColorStop(1,top);c.fillStyle=lg;c.fill(lit);
+    /* light bleeding upward past the surface, so the unlit part reads as sky glow, not an empty vessel */
+    const bh=R*.75,bg=c.createLinearGradient(0,surf,0,surf-bh);bg.addColorStop(0,rgba(warm,.38));bg.addColorStop(1,rgba(warm,0));
+    c.fillStyle=bg;c.fillRect(cx-R,surf-bh,D,bh);
+    c.save();c.clip(lit);
+    c.globalCompositeOperation='screen';
+    const cg=c.createRadialGradient(cx-R*.12,cy+R*.2,0,cx,cy+R*.2,R*1.05);
+    cg.addColorStop(0,`rgba(255,247,228,${.6+.25*lv})`);cg.addColorStop(.5,`rgba(255,240,215,${.18+.14*lv})`);cg.addColorStop(1,'rgba(255,240,215,0)');
+    c.fillStyle=cg;c.fillRect(cx-R,cy-R,D,D);
+    c.fillStyle=rgba('#FFD9A8',.1+.1*lv);c.fillRect(cx-R,cy-R,D,D);
+    c.globalCompositeOperation='source-over';
+    const ld=c.createRadialGradient(cx,cy,R*.5,cx,cy,R);ld.addColorStop(0,'rgba(60,18,40,0)');ld.addColorStop(1,'rgba(60,18,40,.34)');
+    c.fillStyle=ld;c.fillRect(cx-R,cy-R,D,D);
+    c.restore();
+    if(lv<.995){c.beginPath();for(let x=cx-R;x<=cx+R;x+=step)x===cx-R?c.moveTo(x,wy(x)):c.lineTo(x,wy(x));
+      c.strokeStyle='rgba(255,250,236,.95)';c.lineWidth=Math.max(.8,R*.026);if(detail){c.shadowColor='#FFF1D2';c.shadowBlur=R*.3}c.stroke();c.shadowBlur=0}
+    c.restore()}
+  c.strokeStyle=lv>=.995?rgba(warm,.7):'rgba(255,200,172,.24)';c.lineWidth=Math.max(1,R*.028);c.stroke(disc);
+}
+
+/* ---------- sky + horizon + water scene ---------- */
+const skyAt=w=>({top:mix('#0A0C24','#2D2A60',w),mid:mix('#14183B','#7E4A78',w),hz:mix('#23254F','#F0A070',w),
+  w0:mix('#15163A','#5A3452',w),w1:mix('#07081A','#120E22',w)});
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const stars=Array.from({length:60},()=>({x:rnd(),y:rnd()*.8,r:.4+rnd()*1.1,p:rnd()*6})).filter(s=>!(s.x<.82&&s.y<.56)).slice(0,40);
+const layers=new WeakMap();
+function sunLayer(S,R){let L=layers.get(S);const size=Math.ceil(R*5.8);
+  if(!L||L.size!==size){const cv=document.createElement('canvas');cv.width=Math.ceil(size*S.d);cv.height=cv.width;
+    const c=cv.getContext('2d');c.setTransform(S.d,0,0,S.d,0,0);L={cv,c,size};layers.set(S,L)}
+  return L}
+function drawScene(S,o){
+  const{c,W,H}=S,hz=o.hz,R=o.R,cx=o.cx??W/2,cy=hz-R-6-o.rise*Math.min(1,o.level),sky=skyAt(o.warm),t=o.t||0;
+  c.clearRect(0,0,W,H);
+  const sg=c.createLinearGradient(0,0,0,hz);sg.addColorStop(0,sky.top);sg.addColorStop(.55,sky.mid);sg.addColorStop(1,sky.hz);
+  c.fillStyle=sg;c.fillRect(0,0,W,hz);
+  if(o.stars){const a=(1-o.warm)*.8;if(a>.02)stars.forEach(s=>{c.globalAlpha=a*(o.twinkle?.6+.4*Math.sin(t*1.3+s.p):.85);
+    c.fillStyle='#FFF4E6';c.beginPath();c.arc(s.x*W,s.y*hz*.85,s.r,0,7);c.fill()});c.globalAlpha=1}
+  const wg=c.createLinearGradient(0,hz,0,H);wg.addColorStop(0,sky.w0);wg.addColorStop(1,sky.w1);c.fillStyle=wg;c.fillRect(0,hz,W,H-hz);
+  /* the sun is drawn once into a layer, then stamped above the horizon and as a broken reflection below it */
+  const L=sunLayer(S,R),sz=L.size;L.c.clearRect(0,0,sz,sz);
+  drawSun(L.c,sz/2,sz/2,R,{colors:o.colors,level:o.level,t,amp:o.amp,rays:o.rays,spin:o.spin,pulse:o.pulse});
+  const ox=cx-sz/2,oy=cy-sz/2;
+  c.save();c.beginPath();c.rect(0,0,W,hz);c.clip();c.drawImage(L.cv,ox,oy,sz,sz);c.restore();
+  const depth=Math.min(H-hz,R*3),step=2.4,sq=.6;
+  for(let d=0;d<depth;d+=step){const src=(hz-d/sq)-oy;if(src<0)break;if(src>sz)continue;
+    const k=d/depth,dx=o.shimmer?Math.sin(t*1.7+d*.33)*(.5+d*.07):Math.sin(d*.8)*(.3+d*.04);
+    c.globalAlpha=.5*(1-k)*(1-k);c.drawImage(L.cv,0,src*S.d,L.cv.width,step/sq*S.d,ox+dx,hz+d,sz,step*.72)}
+  c.globalAlpha=1;
+  const hg=c.createLinearGradient(0,0,W,0),hw=mix('#FFE2B6',(o.colors||[]).slice(-1)[0]||'#FFE2B6',.3);
+  hg.addColorStop(0,rgba(hw,.08));hg.addColorStop(Math.max(0,cx/W-.3),rgba(hw,.12));hg.addColorStop(cx/W,rgba(hw,.35+.5*o.level));
+  hg.addColorStop(Math.min(1,cx/W+.3),rgba(hw,.12));hg.addColorStop(1,rgba(hw,.08));
+  c.fillStyle=hg;c.fillRect(0,hz-.5,W,1);
+  return{cx,cy};
+}
+
+/* ---------- copy ---------- */
+const states=[
+  {st:'Before dawn',sub:'Nothing done yet, and that is fine. The sun is on its way.'},
+  {st:'First light',sub:'One goal in. The sky is starting to warm.'},
+  {st:'Dawn',sub:'Two of four. Your sun is halfway up.'},
+  {st:'Sunrise',sub:'Three of four. Nearly fully risen.'},
+  {st:'The sun is up',sub:'All four. The same sun is up for everyone today.'},
+];
+
+/* ---------- sample history: 6 weeks, Monday first; today is Tuesday ---------- */
+const history=[];for(let i=0;i<36;i++){const r=rnd(),k=r<.08?0:r<.22?1:r<.45?2:r<.7?3:4;
+  history.push([...goals.map(g=>g.id)].sort(()=>rnd()-.5).slice(0,k))}
+
+/* ---------- lock screen (static) ---------- */
+const LK=setup(document.getElementById('lockgrid'));
+function drawLock(){
+  const c=LK.c,W=LK.W,H=LK.H;c.clearRect(0,0,W,H);
+  const cols=7,rows=6,cw=W/cols,top=18,rh=(H-top)/rows,R=Math.min(cw,rh)*.31;
+  c.font='500 10.5px "Instrument Sans",sans-serif';c.textAlign='center';c.fillStyle='rgba(246,238,230,.42)';
+  ['M','T','W','T','F','S','S'].forEach((d,i)=>c.fillText(d,(i+.5)*cw,10));
+  for(let row=0;row<rows;row++){const hz=top+(row+1)*rh-5;
+    const g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,'rgba(255,220,190,0)');g.addColorStop(.12,'rgba(255,220,190,.16)');g.addColorStop(.88,'rgba(255,220,190,.16)');g.addColorStop(1,'rgba(255,220,190,0)');
+    c.fillStyle=g;c.fillRect(0,hz,W,1);
+    for(let col=0;col<cols;col++){const i=row*7+col,cx=(col+.5)*cw,cy=hz-R-3;
+      if(i<36){const ids=history[i];drawSun(c,cx,cy,R,{colors:colorsOf(ids),level:ids.length/N,rays:ids.length===N?1:0})}
+      else if(i===36){c.fillStyle='rgba(255,236,214,.1)';c.beginPath();c.roundRect(cx-cw/2+2,hz-rh+5,cw-4,rh-3,9);c.fill();
+        drawSun(c,cx,cy,R,{colors:colorsOf(done),level:done.length/N,rays:done.length===N?1:0})}
+      else{c.fillStyle='rgba(255,226,192,.22)';c.beginPath();c.arc(cx,hz-2.5,1.6,0,7);c.fill()}}}
+  const w=done.length/N,s=skyAt(w*.55);
+  document.getElementById('lock').style.setProperty('--lockbg',`linear-gradient(180deg,${mix('#07081A',s.top,.6)} 0%,${s.top} 45%,${s.mid} 82%,${mix(s.mid,s.hz,.55)} 100%)`);
+  document.getElementById('lockst').textContent=states[done.length].st;
+  document.getElementById('lockct').textContent=`Today, ${done.length} of ${N} goals`;
+}
+
+/* ---------- widgets (static) ---------- */
+const W4=setup(document.getElementById('w4c')),W2=setup(document.getElementById('w2c'));
+function drawWidgets(){
+  const lv=done.length/N,full=done.length===N,cols=colorsOf(done);
+  drawScene(W4,{hz:104,R:30,rise:8,level:lv,warm:lv*.8,colors:cols,rays:full?1:0,stars:false});
+  /* soft edge so the scene melts into the glass */
+  const c=W4.c,fg=c.createLinearGradient(W4.W-26,0,W4.W,0);fg.addColorStop(0,'rgba(0,0,0,0)');fg.addColorStop(1,'rgba(0,0,0,1)');
+  c.save();c.globalCompositeOperation='destination-out';c.fillStyle=fg;c.fillRect(W4.W-26,0,26,W4.H);c.restore();
+  const c2=W2.c;c2.clearRect(0,0,W2.W,W2.H);const hz=82;
+  const hg=c2.createLinearGradient(0,0,W2.W,0);hg.addColorStop(0,'rgba(255,220,190,0)');hg.addColorStop(.5,`rgba(255,226,190,${.25+.5*lv})`);hg.addColorStop(1,'rgba(255,220,190,0)');
+  c2.fillStyle=hg;c2.fillRect(14,hz,W2.W-28,1);
+  drawSun(c2,W2.W/2,hz-26-4,26,{colors:cols,level:lv,rays:full?1:0});
+  document.getElementById('w4k').textContent=states[done.length].st;
+  document.getElementById('w4p').textContent=`${done.length} of ${N} goals today`;
+  document.getElementById('w2k').textContent=`${done.length} of ${N}`;
+  document.getElementById('w4l').innerHTML=goals.map(g=>{const d=done.includes(g.id);
+    return`<button style="--c:${g.c}" class="${d?'done':''}" data-id="${g.id}" aria-pressed="${d}" aria-label="${g.t}"><i></i>${g.s}</button>`}).join('');
+}
+
+/* ---------- app ---------- */
+const SC=setup(document.getElementById('scene')),WK=setup(document.getElementById('weekc'));
+function drawWeek(){const c=WK.c,W=WK.W,H=WK.H;c.clearRect(0,0,W,H);const cw=W/7,R=11,hz=H-8;
+  c.fillStyle='rgba(255,220,190,.16)';c.fillRect(0,hz,W,1);
+  const days=[...history.slice(-6),done];
+  days.forEach((ids,i)=>{const cx=(i+.5)*cw;drawSun(c,cx,hz-R-4,R,{colors:colorsOf(ids),level:ids.length/N,rays:ids.length===N?1:0});
+    if(i===6){c.fillStyle='rgba(255,236,214,.8)';c.beginPath();c.arc(cx,hz+5,1.6,0,7);c.fill()}})}
+function drawAppText(){
+  const s=states[done.length];document.getElementById('appst').textContent=s.st;document.getElementById('appsub').textContent=s.sub;
+  document.getElementById('goals').innerHTML=goals.map(g=>{const d=done.includes(g.id);
+    return`<li><button style="--c:${g.c}" class="${d?'done':''}" data-id="${g.id}" aria-pressed="${d}"><span class="dot"></span><span class="t">${g.t}</span></button></li>`}).join('');
+}
+
+const st={level:done.length/N,target:done.length/N,warm:done.length/N,energy:0,rays:done.length===N?1:0,rv:0,pulse:0,motes:[],wasFull:done.length===N};
+function update(){drawLock();drawWidgets();drawAppText();drawWeek()}
+function toggle(id){
+  const inApp=!!(document.activeElement&&document.activeElement.closest('#goals'));
+  done=done.includes(id)?done.filter(x=>x!==id):[...done,id];
+  st.target=done.length/N;st.energy=1;st.pulse=1;
+  update();
+  const b=document.querySelector(`#goals [data-id="${id}"]`);if(inApp&&b)b.focus();
+}
+document.addEventListener('click',e=>{const el=e.target.closest('[data-id]');if(el){const fromWidget=!!el.closest('#w4l');toggle(el.dataset.id);
+  if(fromWidget){const nb=document.querySelector(`#w4l [data-id="${el.dataset.id}"]`);nb&&nb.focus()}}});
+
+function burst(cx,cy){if(reduce)return;const cs=[...goals.map(g=>g.c),'#FFE6BC','#FFE6BC'];
+  for(let i=0;i<46;i++){const a=-Math.PI/2+(Math.random()-.5)*Math.PI*1.4,v=.6+Math.random()*1.8;
+    st.motes.push({x:cx+Math.cos(a)*60,y:cy+Math.sin(a)*60,vx:Math.cos(a)*v*.6,vy:Math.sin(a)*v-.3,r:.8+Math.random()*1.8,c:cs[i%cs.length],life:1})}}
+
+update();
+let last=performance.now();
+function frame(now){
+  const t=now/1000,dt=Math.min(.05,(now-last)/1000);last=now;
+  const k=reduce?1:1-Math.pow(.02,dt);
+  st.level+=(st.target-st.level)*k;st.warm+=(st.target-st.warm)*(reduce?1:1-Math.pow(.15,dt));
+  st.energy*=Math.pow(.25,dt);st.pulse*=Math.pow(.08,dt);
+  const full=done.length===N&&st.level>.985;
+  if(reduce)st.rays=full?1:0;
+  else{st.rv+=((full?1:0)-st.rays)*dt*60;st.rv*=Math.pow(.004,dt);st.rays=Math.max(0,st.rays+st.rv*dt)}
+  const pos=drawScene(SC,{hz:292,R:50,rise:16,level:st.level,warm:Math.min(1,st.warm*.92+st.rays*.08),colors:colorsOf(done),
+    t:reduce?0:t,amp:reduce?0:.7+st.energy*3.4,rays:st.rays,spin:reduce?0:t*.05,pulse:st.pulse*.6,stars:true,twinkle:!reduce,shimmer:!reduce});
+  if(full&&!st.wasFull)burst(pos.cx,pos.cy);st.wasFull=full;
+  const c=SC.c;st.motes.forEach(m=>{m.x+=m.vx;m.y+=m.vy;m.vy-=.004;m.vx*=.99;m.life-=dt*.45;
+    if(m.life>0){c.globalAlpha=Math.min(1,m.life*1.6);c.fillStyle=m.c;c.shadowColor=m.c;c.shadowBlur=6;c.beginPath();c.arc(m.x,m.y,m.r,0,7);c.fill()}});
+  c.globalAlpha=1;c.shadowBlur=0;st.motes=st.motes.filter(m=>m.life>0);
+  document.getElementById('app').style.setProperty('--ground',skyAt(st.warm).w1);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.fonts&&document.fonts.ready.then(drawLock);
+</script>
+</body>
+</html>
