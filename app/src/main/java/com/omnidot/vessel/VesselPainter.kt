@@ -28,6 +28,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private val table = AreaTable(outline)
     private val unitBody = outline.body.toPath()
     private val unitDetails = outline.details.map { it.toPath() }
+    private val unitRays = outline.rays.map { it.toPath() }
 
     // The shape's extent inside the unit box (it is centred there).
     private val unitW = min(1f, outline.aspect)
@@ -42,6 +43,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private val matrix = Matrix()
     private val body = Path()
     private val details = unitDetails.map { Path() }
+    private val rays = unitRays.map { Path() }
     private var scale = 0f
     private var cx = 0f
     private var cy = 0f
@@ -101,6 +103,13 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         stroke.strokeWidth = lineW
         canvas.drawPath(body, stroke)
 
+        // Rays reach into the halo margin, so only detailed vessels have room for them.
+        if (style.detailed && glow > 0.01f && rays.isNotEmpty()) {
+            stroke.color = FULL_OUTLINE and 0x00FFFFFF or ((0xE6 * glow).toInt() shl 24)
+            stroke.strokeWidth = lineW * 2.5f
+            rays.forEach { canvas.drawPath(it, stroke) }
+        }
+
         frame.pour?.let { drawPour(canvas, box, it, surfaceY, shapeH) }
 
         if (today) {
@@ -131,6 +140,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         matrix.postTranslate(cx - 0.5f * scale, cy - 0.5f * scale)
         unitBody.transform(matrix, body)
         unitDetails.forEachIndexed { i, p -> p.transform(matrix, details[i]) }
+        unitRays.forEachIndexed { i, p -> p.transform(matrix, rays[i]) }
         // One wave sample every ~3 px across the shape.
         val left = px(0.5f - unitW / 2f)
         val right = px(0.5f + unitW / 2f)

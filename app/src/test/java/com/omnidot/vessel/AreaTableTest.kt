@@ -10,15 +10,22 @@ class AreaTableTest {
     }
 
     @Test fun `level is monotonic from bottom to top`() {
-        val t = AreaTable(VesselOutlines.of(VesselShape.PROFILE, ProfileVariant.MALE))
-        val ys = (0..20).map { t.levelY(it / 20f) }
-        assertTrue(ys.zipWithNext().all { (a, b) -> b <= a })
-        assertTrue(ys.first() > .95f && ys.last() < .05f)
+        for (s in VesselShape.entries) for (v in ProfileVariant.entries) {
+            val o = VesselOutlines.of(s, v)
+            val t = AreaTable(o)
+            val ys = (0..20).map { t.levelY(it / 20f) }
+            assertTrue("$s $v", ys.zipWithNext().all { (a, b) -> b <= a })
+            // The shape is centred in the unit box, so it spans its own height there, not 0..1.
+            val h = minOf(1f, 1f / o.aspect)
+            assertTrue("$s $v", ys.first() > .5f + h / 2 - .05f && ys.last() < .5f - h / 2 + .05f)
+        }
     }
 
     @Test fun `twelve layers have increasing boundaries`() {
-        val b = AreaTable(VesselOutlines.of(VesselShape.PROFILE)).boundaries(12, 12)
-        assertTrue(b.zipWithNext().all { (lower, upper) -> upper < lower })
+        for (s in VesselShape.entries) for (v in ProfileVariant.entries) {
+            val b = AreaTable(VesselOutlines.of(s, v)).boundaries(12, 12)
+            assertTrue("$s $v", b.zipWithNext().all { (lower, upper) -> upper < lower })
+        }
     }
 
     @Test fun `boundaries match levelY`() {

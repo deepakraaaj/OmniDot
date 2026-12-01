@@ -11,11 +11,13 @@ sealed interface PathCmd {
 /**
  * The shape scaled to fit the unit box, keeping its aspect ratio, and centred.
  * [aspect] is width / height of the drawn shape. [details] are open strokes drawn only at large sizes.
+ * [rays] are open strokes around the shape, drawn only at large sizes on a full day.
  */
 data class VesselOutline(
     val body: List<PathCmd>,
     val aspect: Float,
     val details: List<List<PathCmd>> = emptyList(),
+    val rays: List<List<PathCmd>> = emptyList(),
 )
 
 /** One polygon per subpath of [VesselOutline.body]. */
