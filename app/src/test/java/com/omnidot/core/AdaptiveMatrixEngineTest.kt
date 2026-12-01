@@ -1,7 +1,9 @@
 package com.omnidot.core
 
 import com.omnidot.data.OmniDotPreferences
+import com.omnidot.goals.GoalsMatrix
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -122,5 +124,29 @@ class AdaptiveMatrixEngineTest {
         val g = engine.gridGeometry(1080, 2400, settings, state.columns, state.rows)
         assertEquals(1080 * .85f, state.columns * g.cell + (state.columns - 1) * g.gap, 1f)
         assertTrue(g.top + state.rows * g.cell + (state.rows - 1) * g.gap <= 2400 * .92f + 1f)
+    }
+
+    private fun goalsGeometry(period: LockPeriod): Pair<AdaptiveMatrixEngine.GridGeometry, Int> {
+        val matrix = GoalsMatrix.build(emptyList(), period, LocalDate.of(2026, 12, 1))
+        val settings = OmniDotPreferences(preset = MatrixPreset.GOALS, lockPeriod = period)
+        return engine.gridGeometry(1080, 2400, settings, matrix.columns, matrix.rows, .42f) to matrix.rows
+    }
+
+    @Test
+    fun `today vessel sits under the grid on screen for month and 12 weeks`() {
+        for (period in listOf(LockPeriod.THIS_MONTH, LockPeriod.LAST_12_WEEKS)) {
+            val (g, rows) = goalsGeometry(period)
+            val box = engine.todayVesselBox(1080, 2400, g, rows, period)!!
+            assertTrue(box.top > g.top + rows * (g.cell + g.gap) - g.gap)
+            assertTrue(box.bottom <= 2400f && box.left >= 0f && box.right <= 1080f)
+            assertEquals(1080 * .11f, box.right - box.left, .01f)
+            assertEquals(g.left, box.left, .01f)
+        }
+    }
+
+    @Test
+    fun `no today vessel for this year`() {
+        val (g, rows) = goalsGeometry(LockPeriod.THIS_YEAR)
+        assertNull(engine.todayVesselBox(1080, 2400, g, rows, LockPeriod.THIS_YEAR))
     }
 }

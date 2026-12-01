@@ -6,7 +6,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.hardware.display.DisplayManager
@@ -14,11 +13,14 @@ import android.os.Build
 import android.util.Size
 import android.view.Display
 import com.omnidot.data.OmniDotPreferences
-import com.omnidot.goals.DayState
+import com.omnidot.goals.DayFill
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
-import com.omnidot.goals.GoalTier
 import com.omnidot.goals.GoalsMatrix
+import com.omnidot.goals.VesselCopy
+import com.omnidot.vessel.VesselFrame
+import com.omnidot.vessel.VesselPainter
+import com.omnidot.vessel.VesselStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -256,54 +258,62 @@ class AdaptiveMatrixEngine {
         canvas.drawText(matrix.title, g.left, size.height * (g.adjustedTop - .055f), title)
         canvas.drawText(matrix.detail, g.left, size.height * (g.adjustedTop - .03f), detail)
 
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = max(1.5f, g.cell * .12f) }
+        val painter = VesselPainter(settings.vesselShape, settings.profileVariant)
+        val small = VesselStyle(detailed = false)
+        val future = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = INACTIVE }
         matrix.cells.forEachIndexed { index, date ->
             if (date == null) return@forEachIndexed
             val x = g.left + (index % matrix.columns) * (g.cell + g.gap)
             val y = g.top + (index / matrix.columns) * (g.cell + g.gap)
             val rect = RectF(x, y, x + g.cell, y + g.cell)
-            when (val state = GoalDays.dayState(date, goals, today)) {
-                is DayState.Achieved -> drawTierShape(canvas, rect, state.tier, fill)
-                DayState.Missed -> {
-                    ring.color = MISSED_RING
-                    canvas.drawOval(rect.inset(ring.strokeWidth), ring)
-                }
-                DayState.TodayPending -> {
-                    ring.color = ACCENT
-                    canvas.drawOval(rect.inset(ring.strokeWidth), ring)
-                }
-                DayState.NoGoal, DayState.Future -> {
-                    fill.color = INACTIVE
-                    canvas.drawOval(rect.inset(g.cell * .18f), fill)
-                }
+            if (date.isAfter(today)) {
+                canvas.drawOval(rect.inset(g.cell * .18f), future)
+            } else {
+                drawDay(canvas, painter, rect, GoalDays.dayFill(date, goals, today), small, date == today)
             }
+        }
+
+        val box = todayVesselBox(size.width, size.height, g, matrix.rows, settings.lockPeriod) ?: return
+        val rect = RectF(box.left, box.top, box.right, box.bottom)
+        val fill = GoalDays.dayFill(today, goals, today)
+        drawDay(canvas, painter, rect, fill, VesselStyle(detailed = true), today = true)
+        val textX = rect.right + size.width * .04f
+        val maxWidth = size.width * .95f - textX
+        val count = Paint(title).apply { textSize = max(20f, size.width * .045f) }
+        if (fill == null) {
+            drawFitted(canvas, VesselCopy.emptyState(goals.any { !it.archived }), textX, rect.centerY(), maxWidth, detail)
+        } else {
+            drawFitted(canvas, VesselCopy.count(fill), textX, rect.centerY() - detail.textSize * .4f, maxWidth, count)
+            drawFitted(canvas, VesselCopy.line(fill), textX, rect.centerY() + detail.textSize * 1.4f, maxWidth, detail)
         }
     }
 
-    private fun drawTierShape(canvas: Canvas, rect: RectF, tier: GoalTier, paint: Paint) {
-        when (tier) {
-            GoalTier.SMALL -> {
-                paint.color = TIER_SMALL
-                canvas.drawOval(rect, paint)
-            }
-            GoalTier.MEDIUM -> {
-                paint.color = TIER_MEDIUM
-                val r = rect.width() * .24f
-                canvas.drawRoundRect(rect, r, r, paint)
-            }
-            GoalTier.BIG -> {
-                paint.color = TIER_BIG
-                val path = Path().apply {
-                    moveTo(rect.centerX(), rect.top)
-                    lineTo(rect.right, rect.centerY())
-                    lineTo(rect.centerX(), rect.bottom)
-                    lineTo(rect.left, rect.centerY())
-                    close()
-                }
-                canvas.drawPath(path, paint)
-            }
-        }
+    /** A day as a vessel: filled with its goal colours, or an empty outline when it has no goal. */
+    private fun drawDay(canvas: Canvas, painter: VesselPainter, rect: RectF, fill: DayFill?, style: VesselStyle, today: Boolean) {
+        val frame = VesselFrame(level = fill?.fraction ?: 0f, glow = if (fill?.isFull == true) 1f else 0f)
+        painter.draw(canvas, rect, fill?.colors.orEmpty(), fill?.active ?: 1, frame, style, today)
+    }
+
+    /** Draws [text] at [paint]'s size, shrunk just enough to fit in [maxWidth]. */
+    private fun drawFitted(canvas: Canvas, text: String, x: Float, y: Float, maxWidth: Float, paint: Paint) {
+        val width = paint.measureText(text)
+        val fitted = if (width <= maxWidth || width <= 0f) paint else Paint(paint).apply { textSize = paint.textSize * maxWidth / width }
+        canvas.drawText(text, x, y, fitted)
+    }
+
+    data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    /**
+     * Where today's large vessel goes: under the grid, left-aligned with it, 0.11 of the screen
+     * wide and kept on screen. The year grid fills the space, so it has none.
+     */
+    internal fun todayVesselBox(width: Int, height: Int, grid: GridGeometry, rows: Int, period: LockPeriod): Box? {
+        if (period == LockPeriod.THIS_YEAR) return null
+        val boxWidth = width * TODAY_VESSEL_WIDTH
+        val boxHeight = boxWidth * TODAY_VESSEL_ASPECT
+        val gridBottom = grid.top + rows * (grid.cell + grid.gap) - grid.gap
+        val top = min(gridBottom + max(grid.gap, height * .02f), height - boxHeight)
+        return Box(grid.left, top, grid.left + boxWidth, top + boxHeight)
     }
 
     private fun RectF.inset(by: Float) = RectF(left + by, top + by, right - by, bottom - by)
@@ -354,10 +364,7 @@ class AdaptiveMatrixEngine {
         private const val BACKGROUND = 0xFF121417.toInt()
         private const val INACTIVE = -14_277_082 // #FF262626
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B
-        private const val MISSED_RING = 0xFF3A3F45.toInt()
-        const val ACCENT = 0xFF5FB3A6.toInt()
-        const val TIER_SMALL = 0xFF7BC47F.toInt()
-        const val TIER_MEDIUM = 0xFF6FA8DC.toInt()
-        const val TIER_BIG = 0xFFE0B65A.toInt()
+        private const val TODAY_VESSEL_WIDTH = .11f
+        private const val TODAY_VESSEL_ASPECT = 1.25f
     }
 }
