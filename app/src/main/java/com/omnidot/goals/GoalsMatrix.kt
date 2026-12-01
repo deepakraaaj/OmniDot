@@ -41,11 +41,10 @@ object GoalsMatrix {
         val detail = if (visibleGoals.isEmpty()) {
             "Add a goal to start"
         } else {
-            // Only days with at least one active goal count; days before any goal existed are not "missed".
-            val states = cells.filterNotNull().filter { !it.isAfter(today) }
-                .map { GoalDays.dayState(it, visibleGoals, today) }
-                .filter { it != DayState.NoGoal }
-            "${states.count { it is DayState.Achieved }} of ${states.size} days showed up"
+            // Days before any goal existed have no fill and are not "missed".
+            val fills = cells.filterNotNull().filter { !it.isAfter(today) }
+                .map { GoalDays.dayFill(it, goals, today) }
+            VesselCopy.showedUp(fills.count { it != null && it.done > 0 }, fills.count { it != null }, fills.size)
         }
         return GoalsMatrixState(cells, columns, rows, title, detail)
     }

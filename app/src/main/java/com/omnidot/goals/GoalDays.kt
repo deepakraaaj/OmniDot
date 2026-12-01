@@ -11,7 +11,33 @@ sealed interface DayState {
     data object Future : DayState
 }
 
+data class DayFill(val date: LocalDate, val active: Int, val colors: List<Int>) {
+    val done: Int get() = colors.size
+    val fraction: Float get() = if (active == 0) 0f else done.toFloat() / active
+    val isFull: Boolean get() = active > 0 && done >= active
+}
+
 object GoalDays {
+    /** How full [date] is: goals checked in over goals in range. Null for future days and days with no goal. */
+    fun dayFill(date: LocalDate, goals: List<Goal>, today: LocalDate): DayFill? {
+        if (date.isAfter(today)) return null
+        val past = date.isBefore(today)
+        val inRange = goals.withIndex().filter { (_, g) ->
+            (past || !g.archived) && !date.isBefore(g.startDate) && (g.endDate == null || !date.isAfter(g.endDate))
+        }
+        if (inRange.isEmpty()) return null
+        val colors = inRange.filter { (_, g) -> date in g.checkIns }
+            .sortedBy { (_, g) -> g.checkInAt[date] ?: Long.MIN_VALUE }
+            .map { (i, g) -> GoalPalette.colorOf(g, i) }
+        return DayFill(date, inRange.size, colors)
+    }
+
+    /** (days with at least one goal done, days with at least one goal) over the last [days] days, including today. */
+    fun showedUp(goals: List<Goal>, today: LocalDate, days: Int = 21): Pair<Int, Int> {
+        val fills = (0 until days).mapNotNull { dayFill(today.minusDays(it.toLong()), goals, today) }
+        return fills.count { it.done > 0 } to fills.size
+    }
+
     fun dayState(date: LocalDate, goals: List<Goal>, today: LocalDate): DayState {
         if (date.isAfter(today)) return DayState.Future
         val active = goals.filter { it.activeOn(date) }

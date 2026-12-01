@@ -47,4 +47,10 @@ class GoalListOpsTest {
     fun `toggle records the time`() {
         assertEquals(7L, GoalListOps.toggle(listOf(a), "a", today, today, at = 7L).single().checkInAt[today])
     }
+
+    @Test
+    fun `redundant check-in keeps the original time`() {
+        val first = a.withCheckIn(today, true, today, at = 10L)
+        assertEquals(10L, first.withCheckIn(today, true, today, at = 99L).checkInAt[today])
+    }
 }

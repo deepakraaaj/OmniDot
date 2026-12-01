@@ -34,6 +34,7 @@ data class Goal(
 
     fun withCheckIn(date: LocalDate, done: Boolean, today: LocalDate, at: Long = System.currentTimeMillis()): Goal {
         if (!canCheckIn(date, today)) return this
+        if (done && date in checkIns) return this
         return if (done) copy(checkIns = checkIns + date, checkInAt = checkInAt + (date to at))
         else copy(checkIns = checkIns - date, checkInAt = checkInAt - date)
     }
