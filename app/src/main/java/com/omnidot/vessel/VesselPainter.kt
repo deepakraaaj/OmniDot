@@ -1,0 +1,277 @@
+package com.omnidot.vessel
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import com.omnidot.goals.DayFill
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+
+/** Colours of the vessel chrome. [detailed] adds the surface line, detail strokes and highlights; use it above 48 dp wide. */
+data class VesselStyle(
+    val outline: Int = 0x73F1ECE6,
+    val empty: Int = 0x14F1ECE6,
+    val todayMarker: Int = 0xFFF1ECE6.toInt(),
+    val detailed: Boolean,
+)
+
+/** Draws a day as a shape filling with coloured layers. Shared by the lock screen, widget and app. */
+class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
+    private val outline = VesselOutlines.of(shape, variant)
+    private val table = AreaTable(outline)
+    private val unitBody = outline.body.toPath()
+    private val unitDetails = outline.details.map { it.toPath() }
+
+    // The shape's extent inside the unit box (it is centred there).
+    private val unitW = min(1f, outline.aspect)
+    private val unitH = min(1f, 1f / outline.aspect)
+
+    // Geometry for the last box drawn into.
+    private val lastBox = RectF()
+    private val matrix = Matrix()
+    private val body = Path()
+    private val details = unitDetails.map { Path() }
+    private var scale = 0f
+    private var cx = 0f
+    private var cy = 0f
+
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val band = Path()
+    private val surface = Path()
+    private var waveX = FloatArray(0)
+    private var waveY = FloatArray(0)
+
+    fun draw(
+        canvas: Canvas,
+        box: RectF,
+        colors: List<Int>,
+        active: Int,
+        frame: VesselFrame,
+        style: VesselStyle,
+        today: Boolean = false,
+    ) {
+        if (box.width() <= 0f || box.height() <= 0f) return
+        fit(box)
+        val shapeH = unitH * scale
+        val lineW = max(1f, shapeH * 0.007f)
+        val glow = frame.glow.coerceIn(0f, 1f)
+
+        if (glow > 0.01f) drawHalo(canvas, box, glow)
+
+        canvas.save()
+        canvas.clipPath(body)
+        fill.shader = null
+        fill.color = style.empty
+        canvas.drawPaint(fill)
+        val surfaceY = table.levelY(frame.level)
+        if (active > 0 && colors.isNotEmpty() && frame.level > 0.003f) {
+            drawLiquid(canvas, colors, active, frame, surfaceY, style.detailed, lineW)
+        }
+        if (glow > 0.01f) drawInnerLight(canvas, glow)
+        if (style.detailed) {
+            stroke.shader = null
+            stroke.color = 0x38FFFFFF
+            stroke.strokeWidth = lineW * 1.1f
+            details.forEach { canvas.drawPath(it, stroke) }
+        }
+        canvas.restore()
+
+        stroke.shader = null
+        stroke.color = style.outline
+        stroke.strokeWidth = lineW
+        canvas.drawPath(body, stroke)
+
+        frame.pour?.let { drawPour(canvas, box, it, surfaceY, shapeH) }
+
+        if (today) {
+            val r = (shapeH * 0.04f).coerceIn(1.5f, 6f)
+            fill.shader = null
+            fill.color = style.todayMarker
+            canvas.drawCircle(box.centerX(), box.bottom + r * 2f, r, fill)
+        }
+    }
+
+    private fun px(ux: Float) = cx + (ux - 0.5f) * scale
+    private fun py(uy: Float) = cy + (uy - 0.5f) * scale
+
+    private fun fit(box: RectF) {
+        if (box == lastBox && scale > 0f) return
+        lastBox.set(box)
+        scale = min(box.width() / unitW, box.height() / unitH)
+        cx = box.centerX()
+        cy = box.centerY()
+        matrix.setScale(scale, scale)
+        matrix.postTranslate(cx - 0.5f * scale, cy - 0.5f * scale)
+        unitBody.transform(matrix, body)
+        unitDetails.forEachIndexed { i, p -> p.transform(matrix, details[i]) }
+        // One wave sample every ~3 px across the shape.
+        val left = px(0.5f - unitW / 2f)
+        val right = px(0.5f + unitW / 2f)
+        val n = max(8, ((right - left) / 3f).toInt()) + 1
+        waveX = FloatArray(n) { left + (right - left) * it / (n - 1) }
+        waveY = FloatArray(n)
+    }
+
+    private fun drawLiquid(
+        canvas: Canvas,
+        colors: List<Int>,
+        active: Int,
+        frame: VesselFrame,
+        surfaceY: Float,
+        detailed: Boolean,
+        lineW: Float,
+    ) {
+        val surf = py(surfaceY)
+        val amp = frame.waveAmp * unitH * scale
+        val k = WAVE_K / scale
+        for (i in waveX.indices) {
+            val x = waveX[i] - cx
+            waveY[i] = surf + sin(x * k + frame.wavePhase) * amp +
+                0.4f * sin(x * 1.8f * k - 1.3f * frame.wavePhase) * amp
+        }
+        val bottom = py(0.5f + unitH / 2f) + 1f
+        val bounds = table.boundaries(colors.size, active)
+
+        // Each band is painted from the bottom up to its top edge, topmost first, so the next one
+        // down covers it below its own top: no seams between bands. The top band's edge is the wave.
+        fill.shader = null
+        for (i in colors.indices.reversed()) {
+            val top = if (i == colors.lastIndex) Float.NEGATIVE_INFINITY else py(bounds[i + 1])
+            bandPath(bottom, top)
+            fill.color = colors[i]
+            canvas.drawPath(band, fill)
+        }
+
+        // Soft vertical shading over the whole liquid: a highlight under the surface, darker below.
+        bandPath(bottom, Float.NEGATIVE_INFINITY)
+        fill.shader = LinearGradient(
+            0f, surf - amp, 0f, bottom,
+            intArrayOf(if (detailed) 0x29FFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x59140020),
+            floatArrayOf(0f, 0.45f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(band, fill)
+        fill.shader = null
+
+        if (!detailed) return
+        surface.rewind()
+        for (i in waveX.indices) {
+            if (i == 0) surface.moveTo(waveX[i], waveY[i]) else surface.lineTo(waveX[i], waveY[i])
+        }
+        stroke.color = 0x80FFFFFF.toInt()
+        stroke.strokeWidth = lineW * 0.9f
+        canvas.drawPath(surface, stroke)
+
+        stroke.strokeWidth = max(1f, lineW * 0.6f)
+        for (b in frame.bubbles) {
+            if (b.y > surfaceY + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
+        }
+    }
+
+    /** The liquid between [bottom] and the lower of the wave and [top]. */
+    private fun bandPath(bottom: Float, top: Float) {
+        band.rewind()
+        band.moveTo(waveX.first(), bottom)
+        for (i in waveX.indices) band.lineTo(waveX[i], min(bottom, max(waveY[i], top)))
+        band.lineTo(waveX.last(), bottom)
+        band.close()
+    }
+
+    // Warm light behind the shape: an elliptical radial gradient fitted to the shape's bounds.
+    private fun drawHalo(canvas: Canvas, box: RectF, glow: Float) {
+        val blur = 0.12f * box.height() * glow
+        val rx = unitW * scale / 2f + blur
+        val ry = unitH * scale / 2f + blur
+        val edge = (unitH * scale / 2f) / ry
+        val a = (0.55f * glow * 255).toInt()
+        fill.shader = RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(HALO or (a shl 24), HALO or ((a * 0.6f).toInt() shl 24), HALO),
+            floatArrayOf(0f, edge, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        canvas.save()
+        canvas.translate(cx, cy)
+        canvas.scale(rx, ry)
+        canvas.drawCircle(0f, 0f, 1f, fill)
+        canvas.restore()
+        fill.shader = null
+    }
+
+    // When full, light rises through the shape from the face.
+    private fun drawInnerLight(canvas: Canvas, glow: Float) {
+        val a = (0.55f * glow * 255).toInt()
+        fill.shader = RadialGradient(
+            px(0.6f), py(0.4f), 0.56f * unitH * scale,
+            intArrayOf(INNER_LIGHT or (a shl 24), INNER_LIGHT),
+            null,
+            Shader.TileMode.CLAMP,
+        )
+        canvas.drawPaint(fill)
+        fill.shader = null
+    }
+
+    // A stream of the new colour falling from the top of the box to the surface.
+    private fun drawPour(canvas: Canvas, box: RectF, pour: Pour, surfaceY: Float, shapeH: Float) {
+        val p = pour.progress.coerceIn(0f, 1f)
+        val surf = py(surfaceY)
+        val span = surf - box.top
+        if (span <= 0f) return
+        val head = min(1f, p / 0.3f)
+        val tail = max(0f, (p - 0.6f) / 0.4f)
+        val c = pour.color and 0x00FFFFFF
+        stroke.shader = LinearGradient(
+            0f, box.top, 0f, surf,
+            intArrayOf(c, pour.color, pour.color),
+            floatArrayOf(0f, 0.35f, 1f),
+            Shader.TileMode.CLAMP,
+        )
+        stroke.alpha = 230
+        stroke.strokeWidth = max(1.5f, shapeH * 0.0125f) * (1f - tail * 0.6f)
+        val x = px(0.5f)
+        canvas.drawLine(x, box.top + tail * span, x, box.top + head * span, stroke)
+        stroke.shader = null
+    }
+
+    private companion object {
+        const val HALO = 0xFFD9A8 // colour only; alpha added per draw
+        const val INNER_LIGHT = 0xFFECC8
+        const val WAVE_K = 12.8f // radians per unit of shape height, as in the mockup
+    }
+}
+
+/** A still image of [fill] (empty when null), lit when the day is full. */
+fun VesselPainter.bitmap(widthPx: Int, heightPx: Int, fill: DayFill?, style: VesselStyle): Bitmap {
+    val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+    val frame = VesselFrame(level = fill?.fraction ?: 0f, glow = if (fill?.isFull == true) 1f else 0f)
+    draw(
+        Canvas(bmp),
+        RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat()),
+        fill?.colors.orEmpty(),
+        fill?.active ?: 0,
+        frame,
+        style,
+    )
+    return bmp
+}
+
+private fun List<PathCmd>.toPath(): Path = Path().also { p ->
+    for (c in this) when (c) {
+        is PathCmd.Move -> p.moveTo(c.x, c.y)
+        is PathCmd.Line -> p.lineTo(c.x, c.y)
+        is PathCmd.Cubic -> p.cubicTo(c.x1, c.y1, c.x2, c.y2, c.x, c.y)
+        PathCmd.Close -> p.close()
+    }
+}

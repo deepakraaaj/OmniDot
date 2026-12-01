@@ -1,0 +1,116 @@
+package com.omnidot.vessel
+
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** A colour stream falling into the vessel; [progress] runs 0..1 over the pour. */
+data class Pour(val color: Int, val progress: Float)
+
+/** A rising bubble, in unit-box coordinates. */
+data class Bubble(val x: Float, val y: Float, val r: Float)
+
+/** One frame of the vessel: [level] is the fill fraction by area, [waveAmp] a fraction of the box height. */
+data class VesselFrame(
+    val level: Float,
+    val wavePhase: Float = 0f,
+    val waveAmp: Float = 0f,
+    val glow: Float = 0f,
+    val pour: Pour? = null,
+    val bubbles: List<Bubble> = emptyList(),
+)
+
+/** Animation state for one vessel. Pure Kotlin so it can be unit-tested. */
+class VesselMotion(var level: Float, private val random: Random = Random.Default) {
+    private var target = level
+    private var phase = 0f
+    private var splash = 0f // wave amplitude above rest
+    private var glow = 0f
+    private var pourColor: Int? = null
+    private var pourTime = 0f
+    private var bubbleCredit = 0f
+    private val bubbles = ArrayList<MovingBubble>()
+
+    private class MovingBubble(var x: Float, var y: Float, val r: Float, val speed: Float)
+
+    /** Moves toward [fraction]; a non-null [pouring] colour pours in first and the level rises after it lands. */
+    fun target(fraction: Float, pouring: Int?) {
+        target = fraction.coerceIn(0f, 1f)
+        pourColor = pouring
+        pourTime = 0f
+    }
+
+    fun step(dtSeconds: Float, reducedMotion: Boolean): VesselFrame {
+        if (reducedMotion) {
+            level = target
+            pourColor = null
+            splash = 0f
+            glow = if (isFull()) 1f else 0f
+            bubbles.clear()
+            return VesselFrame(level, phase, 0f, glow)
+        }
+        val dt = dtSeconds.coerceAtLeast(0f)
+        phase += dt * WAVE_SPEED
+        splash *= 0.5f.pow(dt / WAVE_HALF_LIFE)
+
+        var pour: Pour? = null
+        pourColor?.let { color ->
+            val before = pourTime
+            pourTime += dt
+            if (before < RISE_DELAY && pourTime >= RISE_DELAY) splash = SPLASH_AMP - REST_AMP
+            if (pourTime >= POUR_SECONDS) pourColor = null else pour = Pour(color, pourTime / POUR_SECONDS)
+        }
+        val rising = pourColor == null || pourTime >= RISE_DELAY
+        if (rising) level += (target - level) * (1f - exp(-dt / LEVEL_TAU))
+
+        val wantGlow = if (isFull()) 1f else 0f
+        glow += (wantGlow - glow) * (1f - exp(-dt / GLOW_TAU))
+
+        moveBubbles(dt)
+        return VesselFrame(
+            level = level,
+            wavePhase = phase,
+            waveAmp = REST_AMP + splash,
+            glow = glow,
+            pour = pour,
+            bubbles = bubbles.map { Bubble(it.x, it.y, it.r) },
+        )
+    }
+
+    private fun isFull() = target >= 1f && level > FULL_LEVEL
+
+    // A few bubbles drift up through the liquid, more just after a splash. The painter hides
+    // any above the surface, so they only need to leave once they pass the top of the box.
+    private fun moveBubbles(dt: Float) {
+        for (b in bubbles) {
+            b.y -= b.speed * dt
+            b.x += sin(b.y * 19f) * 0.08f * dt
+        }
+        bubbles.removeAll { it.y < 0f }
+        if (level <= 0.05f) return
+        bubbleCredit += (3f + 30f * splash / (SPLASH_AMP - REST_AMP)) * dt
+        while (bubbleCredit >= 1f) {
+            bubbleCredit -= 1f
+            if (bubbles.size < MAX_BUBBLES) bubbles += MovingBubble(
+                x = 0.25f + random.nextFloat() * 0.45f,
+                y = 0.97f,
+                r = 0.005f + random.nextFloat() * 0.012f,
+                speed = 0.11f + random.nextFloat() * 0.28f,
+            )
+        }
+    }
+
+    private companion object {
+        const val LEVEL_TAU = 0.35f
+        const val GLOW_TAU = 0.4f
+        const val REST_AMP = 0.006f
+        const val SPLASH_AMP = 0.03f
+        const val WAVE_HALF_LIFE = 0.6f
+        const val WAVE_SPEED = 2f
+        const val POUR_SECONDS = 0.8f
+        const val RISE_DELAY = 0.25f
+        const val FULL_LEVEL = 0.98f
+        const val MAX_BUBBLES = 40
+    }
+}
