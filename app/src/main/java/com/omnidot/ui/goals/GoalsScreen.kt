@@ -78,14 +78,16 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            items(active, key = { it.id }) { goal -> GoalRow(goal, today, onClick = { detailId = goal.id }, onEdit = { editor = goal; editorOpen = true }) }
+            items(active, key = { it.id }) { goal -> GoalRow(goal, today, GoalPalette.colorOf(goal, goals.indexOf(goal)), onClick = { detailId = goal.id }, onEdit = { editor = goal; editorOpen = true }) }
             val archived = goals.filter { it.archived }
             if (archived.isNotEmpty()) {
                 item { SectionHeader("Archived") }
                 items(archived, key = { "archived-${it.id}" }) { goal ->
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${goal.emoji} ${goal.title}", style = MaterialTheme.typography.bodyLarge,
+                            GoalIconBadge(goal, GoalPalette.colorOf(goal, goals.indexOf(goal)))
+                            Spacer(Modifier.width(12.dp))
+                            Text(goal.title, style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             TextButton(onClick = { vm.restore(goal.copy(archived = false)) }) { Text("Restore") }
@@ -139,7 +141,7 @@ private fun TodayRow(goal: Goal, today: LocalDate, color: Int, onToggle: () -> U
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(16.dp).clip(CircleShape).then(if (done) Modifier.background(dot) else Modifier.border(2.dp, dot, CircleShape)))
             Spacer(Modifier.width(12.dp))
-            Text(goal.emoji, style = MaterialTheme.typography.titleLarge)
+            GoalIconBadge(goal, color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(goal.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -154,14 +156,16 @@ private fun TodayRow(goal: Goal, today: LocalDate, color: Int, onToggle: () -> U
 }
 
 @Composable
-private fun GoalRow(goal: Goal, today: LocalDate, onClick: () -> Unit, onEdit: () -> Unit) {
+private fun GoalRow(goal: Goal, today: LocalDate, color: Int, onClick: () -> Unit, onEdit: () -> Unit) {
     val (done, elapsed) = GoalDays.progress(goal, today)
     Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             TierShape(goal.tier, 14.dp)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
+            GoalIconBadge(goal, color)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("${goal.emoji} ${goal.title}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(goal.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (elapsed == 0) "Starts ${goal.startDate}" else "$done of $elapsed days",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

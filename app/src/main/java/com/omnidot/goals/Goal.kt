@@ -23,6 +23,7 @@ data class Goal(
     val archived: Boolean = false,
     val color: Int? = null,
     val checkInAt: Map<LocalDate, Long> = emptyMap(),
+    val icon: String? = null,
 ) {
     fun activeOn(date: LocalDate): Boolean =
         !archived && !date.isBefore(startDate) && (endDate == null || !date.isAfter(endDate))

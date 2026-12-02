@@ -38,7 +38,7 @@ fun GoalDetailSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(goal.emoji, style = MaterialTheme.typography.headlineSmall)
+                GoalIconBadge(goal, color)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(goal.title, style = MaterialTheme.typography.titleLarge)

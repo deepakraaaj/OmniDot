@@ -35,7 +35,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.omnidot.goals.GoalPalette
 import com.omnidot.goals.GoalRepository
+import com.omnidot.ui.goals.GoalIcon
 import com.omnidot.ui.goals.TierShape
 import com.omnidot.ui.theme.OmniDotTheme
 import kotlinx.coroutines.delay
@@ -80,7 +82,9 @@ class AlarmActivity : ComponentActivity() {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TierShape(goal.tier, 12.dp)
                                     Spacer(Modifier.width(12.dp))
-                                    Text("${goal.emoji} ${goal.title}", style = MaterialTheme.typography.bodyLarge,
+                                    GoalIcon(goal, androidx.compose.ui.graphics.Color(GoalPalette.colorOf(goal, goals.indexOf(goal))), 22.dp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(goal.title, style = MaterialTheme.typography.bodyLarge,
                                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }

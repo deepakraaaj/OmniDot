@@ -35,8 +35,7 @@ object CheckInNotifier {
             .setAutoCancel(true)
         if (pending.size == 1) {
             val goal = pending.single()
-            builder.setContentTitle("${goal.emoji} Did you achieve it today?")
-                .setContentText(goal.title)
+            builder.setContentTitle("Did you do ${goal.title} today?")
                 .addAction(0, "Done", action(context, CheckInReceiver.ACTION_DONE, goal.id, today, 1))
                 .addAction(0, "Not today", action(context, CheckInReceiver.ACTION_SKIP, goal.id, today, 2))
         } else {

@@ -17,6 +17,7 @@ object GoalCodec {
                 put("checkIns", JSONArray(g.checkIns.sorted().map { it.toString() }))
                 put("archived", g.archived)
                 g.color?.let { put("color", it) }
+                g.icon?.let { put("icon", it) }
                 if (g.checkInAt.isNotEmpty()) {
                     put("checkInAt", JSONObject().apply { g.checkInAt.toSortedMap().forEach { (d, t) -> put(d.toString(), t) } })
                 }
@@ -60,6 +61,7 @@ object GoalCodec {
             archived = item.optBoolean("archived", false),
             color = if (item.has("color")) runCatching { item.getInt("color") }.getOrNull() else null,
             checkInAt = decodeTimes(item.optJSONObject("checkInAt")),
+            icon = GoalIconKey.fromStored(item.optString("icon").ifBlank { null })?.name,
         )
     }
 }

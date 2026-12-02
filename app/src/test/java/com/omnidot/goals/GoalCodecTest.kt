@@ -58,6 +58,15 @@ class GoalCodecTest {
     }
 
     @Test
+    fun `icon round trips and unknown or missing icon decodes to null`() {
+        val g = goal.copy(icon = "RUN")
+        assertEquals("RUN", GoalCodec.decode(GoalCodec.encode(listOf(g))).single().icon)
+        assertTrue(!GoalCodec.encode(listOf(goal)).contains("\"icon\""))
+        assertNull(GoalCodec.decode("""[{"id":"a","title":"x","tier":"SMALL","start":"2026-11-01","icon":"BOGUS"}]""").single().icon)
+        assertNull(GoalCodec.decode("""[{"id":"a","title":"x","tier":"SMALL","start":"2026-11-01"}]""").single().icon)
+    }
+
+    @Test
     fun `bad check-in time entries are skipped`() {
         val raw = """[{"id":"a","title":"Read","tier":"SMALL","start":"2026-11-01","checkInAt":{"2026-11-02":5,"oops":6,"2026-11-03":"x"}}]"""
         assertEquals(mapOf(LocalDate.of(2026, 11, 2) to 5L), GoalCodec.decode(raw).single().checkInAt)

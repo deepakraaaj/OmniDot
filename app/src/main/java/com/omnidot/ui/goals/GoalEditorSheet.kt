@@ -4,6 +4,8 @@ import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,7 +13,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.omnidot.goals.EmojiInput
+import com.omnidot.goals.GoalIconKey
+import com.omnidot.goals.resolveIcon
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalPalette
 import com.omnidot.goals.GoalTier
@@ -32,13 +35,14 @@ import java.util.UUID
 
 private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, onSave: (Goal) -> Unit) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var tier by remember { mutableStateOf(initial?.tier ?: GoalTier.SMALL) }
-    var emoji by remember { mutableStateOf(initial?.emoji ?: tier.defaultEmoji) }
+    var icon by remember { mutableStateOf(initial?.let { resolveIcon(it) } ?: GoalIconKey.defaultFor(tier)) }
+    var iconTouched by remember { mutableStateOf(initial != null) }
     var start by remember { mutableStateOf(initial?.startDate ?: LocalDate.now()) }
     var color by remember {
         mutableStateOf(
@@ -55,10 +59,12 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(if (initial == null) "New goal" else "Edit goal", style = MaterialTheme.typography.titleLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(emoji, { emoji = EmojiInput.sanitize(it) }, label = { Text("Icon") }, singleLine = true, modifier = Modifier.width(88.dp))
+                Box(Modifier.size(56.dp).background(Color(color).copy(alpha = .16f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                    GoalIcon(icon, Color(color), 28.dp)
+                }
                 OutlinedTextField(title, { title = it.take(60) }, label = { Text("Goal") }, placeholder = { Text("Run 5 km") }, singleLine = true, modifier = Modifier.weight(1f))
             }
             Text("Size", style = MaterialTheme.typography.labelLarge)
@@ -67,7 +73,7 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                     val selected = tier == t
                     Surface(
                         modifier = Modifier.weight(1f).clickable {
-                            if (emoji == tier.defaultEmoji) emoji = t.defaultEmoji
+                            if (!iconTouched) icon = GoalIconKey.defaultFor(t)
                             tier = t
                         },
                         shape = RoundedCornerShape(16.dp),
@@ -75,10 +81,26 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                         border = if (selected) BorderStroke(2.dp, t.color()) else null,
                     ) {
                         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(t.defaultEmoji, style = MaterialTheme.typography.headlineSmall)
+                            GoalIcon(GoalIconKey.defaultFor(t), t.color(), 28.dp)
                             TierShape(t, 14.dp, Modifier.padding(vertical = 6.dp))
                             Text(t.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                         }
+                    }
+                }
+            }
+            Text("Icon", style = MaterialTheme.typography.labelLarge)
+            FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GoalIconKey.entries.forEach { key ->
+                    val selected = key == icon
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape)
+                            .background(if (selected) Color(color).copy(alpha = .22f) else Color.Transparent)
+                            .then(if (selected) Modifier.border(2.dp, Color(color), CircleShape) else Modifier)
+                            .selectable(selected = selected, role = Role.RadioButton) { icon = key; iconTouched = true }
+                            .semantics { contentDescription = key.label },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        GoalIcon(key, if (selected) Color(color) else MaterialTheme.colorScheme.onSurfaceVariant, 24.dp)
                     }
                 }
             }
@@ -115,7 +137,7 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
             Button(
                 onClick = {
                     onSave((initial ?: Goal(UUID.randomUUID().toString(), "", "", tier, start, null, emptySet()))
-                        .copy(title = title.trim(), emoji = emoji.ifBlank { tier.defaultEmoji }, tier = tier, startDate = start, endDate = end, color = color))
+                        .copy(title = title.trim(), icon = icon.name, tier = tier, startDate = start, endDate = end, color = color))
                 },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
