@@ -3,14 +3,6 @@ package com.omnidot.goals
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-sealed interface DayState {
-    data class Achieved(val tier: GoalTier) : DayState
-    data object Missed : DayState
-    data object NoGoal : DayState
-    data object TodayPending : DayState
-    data object Future : DayState
-}
-
 data class DayFill(val date: LocalDate, val active: Int, val colors: List<Int>) {
     val done: Int get() = colors.size
     val fraction: Float get() = if (active == 0) 0f else done.toFloat() / active
@@ -22,9 +14,7 @@ object GoalDays {
     fun dayFill(date: LocalDate, goals: List<Goal>, today: LocalDate): DayFill? {
         if (date.isAfter(today)) return null
         val past = date.isBefore(today)
-        val inRange = goals.withIndex().filter { (_, g) ->
-            (past || !g.archived) && !date.isBefore(g.startDate) && (g.endDate == null || !date.isAfter(g.endDate))
-        }
+        val inRange = goals.withIndex().filter { (_, g) -> g.countsOn(date, past) }
         if (inRange.isEmpty()) return null
         val colors = inRange.filter { (_, g) -> date in g.checkIns }
             .sortedBy { (_, g) -> g.checkInAt[date] ?: Long.MIN_VALUE }
@@ -38,16 +28,18 @@ object GoalDays {
         return fills.count { it.done > 0 } to fills.size
     }
 
-    fun dayState(date: LocalDate, goals: List<Goal>, today: LocalDate): DayState {
-        if (date.isAfter(today)) return DayState.Future
-        val active = goals.filter { it.activeOn(date) }
-        if (active.isEmpty()) return DayState.NoGoal
-        val best = active.filter { date in it.checkIns }.maxByOrNull { it.tier.rank }
-        return when {
-            best != null -> DayState.Achieved(best.tier)
-            date == today -> DayState.TodayPending
-            else -> DayState.Missed
-        }
+    /**
+     * Whether [this] goal is part of [date]'s fill. An archived goal only counts on past days, and only up to its
+     * last check-in (or its end date, if earlier): archiving must not leave every later day looking unfinished.
+     */
+    private fun Goal.countsOn(date: LocalDate, past: Boolean): Boolean {
+        if (date.isBefore(startDate)) return false
+        val end = if (archived) {
+            if (!past) return false
+            val last = checkIns.maxOrNull() ?: return false
+            if (endDate != null && endDate.isBefore(last)) endDate else last
+        } else endDate
+        return end == null || !date.isAfter(end)
     }
 
     fun currentStreak(goal: Goal, today: LocalDate): Int {

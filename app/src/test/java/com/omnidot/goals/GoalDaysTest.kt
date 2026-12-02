@@ -18,33 +18,6 @@ class GoalDaysTest {
     ) = Goal("id-$tier-$start", "g", tier.defaultEmoji, tier, start, end, checks, archived)
 
     @Test
-    fun `achieved shows the highest tier checked that day`() {
-        val d = LocalDate.of(2026, 10, 5)
-        val goals = listOf(goal(GoalTier.SMALL, checks = setOf(d)), goal(GoalTier.BIG, checks = setOf(d)), goal(GoalTier.MEDIUM))
-        assertEquals(DayState.Achieved(GoalTier.BIG), GoalDays.dayState(d, goals, today))
-    }
-
-    @Test
-    fun `missed today-pending no-goal and future states`() {
-        val goals = listOf(goal(GoalTier.SMALL))
-        assertEquals(DayState.Missed, GoalDays.dayState(LocalDate.of(2026, 10, 3), goals, today))
-        assertEquals(DayState.TodayPending, GoalDays.dayState(today, goals, today))
-        assertEquals(DayState.NoGoal, GoalDays.dayState(LocalDate.of(2026, 9, 30), goals, today))
-        assertEquals(DayState.Future, GoalDays.dayState(today.plusDays(1), goals, today))
-        assertEquals(DayState.NoGoal, GoalDays.dayState(today, emptyList(), today))
-    }
-
-    @Test
-    fun `archived goals and check-ins outside the date range never count`() {
-        val outside = LocalDate.of(2026, 9, 28)
-        val shifted = goal(GoalTier.BIG, start = LocalDate.of(2026, 10, 1), end = LocalDate.of(2026, 10, 10), checks = setOf(outside, LocalDate.of(2026, 10, 11)))
-        assertEquals(DayState.NoGoal, GoalDays.dayState(outside, listOf(shifted), today))
-        assertEquals(DayState.NoGoal, GoalDays.dayState(LocalDate.of(2026, 10, 11), listOf(shifted), today))
-        val archived = goal(GoalTier.BIG, checks = setOf(LocalDate.of(2026, 10, 5)), archived = true)
-        assertEquals(DayState.NoGoal, GoalDays.dayState(LocalDate.of(2026, 10, 5), listOf(archived), today))
-    }
-
-    @Test
     fun `toggle only works inside range and not in the future`() {
         val g = goal(GoalTier.SMALL)
         assertTrue(g.toggle(today, today).checkIns.contains(today))
@@ -112,6 +85,41 @@ class GoalDaysTest {
     }
 
     @Test
+    fun `archived open-ended goal stops counting after its last check-in`() {
+        // Four goals; "run" was last checked on Oct 5 and archived. Oct 8 had the other three, all done.
+        val oct5 = LocalDate.of(2026, 10, 5); val oct8 = LocalDate.of(2026, 10, 8)
+        val run = fg("run", checks = mapOf(LocalDate.of(2026, 10, 3) to 1L, oct5 to 1L), archived = true)
+        val others = (1..3).map { fg("o$it", checks = mapOf(oct8 to it.toLong())) }
+        val fill = GoalDays.dayFill(oct8, others + run, today)!!
+        assertEquals(3, fill.active)
+        assertTrue(fill.isFull)
+    }
+
+    @Test
+    fun `archived goal still counts up to its last check-in, done or not`() {
+        val oct3 = LocalDate.of(2026, 10, 3); val oct4 = LocalDate.of(2026, 10, 4); val oct5 = LocalDate.of(2026, 10, 5)
+        val run = fg("run", checks = mapOf(oct3 to 1L, oct5 to 1L), archived = true)
+        assertEquals(1, GoalDays.dayFill(oct3, listOf(run), today)!!.done)
+        val missed = GoalDays.dayFill(oct4, listOf(run), today)!!
+        assertEquals(1, missed.active); assertEquals(0, missed.done)
+        assertEquals(1, GoalDays.dayFill(oct5, listOf(run), today)!!.done)
+        assertNull(GoalDays.dayFill(LocalDate.of(2026, 10, 6), listOf(run), today))
+    }
+
+    @Test
+    fun `archived goal end date caps its last check-in`() {
+        val run = fg("run", end = LocalDate.of(2026, 10, 4), checks = mapOf(LocalDate.of(2026, 10, 6) to 1L), archived = true)
+        assertEquals(0, GoalDays.dayFill(LocalDate.of(2026, 10, 4), listOf(run), today)!!.done)
+        assertNull(GoalDays.dayFill(LocalDate.of(2026, 10, 5), listOf(run), today))
+    }
+
+    @Test
+    fun `archived goal with no check-ins never counts`() {
+        val run = fg("run", archived = true)
+        (0L..11L).forEach { assertNull(GoalDays.dayFill(LocalDate.of(2026, 10, 1).plusDays(it), listOf(run), today)) }
+    }
+
+    @Test
     fun `undo removes one layer and keeps order`() {
         val a = fg("a"); val b = fg("b"); val c = fg("c")
         var gs = listOf(a, b, c).mapIndexed { i, g -> g.withCheckIn(today, true, today, at = i + 1L) }
@@ -132,5 +140,11 @@ class GoalDaysTest {
         // window of 21 includes 10 active days (start..today), 3 done
         assertEquals(3 to 10, GoalDays.showedUp(listOf(g), today))
         assertEquals(1 to 3, GoalDays.showedUp(listOf(g), today, days = 3))
+    }
+
+    @Test
+    fun `showedUp only counts days that had a goal`() {
+        assertEquals(0 to 0, GoalDays.showedUp(emptyList(), today))
+        assertEquals(1 to 1, GoalDays.showedUp(listOf(fg("a", start = today, checks = mapOf(today to 1L))), today))
     }
 }
