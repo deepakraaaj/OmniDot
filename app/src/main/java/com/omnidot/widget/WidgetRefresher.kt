@@ -32,11 +32,11 @@ object WidgetRefresher {
     /**
      * Redraws every placed OmniDot widget, of every kind, once, from a fresh snapshot read after the caller's write.
      * Skipped when that snapshot is what the widgets already show. Never throws: a widget failure must not break the
-     * caller's change.
+     * caller's change. [now] redraws without waiting for other requests (a tick on the widget itself).
      */
-    suspend fun refresh(context: Context) {
+    suspend fun refresh(context: Context, now: Boolean = false) {
         appContext = context.applicationContext
-        coalescer.request()
+        coalescer.request(now)
     }
 
     /** Reads the goals, the vessel look and today, as they are now. */

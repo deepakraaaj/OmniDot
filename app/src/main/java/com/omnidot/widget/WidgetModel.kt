@@ -90,3 +90,23 @@ data class WidgetSnapshot(val goals: List<Goal>, val look: VesselLook, val today
         fun needsRedraw(shown: WidgetSnapshot?, next: WidgetSnapshot): Boolean = shown != next
     }
 }
+
+/** One line of the checklist widget: a goal, or the last line saying how many more goals did not fit. */
+sealed interface ChecklistItem {
+    data class Goal(val goal: WidgetGoal) : ChecklistItem
+    data class More(val count: Int) : ChecklistItem
+}
+
+/** A Glance Column holds at most 10 children. */
+const val MAX_CHECKLIST_ROWS = 10
+
+/** How many 40 dp rows fit in [heightDp], at most [MAX_CHECKLIST_ROWS]. */
+fun rowsThatFit(heightDp: Float, rowDp: Float = 40f): Int =
+    if (heightDp <= 0f) 0 else (heightDp / rowDp).toInt().coerceAtMost(MAX_CHECKLIST_ROWS)
+
+/** [goals] in their order, fitted to [capacity] rows: all of them, or the first ones and a "+N more" last row. */
+fun checklistRows(goals: List<WidgetGoal>, capacity: Int): List<ChecklistItem> = when {
+    capacity <= 0 -> emptyList()
+    goals.size <= capacity -> goals.map { ChecklistItem.Goal(it) }
+    else -> goals.take(capacity - 1).map { ChecklistItem.Goal(it) } + ChecklistItem.More(goals.size - (capacity - 1))
+}

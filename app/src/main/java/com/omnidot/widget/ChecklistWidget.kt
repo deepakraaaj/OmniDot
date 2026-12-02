@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -22,8 +21,6 @@ import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.items
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -47,18 +44,24 @@ import com.omnidot.vessel.VesselStyle
 import com.omnidot.vessel.bitmap
 import java.time.LocalDate
 
-private val COMPACT = DpSize(110.dp, 110.dp)
-private val WIDE = DpSize(250.dp, 110.dp)
-private val TALL = DpSize(250.dp, 180.dp)
 private val VESSEL = 72.dp
 private val ROW_HEIGHT = 40.dp
 private val CHECK = 22.dp
 
 private val InkDone = Color(0x80F1ECE6)
 
-/** Today's goals as a checklist; tapping a row checks it in (or out) for today. Every size shows the list. */
+// Space above the rows in each layout: the padding plus the count line (and the vessel header when tall).
+private val COUNT_LINE = 20.dp
+private val TALL_HEADER = VESSEL + 6.dp
+
+/**
+ * Today's goals as a checklist; tapping a row checks it in (or out) for today. Every size shows the rows.
+ * Rows are plain children, not a lazy list: Glance sends a tap inside a lazy list through an activity trampoline,
+ * which flashes a window open and shut on some launchers; a plain child's tap is a direct broadcast.
+ */
 class ChecklistWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(COMPACT, WIDE, TALL))
+    // Exact: the real size decides how many rows fit.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         provideState(context, { goals, today -> WidgetModel.from(goals, today) }) { state ->
@@ -78,19 +81,23 @@ class ChecklistWidget : GlanceAppWidget() {
         val size = LocalSize.current
         val layout = checklistLayout(size.width.value, size.height.value)
         if (layout == ChecklistLayout.COMPACT) {
-            CompactLayout(model, openApp)
+            CompactLayout(model, rowsThatFit((size.height - WidgetPadding * 2 - COUNT_LINE).value), openApp)
             return
         }
         val px = (VESSEL.value * context.resources.displayMetrics.density).toInt()
         val image = remember(fill, state.look, px) {
             VesselPainter(state.look.shape, state.look.variant).bitmap(px, px, fill, VesselStyle(detailed = true))
         }
-        if (layout == ChecklistLayout.TALL) TallLayout(model, image, openApp) else WideLayout(model, image, openApp)
+        if (layout == ChecklistLayout.TALL) {
+            TallLayout(model, image, rowsThatFit((size.height - WidgetPadding * 2 - TALL_HEADER).value), openApp)
+        } else {
+            WideLayout(model, image, rowsThatFit((size.height - WidgetPadding * 2 - COUNT_LINE).value), openApp)
+        }
     }
 
     /** Narrow: no vessel, just the count above the list. */
     @Composable
-    private fun CompactLayout(model: WidgetModel, openApp: Action) {
+    private fun CompactLayout(model: WidgetModel, capacity: Int, openApp: Action) {
         Column(modifier = widgetRoot()) {
             Text(
                 model.title,
@@ -98,13 +105,13 @@ class ChecklistWidget : GlanceAppWidget() {
                 maxLines = 1,
                 modifier = GlanceModifier.fillMaxWidth().clickable(openApp),
             )
-            Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
+            Checklist(checklistRows(model.goals, capacity), openApp, GlanceModifier.fillMaxWidth().defaultWeight())
         }
     }
 
     /** Vessel on the left; the count above a scrollable checklist on the right. */
     @Composable
-    private fun WideLayout(model: WidgetModel, image: Bitmap, openApp: Action) {
+    private fun WideLayout(model: WidgetModel, image: Bitmap, capacity: Int, openApp: Action) {
         Row(modifier = widgetRoot()) {
             Image(
                 ImageProvider(image),
@@ -119,14 +126,14 @@ class ChecklistWidget : GlanceAppWidget() {
                     maxLines = 1,
                     modifier = GlanceModifier.clickable(openApp),
                 )
-                Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
+                Checklist(checklistRows(model.goals, capacity), openApp, GlanceModifier.fillMaxWidth().defaultWeight())
             }
         }
     }
 
     /** Vessel, count and line on top; the full-width scrollable checklist below. */
     @Composable
-    private fun TallLayout(model: WidgetModel, image: Bitmap, openApp: Action) {
+    private fun TallLayout(model: WidgetModel, image: Bitmap, capacity: Int, openApp: Action) {
         Column(modifier = widgetRoot()) {
             Row(modifier = GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
                 Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(VESSEL))
@@ -137,15 +144,31 @@ class ChecklistWidget : GlanceAppWidget() {
                 }
             }
             Spacer(GlanceModifier.height(6.dp))
-            Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
+            Checklist(checklistRows(model.goals, capacity), openApp, GlanceModifier.fillMaxWidth().defaultWeight())
         }
     }
 
-    /** One row per goal, in goal order (ticking never moves a row); tapping a row toggles that goal for today. */
+    /** The rows that fit, in goal order (ticking never moves a row); a last "+N more" row opens the app. */
     @Composable
-    private fun Checklist(goals: List<WidgetGoal>, modifier: GlanceModifier) {
-        LazyColumn(modifier = modifier) {
-            items(goals, itemId = { it.id.hashCode().toLong() }) { goal -> ChecklistRow(goal) }
+    private fun Checklist(rows: List<ChecklistItem>, openApp: Action, modifier: GlanceModifier) {
+        Column(modifier = modifier) {
+            rows.forEach { row ->
+                when (row) {
+                    is ChecklistItem.Goal -> ChecklistRow(row.goal)
+                    is ChecklistItem.More -> MoreRow(row.count, openApp)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun MoreRow(count: Int, openApp: Action) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(ROW_HEIGHT).clickable(openApp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(GlanceModifier.width(CHECK + 10.dp))
+            Text("+$count more", style = TextStyle(color = ColorProvider(InkDim), fontSize = 14.sp), maxLines = 1)
         }
     }
 
@@ -185,8 +208,8 @@ class ToggleGoalAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[GoalId] ?: return
         GoalRepository(context).toggle(id, LocalDate.now())
-        // Widgets first, once the write is done; the slower lock-screen render follows and never holds them up.
-        WidgetRefresher.refresh(context)
+        // Widgets first and at once (the user is looking at this one); the slower lock-screen render follows.
+        WidgetRefresher.refresh(context, now = true)
         runCatching { WallpaperRefresher.refreshIfEnabled(context) }
     }
 

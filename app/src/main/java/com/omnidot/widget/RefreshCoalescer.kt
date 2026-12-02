@@ -15,9 +15,10 @@ class RefreshCoalescer(private val wait: suspend () -> Unit, private val action:
     private val requested = AtomicLong()
     private var served = 0L
 
-    suspend fun request() {
+    /** [now] skips the wait, for a change the user is watching; it still serves any requests already waiting. */
+    suspend fun request(now: Boolean = false) {
         val ticket = requested.incrementAndGet()
-        wait()
+        if (!now) wait()
         mutex.withLock {
             if (served >= ticket) return
             val covers = requested.get()

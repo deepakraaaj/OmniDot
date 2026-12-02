@@ -120,4 +120,27 @@ class WidgetModelTest {
         assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(shape = VesselShape.TARGET)))
         assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(day = today.plusDays(1))))
     }
+
+    private fun rows(n: Int) = List(n) { WidgetGoal("g$it", "G$it", 0, it % 2 == 0) }
+    private fun shape(items: List<ChecklistItem>) = items.map { if (it is ChecklistItem.More) "+${it.count}" else (it as ChecklistItem.Goal).goal.id }
+
+    @Test fun `rows that fit are whole 40 dp rows, at most ten`() {
+        assertEquals(0, rowsThatFit(-5f))
+        assertEquals(0, rowsThatFit(39f))
+        assertEquals(2, rowsThatFit(86f))
+        assertEquals(4, rowsThatFit(160f))
+        assertEquals(10, rowsThatFit(900f))
+    }
+
+    @Test fun `all goals show when they fit, in goal order`() {
+        assertEquals(listOf("g0", "g1", "g2"), shape(checklistRows(rows(3), capacity = 3)))
+        assertEquals(listOf("g0", "g1"), shape(checklistRows(rows(2), capacity = 5)))
+    }
+
+    @Test fun `goals that do not fit end in a more row`() {
+        assertEquals(listOf("g0", "g1", "+5"), shape(checklistRows(rows(7), capacity = 3)))
+        assertEquals(listOf("+4"), shape(checklistRows(rows(4), capacity = 1)))
+    }
+
+    @Test fun `no room shows no rows`() = assertTrue(checklistRows(rows(3), capacity = 0).isEmpty())
 }

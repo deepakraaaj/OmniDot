@@ -47,4 +47,17 @@ class RefreshCoalescerTest {
         second.join()
         assertEquals(2, runs)
     }
+
+    @Test fun `a request now skips the wait and serves the waiting ones`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var runs = 0
+        val c = RefreshCoalescer(wait = { gate.await() }) { runs++ }
+        val waiting = launch { c.request() }
+        yield()
+        c.request(now = true)
+        assertEquals(1, runs)
+        gate.complete(Unit)
+        waiting.join()
+        assertEquals(1, runs)
+    }
 }
