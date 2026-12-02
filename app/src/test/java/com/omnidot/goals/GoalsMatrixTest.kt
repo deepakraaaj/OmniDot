@@ -60,6 +60,15 @@ class GoalsMatrixTest {
     fun `days before any goal existed are not counted as missed`() {
         val today = LocalDate.of(2026, 10, 12)
         val g = Goal("a", "Run", "🌱", GoalTier.SMALL, today, null, setOf(today))
-        assertEquals("1 of the last 12 days you showed up", GoalsMatrix.build(listOf(g), LockPeriod.THIS_MONTH, today).detail)
+        assertEquals("1 of 1 day you showed up", GoalsMatrix.build(listOf(g), LockPeriod.THIS_MONTH, today).detail)
+        val g2 = g.copy(startDate = today.minusDays(4), checkIns = setOf(today.minusDays(4), today))
+        assertEquals("2 of 5 days you showed up", GoalsMatrix.build(listOf(g2), LockPeriod.THIS_YEAR, today).detail)
+    }
+
+    @Test
+    fun `no detail when no day in the window had a goal yet`() {
+        val today = LocalDate.of(2026, 10, 12)
+        val g = Goal("a", "Run", "🌱", GoalTier.SMALL, today.plusDays(1), null, emptySet())
+        assertEquals("", GoalsMatrix.build(listOf(g), LockPeriod.THIS_MONTH, today).detail)
     }
 }

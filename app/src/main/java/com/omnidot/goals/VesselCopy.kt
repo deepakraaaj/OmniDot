@@ -19,5 +19,13 @@ object VesselCopy {
 
     fun emptyState(hasAnyGoal: Boolean): String = if (hasAnyGoal) "Nothing planned today" else "Add a goal"
 
-    fun showedUp(done: Int, of: Int, days: Int): String = "$done of the last $days days you showed up"
+    /**
+     * [done] days with a check-in, out of [of] days that had a goal, in a window of the last [days] days.
+     * Days before any goal existed are not counted. Callers show nothing when [of] is 0.
+     */
+    fun showedUp(done: Int, of: Int, days: Int): String = when {
+        of >= days -> "$done of the last $days days you showed up"
+        of == 1 -> "$done of 1 day you showed up"
+        else -> "$done of $of days you showed up"
+    }
 }

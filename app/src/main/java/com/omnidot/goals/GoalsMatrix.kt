@@ -44,7 +44,8 @@ object GoalsMatrix {
             // Days before any goal existed have no fill and are not "missed".
             val fills = cells.filterNotNull().filter { !it.isAfter(today) }
                 .map { GoalDays.dayFill(it, goals, today) }
-            VesselCopy.showedUp(fills.count { it != null && it.done > 0 }, fills.count { it != null }, fills.size)
+            val of = fills.count { it != null }
+            if (of == 0) "" else VesselCopy.showedUp(fills.count { it != null && it.done > 0 }, of, fills.size)
         }
         return GoalsMatrixState(cells, columns, rows, title, detail)
     }

@@ -36,4 +36,9 @@ class VesselCopyTest {
         assertEquals("Add a goal", VesselCopy.emptyState(false))
         assertEquals("18 of the last 21 days you showed up", VesselCopy.showedUp(18, 21, 21))
     }
+    @Test fun `showed up only counts days that had a goal`() {
+        assertEquals("3 of 5 days you showed up", VesselCopy.showedUp(3, 5, 21))
+        assertEquals("1 of 1 day you showed up", VesselCopy.showedUp(1, 1, 21))
+        assertEquals("0 of 1 day you showed up", VesselCopy.showedUp(0, 1, 335))
+    }
 }
