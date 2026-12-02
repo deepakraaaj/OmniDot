@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark rounded card the OmniDot widgets draw on (same colour and radius as the Glance widgets). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#F0161412" />
+    <corners android:radius="20dp" />
+</shape>

@@ -1,5 +1,6 @@
 package com.omnidot.widget
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
@@ -95,14 +96,18 @@ abstract class OmniWidgetReceiver : GlanceAppWidgetReceiver() {
     /** The last widget of this kind is gone: stop the midnight chain unless the lock screen or another widget still needs it. */
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        val pending = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val automatic = PreferencesManager(context).current().automaticUpdates
-                if (!MatrixSyncPolicy.shouldChain(automatic, WidgetRefresher.placedCount(context))) MatrixSyncWorker.cancel(context)
-            } finally {
-                pending.finish()
-            }
+        stopMidnightChainIfUnused(context, goAsync())
+    }
+}
+
+/** Cancels the midnight chain when neither the lock screen nor any placed widget needs it, then finishes [pending]. */
+internal fun stopMidnightChainIfUnused(context: Context, pending: BroadcastReceiver.PendingResult) {
+    CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        try {
+            val automatic = PreferencesManager(context).current().automaticUpdates
+            if (!MatrixSyncPolicy.shouldChain(automatic, WidgetRefresher.placedCount(context))) MatrixSyncWorker.cancel(context)
+        } finally {
+            pending.finish()
         }
     }
 }

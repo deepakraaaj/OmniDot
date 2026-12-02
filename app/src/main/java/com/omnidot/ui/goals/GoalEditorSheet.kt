@@ -26,6 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import java.time.LocalDate
@@ -51,6 +54,7 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
         )
     }
     var end by remember { mutableStateOf(initial?.endDate) }
+    var iconsExpanded by remember { mutableStateOf(false) }
 
     fun pick(current: LocalDate, min: LocalDate?, onPicked: (LocalDate) -> Unit) {
         DatePickerDialog(context, { _, y, m, d -> onPicked(LocalDate.of(y, m + 1, d)) }, current.year, current.monthValue - 1, current.dayOfMonth).apply {
@@ -88,19 +92,51 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                     }
                 }
             }
-            Text("Icon", style = MaterialTheme.typography.labelLarge)
-            FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                GoalIconKey.entries.forEach { key ->
-                    val selected = key == icon
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape)
-                            .background(if (selected) Color(color).copy(alpha = .22f) else Color.Transparent)
-                            .then(if (selected) Modifier.border(2.dp, Color(color), CircleShape) else Modifier)
-                            .selectable(selected = selected, role = Role.RadioButton) { icon = key; iconTouched = true }
-                            .semantics { contentDescription = key.label },
-                        contentAlignment = Alignment.Center,
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Column {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { iconsExpanded = !iconsExpanded }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        GoalIcon(key, if (selected) Color(color) else MaterialTheme.colorScheme.onSurfaceVariant, 24.dp)
+                        GoalIcon(icon, Color(color), 24.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Icon", style = MaterialTheme.typography.labelLarge)
+                            Text(icon.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(
+                            if (iconsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (iconsExpanded) "Collapse icons" else "Choose icon",
+                        )
+                    }
+                    if (iconsExpanded) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().selectableGroup().padding(start = 8.dp, end = 8.dp, bottom = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            GoalIconKey.entries.forEach { key ->
+                                val selected = key == icon
+                                Box(
+                                    Modifier.size(48.dp).clip(CircleShape)
+                                        .background(if (selected) Color(color).copy(alpha = .22f) else Color.Transparent)
+                                        .then(if (selected) Modifier.border(2.dp, Color(color), CircleShape) else Modifier)
+                                        .selectable(selected = selected, role = Role.RadioButton) {
+                                            icon = key
+                                            iconTouched = true
+                                            iconsExpanded = false
+                                        }
+                                        .semantics { contentDescription = key.label },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    GoalIcon(key, if (selected) Color(color) else MaterialTheme.colorScheme.onSurfaceVariant, 24.dp)
+                                }
+                            }
+                        }
                     }
                 }
             }

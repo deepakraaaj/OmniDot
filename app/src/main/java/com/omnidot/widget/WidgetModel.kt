@@ -11,6 +11,7 @@ import com.omnidot.vessel.VesselShape
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.sqrt
 
 /** One checklist row: the goal's full title (the row ellipsizes it), its colour and whether it is done today. */
@@ -72,14 +73,10 @@ fun bitmapScale(widthDp: Float, heightDp: Float, density: Float, maxPixels: Int 
     return minOf(density, sqrt(maxPixels / area))
 }
 
-enum class ChecklistLayout { COMPACT, WIDE, TALL }
+/** Below this width the checklist drops the vessel and keeps the count and the list. */
+const val VESSEL_MIN_WIDTH_DP = 250f
 
-/** The checklist widget's layout for a [widthDp] x [heightDp] size. Every layout shows the list; only wide ones add the vessel. */
-fun checklistLayout(widthDp: Float, heightDp: Float): ChecklistLayout = when {
-    widthDp >= 250f && heightDp >= 180f -> ChecklistLayout.TALL
-    widthDp >= 250f -> ChecklistLayout.WIDE
-    else -> ChecklistLayout.COMPACT
-}
+fun checklistShowsVessel(widthDp: Float): Boolean = widthDp >= VESSEL_MIN_WIDTH_DP
 
 data class VesselLook(val shape: VesselShape, val variant: ProfileVariant)
 
@@ -91,22 +88,27 @@ data class WidgetSnapshot(val goals: List<Goal>, val look: VesselLook, val today
     }
 }
 
-/** One line of the checklist widget: a goal, or the last line saying how many more goals did not fit. */
-sealed interface ChecklistItem {
-    data class Goal(val goal: WidgetGoal) : ChecklistItem
-    data class More(val count: Int) : ChecklistItem
+/**
+ * A list item id for each goal id, stable across redraws and distinct within [goalIds]: a UUID's high 64 bits,
+ * otherwise a 64-bit FNV-1a hash of the id; a clash takes the next free number.
+ */
+fun checklistItemIds(goalIds: List<String>): List<Long> {
+    val used = HashSet<Long>()
+    return goalIds.map { id ->
+        var n = uuidHigh(id) ?: fnv64(id)
+        while (!used.add(n)) n++
+        n
+    }
 }
 
-/** A Glance Column holds at most 10 children. */
-const val MAX_CHECKLIST_ROWS = 10
+private fun uuidHigh(id: String): Long? =
+    if (id.length == 36) runCatching { UUID.fromString(id).mostSignificantBits }.getOrNull() else null
 
-/** How many 40 dp rows fit in [heightDp], at most [MAX_CHECKLIST_ROWS]. */
-fun rowsThatFit(heightDp: Float, rowDp: Float = 40f): Int =
-    if (heightDp <= 0f) 0 else (heightDp / rowDp).toInt().coerceAtMost(MAX_CHECKLIST_ROWS)
-
-/** [goals] in their order, fitted to [capacity] rows: all of them, or the first ones and a "+N more" last row. */
-fun checklistRows(goals: List<WidgetGoal>, capacity: Int): List<ChecklistItem> = when {
-    capacity <= 0 -> emptyList()
-    goals.size <= capacity -> goals.map { ChecklistItem.Goal(it) }
-    else -> goals.take(capacity - 1).map { ChecklistItem.Goal(it) } + ChecklistItem.More(goals.size - (capacity - 1))
+private fun fnv64(s: String): Long {
+    var h = -0x340d631b7bdddcdbL
+    for (c in s) {
+        h = h xor c.code.toLong()
+        h *= 0x100000001b3L
+    }
+    return h
 }

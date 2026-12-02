@@ -99,6 +99,8 @@
                 android:resource="@xml/checklist_widget_info" />
         </receiver>
 
+        <receiver android:name=".widget.ChecklistToggleReceiver" android:exported="false" />
+
         <receiver
             android:name=".widget.WeekWidgetReceiver"
             android:exported="true"

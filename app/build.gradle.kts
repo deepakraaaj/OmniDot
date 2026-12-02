@@ -56,6 +56,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.rhino)
     implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.core.remoteviews)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

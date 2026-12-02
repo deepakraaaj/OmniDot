@@ -22,7 +22,7 @@ object WidgetRefresher {
     internal var drawn: Pair<Long, WidgetSnapshot>? = null
         private set
 
-    private fun widgets(): List<GlanceAppWidget> = listOf(ChecklistWidget(), TodayShapeWidget(), WeekWidget(), MonthWidget())
+    private fun widgets(): List<GlanceAppWidget> = listOf(TodayShapeWidget(), WeekWidget(), MonthWidget())
 
     // Several callers often refresh for one change (the tap, the app, the lock screen path): one redraw serves them all.
     @Volatile
@@ -57,6 +57,8 @@ object WidgetRefresher {
             // Unique across process restarts too, so a widget's stored revision always changes.
             val rev = maxOf((before?.first ?: 0L) + 1, System.currentTimeMillis())
             drawn = rev to snapshot
+            // The checklist (plain RemoteViews) first: it is the widget a tick usually comes from.
+            ChecklistWidgetReceiver.updateAll(context)
             val manager = GlanceAppWidgetManager(context)
             for (widget in widgets()) {
                 try {
@@ -78,7 +80,8 @@ object WidgetRefresher {
     /** How many OmniDot widgets, of any kind, are on the home screen; a kind that cannot be read counts 0. */
     suspend fun placedCount(context: Context): Int {
         val manager = GlanceAppWidgetManager(context)
-        return widgets().sumOf { widget ->
+        val checklists = runCatching { ChecklistWidgetReceiver.placedIds(context).size }.getOrDefault(0)
+        return checklists + widgets().sumOf { widget ->
             try {
                 manager.getGlanceIds(widget.javaClass).size
             } catch (cancelled: CancellationException) {

@@ -99,13 +99,18 @@ class WidgetModelTest {
         assertTrue(m.goals.isEmpty())
     }
 
-    @Test fun `checklist layout always lists goals and adds the vessel only when wide`() {
-        assertEquals(ChecklistLayout.COMPACT, checklistLayout(110f, 110f))
-        assertEquals(ChecklistLayout.COMPACT, checklistLayout(170f, 300f))
-        assertEquals(ChecklistLayout.WIDE, checklistLayout(250f, 110f))
-        assertEquals(ChecklistLayout.WIDE, checklistLayout(320f, 170f))
-        assertEquals(ChecklistLayout.TALL, checklistLayout(250f, 180f))
-        assertEquals(ChecklistLayout.TALL, checklistLayout(340f, 400f))
+    @Test fun `checklist shows the vessel only when wide`() {
+        assertFalse(checklistShowsVessel(110f))
+        assertFalse(checklistShowsVessel(249f))
+        assertTrue(checklistShowsVessel(250f))
+        assertTrue(checklistShowsVessel(400f))
+    }
+
+    @Test fun `each row takes its goal's palette colour by position among all goals`() {
+        val goals = listOf(goal("a"), goal("x", archived = true), goal("b"), goal("c", start = today.plusDays(1)), goal("d"))
+        val m = WidgetModel.from(goals, today)
+        assertEquals(listOf("a", "b", "d"), m.goals.map { it.id })
+        assertEquals(listOf(0, 2, 4).map { GoalPalette.colors[it] }, m.goals.map { it.color })
     }
 
     private fun snapshot(goals: List<Goal> = listOf(goal("a")), shape: VesselShape = VesselShape.CIRCLE, day: LocalDate = today) =
@@ -121,26 +126,19 @@ class WidgetModelTest {
         assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(day = today.plusDays(1))))
     }
 
-    private fun rows(n: Int) = List(n) { WidgetGoal("g$it", "G$it", 0, it % 2 == 0) }
-    private fun shape(items: List<ChecklistItem>) = items.map { if (it is ChecklistItem.More) "+${it.count}" else (it as ChecklistItem.Goal).goal.id }
-
-    @Test fun `rows that fit are whole 40 dp rows, at most ten`() {
-        assertEquals(0, rowsThatFit(-5f))
-        assertEquals(0, rowsThatFit(39f))
-        assertEquals(2, rowsThatFit(86f))
-        assertEquals(4, rowsThatFit(160f))
-        assertEquals(10, rowsThatFit(900f))
+    @Test fun `item ids come from the goal id, not its position`() {
+        val a = "123e4567-e89b-42d3-a456-426614174000"
+        val b = "00000000-0000-4000-8000-000000000001"
+        assertEquals(listOf(0x123e4567e89b42d3L, 0x0000000000004000L), checklistItemIds(listOf(a, b)))
+        assertEquals(checklistItemIds(listOf(a, b)).reversed(), checklistItemIds(listOf(b, a)))
+        assertEquals(checklistItemIds(listOf("water")), checklistItemIds(listOf("read", "water")).drop(1))
     }
 
-    @Test fun `all goals show when they fit, in goal order`() {
-        assertEquals(listOf("g0", "g1", "g2"), shape(checklistRows(rows(3), capacity = 3)))
-        assertEquals(listOf("g0", "g1"), shape(checklistRows(rows(2), capacity = 5)))
+    @Test fun `item ids are distinct even when the ids clash`() {
+        val sameHigh = listOf("123e4567-e89b-42d3-a456-426614174000", "123e4567-e89b-42d3-b456-426614174999")
+        assertEquals(2, checklistItemIds(sameHigh).toSet().size)
+        assertEquals(3, checklistItemIds(listOf("a", "a", "a")).toSet().size)
+        val many = List(500) { "goal-$it" }
+        assertEquals(500, checklistItemIds(many).toSet().size)
     }
-
-    @Test fun `goals that do not fit end in a more row`() {
-        assertEquals(listOf("g0", "g1", "+5"), shape(checklistRows(rows(7), capacity = 3)))
-        assertEquals(listOf("+4"), shape(checklistRows(rows(4), capacity = 1)))
-    }
-
-    @Test fun `no room shows no rows`() = assertTrue(checklistRows(rows(3), capacity = 0).isEmpty())
 }
