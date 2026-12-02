@@ -55,4 +55,18 @@ class VesselMotionTest {
         val after = m.step(.1f, false)
         assertTrue(after.pour!!.landed); assertTrue(after.level > 0f)
     }
+
+    @Test fun `slosh tilts the frame and its energy adds waves`() {
+        val m = VesselMotion(.5f)
+        val calm = m.step(.016f, false)
+        assertEquals(0f, calm.tilt)
+        val f = m.step(.016f, false, Slosh(tilt = .2f, energy = 1f))
+        assertEquals(.2f, f.tilt, 0f)
+        assertTrue(f.waveAmp > calm.waveAmp + .02f)
+    }
+
+    @Test fun `reduced motion ignores slosh`() {
+        val f = VesselMotion(.5f).step(.016f, true, Slosh(tilt = .2f, energy = 1f))
+        assertEquals(0f, f.tilt); assertEquals(0f, f.waveAmp)
+    }
 }

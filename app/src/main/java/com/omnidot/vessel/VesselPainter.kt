@@ -161,9 +161,10 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val surf = py(surfaceY)
         val amp = frame.waveAmp * unitH * scale
         val k = WAVE_K / scale
+        val tilt = frame.tilt
         for (i in waveX.indices) {
             val x = waveX[i] - cx
-            waveY[i] = surf + sin(x * k + frame.wavePhase) * amp +
+            waveY[i] = tiltedEdge(surf, waveX[i], cx, tilt) + sin(x * k + frame.wavePhase) * amp +
                 0.4f * sin(x * 1.8f * k - 1.3f * frame.wavePhase) * amp
         }
         val bottom = py(0.5f + unitH / 2f) + 1f
@@ -171,16 +172,17 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         // Each band is painted from the bottom up to its top edge, topmost first, so the next one
         // down covers it below its own top: no seams between bands. The top band's edge is the wave.
+        // Every edge is tilted with the surface about the shape's centre line.
         fill.shader = null
         for (i in colors.indices.reversed()) {
             val top = if (i == colors.lastIndex) Float.NEGATIVE_INFINITY else py(bounds[i + 1])
-            bandPath(bottom, top)
+            bandPath(bottom, top, tilt)
             fill.color = colors[i]
             canvas.drawPath(band, fill)
         }
 
         // Soft vertical shading over the whole liquid: a highlight under the surface, darker below.
-        bandPath(bottom, Float.NEGATIVE_INFINITY)
+        bandPath(bottom, Float.NEGATIVE_INFINITY, tilt)
         fill.shader = LinearGradient(
             0f, surf - amp, 0f, bottom,
             intArrayOf(if (detailed) 0x29FFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x59140020),
@@ -201,15 +203,15 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         stroke.strokeWidth = max(1f, lineW * 0.6f)
         for (b in frame.bubbles) {
-            if (b.y > surfaceY + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
+            if (b.y > tiltedEdge(surfaceY, b.x, 0.5f, tilt) + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
         }
     }
 
-    /** The liquid between [bottom] and the lower of the wave and [top]. */
-    private fun bandPath(bottom: Float, top: Float) {
+    /** The liquid between [bottom] and the lower of the wave and [top] tilted by [tilt]. */
+    private fun bandPath(bottom: Float, top: Float, tilt: Float) {
         band.rewind()
         band.moveTo(waveX.first(), bottom)
-        for (i in waveX.indices) band.lineTo(waveX[i], min(bottom, max(waveY[i], top)))
+        for (i in waveX.indices) band.lineTo(waveX[i], min(bottom, max(waveY[i], tiltedEdge(top, waveX[i], cx, tilt))))
         band.lineTo(waveX.last(), bottom)
         band.close()
     }

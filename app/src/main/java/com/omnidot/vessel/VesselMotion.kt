@@ -17,7 +17,7 @@ data class Pour(val color: Int, val progress: Float) {
 /** A rising bubble, in unit-box coordinates. */
 data class Bubble(val x: Float, val y: Float, val r: Float)
 
-/** One frame of the vessel: [level] is the fill fraction by area, [waveAmp] a fraction of the box height. */
+/** One frame of the vessel: [level] is the fill fraction by area, [waveAmp] a fraction of the box height, [tilt] the surface angle (see [Slosh]). */
 data class VesselFrame(
     val level: Float,
     val wavePhase: Float = 0f,
@@ -25,6 +25,7 @@ data class VesselFrame(
     val glow: Float = 0f,
     val pour: Pour? = null,
     val bubbles: List<Bubble> = emptyList(),
+    val tilt: Float = 0f,
 )
 
 /** Animation state for one vessel. Pure Kotlin so it can be unit-tested. */
@@ -47,7 +48,8 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
         pourTime = 0f
     }
 
-    fun step(dtSeconds: Float, reducedMotion: Boolean): VesselFrame {
+    /** [slosh], when given, tilts the surface and its energy adds waves and bubbles. */
+    fun step(dtSeconds: Float, reducedMotion: Boolean, slosh: Slosh? = null): VesselFrame {
         if (reducedMotion) {
             level = target
             pourColor = null
@@ -67,20 +69,22 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
             if (before < RISE_DELAY && pourTime >= RISE_DELAY) splash = SPLASH_AMP - REST_AMP
             if (pourTime >= POUR_SECONDS) pourColor = null else pour = Pour(color, pourTime / POUR_SECONDS)
         }
+        val shake = (slosh?.energy ?: 0f) * (SPLASH_AMP - REST_AMP)
         val rising = pourColor == null || pourTime >= RISE_DELAY
         if (rising) level += (target - level) * (1f - exp(-dt / LEVEL_TAU))
 
         val wantGlow = if (isFull()) 1f else 0f
         glow += (wantGlow - glow) * (1f - exp(-dt / GLOW_TAU))
 
-        moveBubbles(dt)
+        moveBubbles(dt, splash + shake)
         return VesselFrame(
             level = level,
             wavePhase = phase,
-            waveAmp = REST_AMP + splash,
+            waveAmp = REST_AMP + splash + shake,
             glow = glow,
             pour = pour,
             bubbles = bubbles.map { Bubble(it.x, it.y, it.r) },
+            tilt = slosh?.tilt ?: 0f,
         )
     }
 
@@ -88,14 +92,14 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
 
     // A few bubbles drift up through the liquid, more just after a splash. The painter hides
     // any above the surface, so they only need to leave once they pass the top of the box.
-    private fun moveBubbles(dt: Float) {
+    private fun moveBubbles(dt: Float, excitement: Float) {
         for (b in bubbles) {
             b.y -= b.speed * dt
             b.x += sin(b.y * 19f) * 0.08f * dt
         }
         bubbles.removeAll { it.y < 0f }
         if (level <= 0.05f) return
-        bubbleCredit += (3f + 30f * splash / (SPLASH_AMP - REST_AMP)) * dt
+        bubbleCredit += (3f + 30f * excitement / (SPLASH_AMP - REST_AMP)) * dt
         while (bubbleCredit >= 1f) {
             bubbleCredit -= 1f
             if (bubbles.size < MAX_BUBBLES) bubbles += MovingBubble(
