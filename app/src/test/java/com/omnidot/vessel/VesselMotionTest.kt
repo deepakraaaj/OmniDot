@@ -32,12 +32,12 @@ class VesselMotionTest {
 
     @Test fun `pour lasts 0_8 s and splashes the surface`() {
         val m = VesselMotion(0f)
-        assertEquals(.006f, m.step(.016f, false).waveAmp, 1e-4f)
+        assertEquals(.03f, m.step(.016f, false).waveAmp, 1e-4f)
         m.target(.25f, pouring = 7)
         val early = m.step(.1f, false)
         assertNotNull(early.pour); assertEquals(7, early.pour!!.color)
         val splash = m.step(.2f, false) // 0.3 s in: the level has started rising
-        assertEquals(.03f, splash.waveAmp, 2e-3f)
+        assertEquals(.06f, splash.waveAmp, 2e-3f)
         assertNull(m.step(.6f, false).pour)
     }
 
@@ -45,7 +45,22 @@ class VesselMotionTest {
         val m = VesselMotion(0f); m.target(.25f, pouring = 7)
         val a = m.step(.25f, false).waveAmp // splash at 0.25 s
         val b = m.step(.6f, false).waveAmp
-        assertEquals(.006f + (a - .006f) / 2f, b, 1e-4f)
+        assertEquals(.03f + (a - .03f) / 2f, b, 1e-4f)
+    }
+
+    @Test fun `surface always waves at rest and a splash dies back within 2 s`() {
+        val m = VesselMotion(.5f)
+        repeat(300) { m.step(.016f, false) }
+        assertEquals(.03f, m.step(.016f, false).waveAmp, 1e-6f)
+        m.target(.75f, pouring = 7)
+        assertEquals(.06f, m.step(.3f, false).waveAmp, 2e-3f)
+        assertEquals(.03f, m.step(2f, false).waveAmp, .004f)
+    }
+
+    @Test fun `a full shake raises the wave to 0_08`() {
+        val m = VesselMotion(.5f)
+        assertEquals(.08f, m.step(.016f, false, Slosh(0f, 1f)).waveAmp, 1e-4f)
+        assertEquals(.055f, m.step(.016f, false, Slosh(0f, .5f)).waveAmp, 1e-4f)
     }
 
     @Test fun `pour lands when the level starts rising`() {

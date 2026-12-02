@@ -69,7 +69,7 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
             if (before < RISE_DELAY && pourTime >= RISE_DELAY) splash = SPLASH_AMP - REST_AMP
             if (pourTime >= POUR_SECONDS) pourColor = null else pour = Pour(color, pourTime / POUR_SECONDS)
         }
-        val shake = (slosh?.energy ?: 0f) * (SPLASH_AMP - REST_AMP)
+        val shake = (slosh?.energy ?: 0f) * (SHAKE_AMP - REST_AMP)
         val rising = pourColor == null || pourTime >= RISE_DELAY
         if (rising) level += (target - level) * (1f - exp(-dt / LEVEL_TAU))
 
@@ -114,10 +114,13 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
     private companion object {
         const val LEVEL_TAU = 0.35f
         const val GLOW_TAU = 0.4f
-        const val REST_AMP = 0.006f
-        const val SPLASH_AMP = 0.03f
+        // Wave heights as a fraction of the shape's height: always gently moving, taller after a
+        // pour, tallest at a full shake. Splashes halve every 0.6 s, back to rest in about 2 s.
+        const val REST_AMP = 0.03f
+        const val SPLASH_AMP = 0.06f
+        const val SHAKE_AMP = 0.08f
         const val WAVE_HALF_LIFE = 0.6f
-        const val WAVE_SPEED = 2f
+        const val WAVE_SPEED = 1.2f // rad/s of the main wave
         const val FULL_LEVEL = 0.98f
         const val MAX_BUBBLES = 40
     }

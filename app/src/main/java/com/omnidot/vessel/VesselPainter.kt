@@ -12,6 +12,7 @@ import android.graphics.Shader
 import com.omnidot.goals.DayFill
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 
 /** Colours of the vessel chrome. [detailed] adds the surface line, detail strokes and highlights; use it above 48 dp wide. */
@@ -58,6 +59,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private val surface = Path()
     private var waveX = FloatArray(0)
     private var waveY = FloatArray(0)
+    private var edgeY = FloatArray(0)
 
     fun draw(
         canvas: Canvas,
@@ -147,6 +149,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val n = max(8, ((right - left) / 3f).toInt()) + 1
         waveX = FloatArray(n) { left + (right - left) * it / (n - 1) }
         waveY = FloatArray(n)
+        edgeY = FloatArray(n)
     }
 
     private fun drawLiquid(
@@ -160,31 +163,40 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     ) {
         val surf = py(surfaceY)
         val amp = frame.waveAmp * unitH * scale
-        val k = WAVE_K / scale
+        // Only the top surface calms near the brim, so a full vessel still looks full; the layer
+        // edges inside keep their waves.
+        val topAmp = amp * ((1f - frame.level) / BRIM_CALM).coerceIn(0f, 1f)
         val tilt = frame.tilt
-        for (i in waveX.indices) {
-            val x = waveX[i] - cx
-            waveY[i] = tiltedEdge(surf, waveX[i], cx, tilt) + sin(x * k + frame.wavePhase) * amp +
-                0.4f * sin(x * 1.8f * k - 1.3f * frame.wavePhase) * amp
-        }
+        val phase = frame.wavePhase
+        for (i in waveX.indices) waveY[i] = tiltedEdge(surf, waveX[i], cx, tilt) + wave(waveX[i], phase) * topAmp
         val bottom = py(0.5f + unitH / 2f) + 1f
         val bounds = table.boundaries(colors.size, active)
 
         // Each band is painted from the bottom up to its top edge, topmost first, so the next one
-        // down covers it below its own top: no seams between bands. The top band's edge is the wave.
-        // Every edge is tilted with the surface about the shape's centre line.
+        // down covers it below its own top: no seams between bands. The top band's edge is the wave;
+        // each edge below is tilted with the surface and carries a weaker, slightly shifted copy of
+        // the wave, kept at or below the edge above it so the layers stay in order.
         fill.shader = null
+        waveY.copyInto(edgeY)
         for (i in colors.indices.reversed()) {
-            val top = if (i == colors.lastIndex) Float.NEGATIVE_INFINITY else py(bounds[i + 1])
-            bandPath(bottom, top, tilt)
+            if (i < colors.lastIndex) {
+                val depth = colors.lastIndex - i
+                val layerAmp = amp * LAYER_WAVE * LAYER_FADE.pow(depth - 1)
+                val edge = py(bounds[i + 1])
+                for (j in waveX.indices) {
+                    val y = tiltedEdge(edge, waveX[j], cx, tilt) + wave(waveX[j], phase - LAYER_SHIFT * depth) * layerAmp
+                    edgeY[j] = max(y, edgeY[j])
+                }
+            }
+            bandPath(bottom, edgeY)
             fill.color = colors[i]
             canvas.drawPath(band, fill)
         }
 
         // Soft vertical shading over the whole liquid: a highlight under the surface, darker below.
-        bandPath(bottom, Float.NEGATIVE_INFINITY, tilt)
+        bandPath(bottom, waveY)
         fill.shader = LinearGradient(
-            0f, surf - amp, 0f, bottom,
+            0f, surf - topAmp, 0f, bottom,
             intArrayOf(if (detailed) 0x29FFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x59140020),
             floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP,
@@ -203,15 +215,21 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         stroke.strokeWidth = max(1f, lineW * 0.6f)
         for (b in frame.bubbles) {
-            if (b.y > tiltedEdge(surfaceY, b.x, 0.5f, tilt) + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
+            if (b.y > tiltedEdge(surfaceY, b.x, 0.5f, tilt) + 1.4f * frame.waveAmp * unitH + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
         }
     }
 
-    /** The liquid between [bottom] and the lower of the wave and [top] tilted by [tilt]. */
-    private fun bandPath(bottom: Float, top: Float, tilt: Float) {
+    /** Two travelling waves at screen x, in units of the main wave's amplitude. */
+    private fun wave(x: Float, phase: Float): Float {
+        val u = (x - cx) / (unitW * scale) // across the shape, in shape widths
+        return sin(u * MAIN_K + phase) + SECOND_AMP * sin(u * SECOND_K - SECOND_SPEED * phase)
+    }
+
+    /** The liquid between [bottom] and the edge [top] (one y per wave sample). */
+    private fun bandPath(bottom: Float, top: FloatArray) {
         band.rewind()
         band.moveTo(waveX.first(), bottom)
-        for (i in waveX.indices) band.lineTo(waveX[i], min(bottom, max(waveY[i], tiltedEdge(top, waveX[i], cx, tilt))))
+        for (i in waveX.indices) band.lineTo(waveX[i], min(bottom, top[i]))
         band.lineTo(waveX.last(), bottom)
         band.close()
     }
@@ -277,9 +295,17 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         const val INNER_LIGHT = 0xFFECC8
         const val FULL_OUTLINE = 0xE6FFD9A8.toInt() // #FFD9A8 at 0.9 alpha
         const val HALO_BLUR = 0.12f // halo reach as a fraction of the box height
-        // Wave frequency in radians per unit-box unit; x is divided by the pixel scale before it is
-        // applied. 12.8 matches the mockup's 0.06 rad per path unit over its 214-unit-tall shape.
-        const val WAVE_K = 12.8f
+        // Main wave: one wavelength every 0.75 shape widths. The second is 0.4 as tall, shorter, and
+        // runs the other way 1.9 times as fast, so the surface never looks like a single sine.
+        const val MAIN_K = (2 * Math.PI / 0.75).toFloat()
+        const val SECOND_K = (2 * Math.PI / 0.43).toFloat()
+        const val SECOND_AMP = 0.4f
+        const val SECOND_SPEED = 1.9f
+        // Layer edges below the surface: 0.6, 0.35, 0.2, ... of the surface wave, each a little behind.
+        const val LAYER_WAVE = 0.6f
+        const val LAYER_FADE = 0.58f
+        const val LAYER_SHIFT = 0.7f
+        const val BRIM_CALM = 0.08f // fill fraction below the brim where the wave starts to calm
     }
 }
 
