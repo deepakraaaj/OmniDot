@@ -104,26 +104,31 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
         )
     }
 
-    if (editorOpen) GoalEditorSheet(editor, goals, onDismiss = { editorOpen = false }) { vm.save(it); editorOpen = false }
+    fun archiveGoal(goal: Goal) {
+        vm.archive(goal)
+        scope.launch {
+            if (snackbar.showSnackbar("Goal archived", actionLabel = "Undo", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(goal)
+        }
+    }
+    fun deleteGoal(goal: Goal) {
+        vm.delete(goal)
+        scope.launch {
+            if (snackbar.showSnackbar("Goal deleted", actionLabel = "Undo", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(goal)
+        }
+    }
+
+    if (editorOpen) GoalEditorSheet(
+        editor, goals, onDismiss = { editorOpen = false },
+        onArchive = { editorOpen = false; editor?.let { archiveGoal(it) } },
+        onDelete = { editorOpen = false; editor?.let { deleteGoal(it) } },
+    ) { vm.save(it); editorOpen = false }
     goals.firstOrNull { it.id == detailId }?.let { goal ->
         GoalDetailSheet(
             goal = goal, color = GoalPalette.colorOf(goal, goals.indexOf(goal)), onDismiss = { detailId = null },
             onToggle = { vm.toggle(goal.id, it) },
             onEdit = { detailId = null; editor = goal; editorOpen = true },
-            onArchive = {
-                detailId = null
-                vm.archive(goal)
-                scope.launch {
-                    if (snackbar.showSnackbar("Goal archived", actionLabel = "Undo", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(goal)
-                }
-            },
-            onDelete = {
-                detailId = null
-                vm.delete(goal)
-                scope.launch {
-                    if (snackbar.showSnackbar("Goal deleted", actionLabel = "Undo", withDismissAction = true) == SnackbarResult.ActionPerformed) vm.restore(goal)
-                }
-            },
+            onArchive = { detailId = null; archiveGoal(goal) },
+            onDelete = { detailId = null; deleteGoal(goal) },
         )
     }
 }

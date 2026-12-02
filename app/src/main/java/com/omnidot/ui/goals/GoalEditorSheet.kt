@@ -37,7 +37,7 @@ private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, onSave: (Goal) -> Unit) {
+fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onSave: (Goal) -> Unit) {
     val context = LocalContext.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var tier by remember { mutableStateOf(initial?.tier ?: GoalTier.SMALL) }
@@ -142,6 +142,20 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
             ) { Text("Save goal") }
+            if (initial != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = onArchive,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Archive goal" },
+                    ) { Text("Archive") }
+                    OutlinedButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Delete goal" },
+                    ) { Text("Delete goal") }
+                }
+            }
         }
     }
 }
