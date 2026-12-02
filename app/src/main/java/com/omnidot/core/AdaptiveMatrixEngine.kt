@@ -6,8 +6,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.Size
@@ -20,6 +22,7 @@ import com.omnidot.goals.GoalsMatrix
 import com.omnidot.goals.VesselCopy
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselPainter
+import com.omnidot.vessel.VesselShape
 import com.omnidot.vessel.VesselStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -251,6 +254,7 @@ class AdaptiveMatrixEngine {
     }
 
     private fun drawGoals(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
+        if (settings.vesselShape == VesselShape.FOOTSTEPS) return drawWalk(canvas, size, settings, goals, today)
         val matrix = GoalsMatrix.build(goals, settings.lockPeriod, today)
         val g = gridGeometry(size.width, size.height, settings, matrix.columns, matrix.rows, GAP_RATIO)
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
@@ -290,6 +294,66 @@ class AdaptiveMatrixEngine {
             drawFitted(canvas, VesselCopy.count(fill), textX, rect.centerY() - detail.textSize * .4f, maxWidth, count)
             drawFitted(canvas, VesselCopy.line(fill), textX, rect.centerY() + detail.textSize * 1.4f, maxWidth, detail)
         }
+    }
+
+    /**
+     * Footsteps: the last [WALK_DAYS] days as one walk up the screen, whatever the lock period. Each day is a
+     * print filling heel to toe; a day with nothing done is a faint empty print, so the walk is never broken.
+     */
+    private fun drawWalk(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
+        val prints = FootstepPath.layout(size.width, size.height, WALK_DAYS, settings.verticalOffset, settings.matrixScale)
+        val margin = size.width * .075f
+        val adjustedTop = gridGeometry(size.width, size.height, settings, 1, 1, GAP_RATIO).adjustedTop
+        val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
+        val detail = detailPaint(size)
+        canvas.drawText("Your walk", margin, size.height * (adjustedTop - .055f), title)
+        val (done, of) = GoalDays.showedUp(goals, today, WALK_DAYS)
+        if (of > 0) drawFitted(canvas, VesselCopy.showedUp(done, of, WALK_DAYS), margin, size.height * (adjustedTop - .03f), size.width - margin * 2, detail)
+
+        val painter = VesselPainter(settings.vesselShape, settings.profileVariant)
+        val past = VesselStyle(detailed = false)
+        val quiet = VesselStyle(outline = QUIET_OUTLINE, detailed = false)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        prints.forEachIndexed { index, print ->
+            val date = today.minusDays((prints.size - 1 - index).toLong())
+            val fill = GoalDays.dayFill(date, goals, today)
+            if (print.isToday) {
+                glow.shader = RadialGradient(
+                    print.cx, print.cy, print.reach,
+                    intArrayOf(TODAY_GLOW, TODAY_GLOW and 0x00FFFFFF), null, Shader.TileMode.CLAMP,
+                )
+                canvas.drawCircle(print.cx, print.cy, print.reach, glow)
+            }
+            val style = when {
+                print.isToday -> VesselStyle(detailed = true)
+                fill == null || fill.done == 0 -> quiet
+                else -> past
+            }
+            val halfW = print.size * print.boxAspect / 2f
+            val halfH = print.size / 2f
+            canvas.save()
+            canvas.rotate(print.angleDeg, print.cx, print.cy)
+            if (print.mirrored) canvas.scale(-1f, 1f, print.cx, print.cy)
+            drawDay(canvas, painter, RectF(print.cx - halfW, print.cy - halfH, print.cx + halfW, print.cy + halfH), fill, style, today = false)
+            canvas.restore()
+        }
+
+        val todayFill = GoalDays.dayFill(today, goals, today)
+        val copyTop = prints.maxOf { it.cy + it.reach }
+        val count = Paint(title).apply { textSize = max(20f, size.width * .045f) }
+        val firstY = copyTop + size.height * .032f
+        val secondY = copyTop + size.height * .058f
+        if (todayFill == null) {
+            drawCentered(canvas, VesselCopy.emptyState(goals.any { !it.archived }), firstY, margin, size, detail)
+        } else {
+            drawCentered(canvas, VesselCopy.count(todayFill), firstY, margin, size, count)
+            drawCentered(canvas, VesselCopy.line(todayFill), secondY, margin, size, detail)
+        }
+    }
+
+    private fun drawCentered(canvas: Canvas, text: String, y: Float, margin: Float, size: Size, paint: Paint) {
+        val x = max(margin, (size.width - paint.measureText(text)) / 2f)
+        drawFitted(canvas, text, x, y, size.width - margin * 2, paint)
     }
 
     /** A day as a vessel: filled with its goal colours, or an empty outline when it has no goal. */
@@ -379,5 +443,8 @@ class AdaptiveMatrixEngine {
         private const val TODAY_VESSEL_ASPECT = 1.25f
         private const val TODAY_VESSEL_MIN_WIDTH = .05f
         private const val TODAY_VESSEL_FLOOR = .96f // keep clear of the gesture bar and lock shortcuts
+        private const val WALK_DAYS = 28
+        private const val QUIET_OUTLINE = 0x40F1ECE6 // a faint print for a day with nothing done
+        private const val TODAY_GLOW = 0x29FFE2BE // soft warm light behind today's print
     }
 }
