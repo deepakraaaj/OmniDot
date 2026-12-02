@@ -61,7 +61,7 @@ private fun DayTab(fill: DayFill?, hasActiveGoals: Boolean, shape: VesselShape, 
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 24.dp))
     } else {
-        DayVessel(fill, shape, variant, Modifier.height(240.dp))
+        DayVessel(fill, shape, variant, Modifier.fillMaxWidth().height(240.dp))
         Spacer(Modifier.height(8.dp))
         Text(VesselCopy.count(fill), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(VesselCopy.line(fill), style = MaterialTheme.typography.bodyMedium,
