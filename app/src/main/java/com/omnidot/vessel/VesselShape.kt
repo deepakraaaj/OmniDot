@@ -7,7 +7,8 @@ enum class VesselShape(val label: String) {
     SUNRISE("Sunrise"),
     HANDS("Hands"),
     FOOTSTEPS("Footsteps"),
-    SEATED("Seated figure");
+    SEATED("Seated figure"),
+    TARGET("Target");
 
     companion object {
         fun fromStored(value: String?): VesselShape = entries.firstOrNull { it.name == value } ?: CIRCLE

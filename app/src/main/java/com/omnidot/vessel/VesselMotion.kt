@@ -13,6 +13,12 @@ private const val RISE_DELAY = 0.25f
 data class Pour(val color: Int, val progress: Float) {
     /** True once the stream has reached the surface and the level has started to rise. */
     val landed: Boolean get() = progress >= RISE_DELAY / POUR_SECONDS
+
+    /** 0..1 through the fall, reaching 1 as it lands. */
+    val fall: Float get() = (progress * POUR_SECONDS / RISE_DELAY).coerceIn(0f, 1f)
+
+    /** Seconds since the pour landed; 0 before. */
+    val sinceLanding: Float get() = (progress * POUR_SECONDS - RISE_DELAY).coerceAtLeast(0f)
 }
 
 /** A rising bubble, in unit-box coordinates. */

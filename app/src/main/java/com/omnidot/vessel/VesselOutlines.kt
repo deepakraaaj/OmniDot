@@ -9,6 +9,7 @@ object VesselOutlines {
         VesselShape.HANDS -> HANDS
         VesselShape.FOOTSTEPS -> FOOTSTEPS
         VesselShape.SEATED -> SEATED
+        VesselShape.TARGET -> CIRCLE // drawn as rings by the painter; the circle sets its fit and halo
     }
 
     private const val K = 0.5523f

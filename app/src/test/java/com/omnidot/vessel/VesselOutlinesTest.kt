@@ -32,11 +32,12 @@ class VesselOutlinesTest {
 
     @Test fun `every shape has its own outline`() {
         val circle = VesselOutlines.of(VesselShape.CIRCLE).body
-        for (s in VesselShape.entries - VesselShape.CIRCLE) assertNotEquals(circle, VesselOutlines.of(s).body)
+        // The target is drawn as rings over the circle's outline.
+        for (s in VesselShape.entries - VesselShape.CIRCLE - VesselShape.TARGET) assertNotEquals(circle, VesselOutlines.of(s).body)
     }
 
     @Test fun `every shape fills from bottom to top`() {
-        for (s in VesselShape.entries) {
+        for (s in VesselShape.entries - VesselShape.TARGET) {
             val t = AreaTable(VesselOutlines.of(s))
             assertTrue(t.levelY(0f) > t.levelY(.5f) && t.levelY(.5f) > t.levelY(1f))
         }

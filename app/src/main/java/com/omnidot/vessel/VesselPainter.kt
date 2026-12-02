@@ -27,6 +27,7 @@ data class VesselStyle(
 
 /** Draws a day as a shape filling with coloured layers. Shared by the lock screen, widget and app. */
 class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
+    private val isTarget = shape == VesselShape.TARGET
     private val outline = VesselOutlines.of(shape, variant)
     private val table = CachedAreaTable(AreaTable.of(outline))
     private val unitBody = outline.body.toPath()
@@ -70,6 +71,15 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private var secondCos = FloatArray(0)
 
     // Shaders are rebuilt only when what they depend on changes, not every frame.
+    private val ring = Path()
+    private val arrow = Path()
+    private var rings: List<Pair<Float, Float>> = emptyList()
+    private var ringsFor = -1
+    private var bevel: Shader? = null
+    private var highlight: Shader? = null
+    private var bevelShown = -1
+    private var bevelR = Float.NaN
+    private var bevelN = -1
     private var shade: Shader? = null
     private var shadeTop = Float.NaN
     private var shadeBottom = Float.NaN
@@ -100,6 +110,12 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val glow = frame.glow.coerceIn(0f, 1f)
 
         if (style.detailed && glow > 0.01f) drawHalo(canvas, box, glow)
+
+        if (isTarget) {
+            drawTarget(canvas, box, colors, active, frame, style, lineW, glow)
+            if (today) drawToday(canvas, style)
+            return
+        }
 
         canvas.save()
         canvas.clipPath(body)
@@ -136,11 +152,13 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         frame.pour?.let { drawPour(canvas, box, it, surfaceY, shapeH) }
 
-        if (today) {
-            fill.shader = null
-            fill.color = style.todayMarker
-            canvas.drawCircle(area.centerX(), area.bottom + dotR * 1.5f, dotR, fill)
-        }
+        if (today) drawToday(canvas, style)
+    }
+
+    private fun drawToday(canvas: Canvas, style: VesselStyle) {
+        fill.shader = null
+        fill.color = style.todayMarker
+        canvas.drawCircle(area.centerX(), area.bottom + dotR * 1.5f, dotR, fill)
     }
 
     private fun px(ux: Float) = cx + (ux - 0.5f) * scale
@@ -179,6 +197,8 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         secondSin = FloatArray(n) { sin(u[it] * SECOND_K) }
         secondCos = FloatArray(n) { cos(u[it] * SECOND_K) }
         shade = null
+        bevel = null
+        highlight = null
         haloShader = null
         inner = null
         stream = null
@@ -290,6 +310,191 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         band.close()
     }
 
+    /**
+     * The target: one ring per active goal, filled from the outside in with the goals done, and an
+     * arrow in the latest one. While a pour falls the new ring stays empty and a new arrow flies in;
+     * the old arrow stays put until it lands, then the new one quivers. Tilt and waves do not apply.
+     */
+    private fun drawTarget(
+        canvas: Canvas,
+        box: RectF,
+        colors: List<Int>,
+        active: Int,
+        frame: VesselFrame,
+        style: VesselStyle,
+        lineW: Float,
+        glow: Float,
+    ) {
+        val n = max(1, active)
+        val r = unitW * scale / 2f
+        if (n != ringsFor) {
+            rings = TargetGeometry.ringBounds(n)
+            ringsFor = n
+        }
+        val pour = frame.pour
+        val falling = pour?.landed == false
+        val shown = (if (falling) colors.size - 1 else colors.size).coerceIn(0, n)
+        val sinceLanding = pour?.takeIf { it.landed }?.sinceLanding
+        val ringW = r / n
+
+        canvas.save()
+        canvas.clipPath(body)
+        fill.shader = null
+        fill.color = style.empty
+        canvas.drawPaint(fill)
+        // Each coloured ring reaches a pixel under the next one in, so no background shows at the seams.
+        for (i in 0 until shown) {
+            val (inner, outer) = rings[i]
+            ringPath(outer * r, if (i < shown - 1) max(0f, inner * r - 1f) else inner * r)
+            fill.color = colors[i]
+            canvas.drawPath(ring, fill)
+        }
+        if (shown > 0) {
+            val innerEdge = rings[shown - 1].first
+            ringPath(r, innerEdge * r)
+            if (style.detailed) drawRingShading(canvas, shown, r, innerEdge)
+            val flash = TargetGeometry.thud(sinceLanding)
+            if (flash > 0.01f) {
+                val (inner, outer) = rings[shown - 1]
+                ringPath(outer * r, inner * r)
+                fill.color = 0x00FFFFFF or ((0x5C * flash).toInt() shl 24)
+                canvas.drawPath(ring, fill)
+            }
+        }
+        stroke.shader = null
+        // Coloured rings are told apart by a faint dark line, empty ones by a dim outline, where they are wide enough.
+        if (style.detailed || ringW >= lineW * 3f) {
+            stroke.strokeWidth = lineW * 0.8f
+            for (i in 1 until n) {
+                val coloured = i < shown
+                if (coloured && !style.detailed) continue
+                stroke.color = if (coloured) 0x40000000 else style.outline and 0x00FFFFFF or ((style.outline ushr 25) shl 24)
+                canvas.drawCircle(cx, cy, rings[i].second * r, stroke)
+            }
+        }
+        if (glow > 0.01f) drawInnerLight(canvas, glow)
+        canvas.restore()
+
+        stroke.color = if (!style.detailed && glow > 0.5f) FULL_OUTLINE else style.outline
+        stroke.strokeWidth = lineW
+        canvas.drawCircle(cx, cy, r, stroke)
+
+        // One arrow at a time: the old one stays in its ring while the new one is in the air.
+        canvas.save()
+        canvas.clipRect(box)
+        if (falling) {
+            if (shown > 0) drawArrow(canvas, box, shown - 1, n, r, 0f, 0f, style.detailed)
+            val next = min(colors.size, n) - 1
+            if (next >= 0) drawArrow(canvas, box, next, n, r, TargetGeometry.flightOffset(pour!!.fall), 0f, style.detailed)
+        } else if (shown > 0) {
+            val swing = TargetGeometry.wobble(sinceLanding, frame.waveAmp, frame.wavePhase)
+            drawArrow(canvas, box, TargetGeometry.ringIndexForDone(shown), n, r, 0f, swing, style.detailed)
+        }
+        canvas.restore()
+    }
+
+    /** [ring] as the ring between [outerPx] and [innerPx] about the centre (a disc when [innerPx] is 0). */
+    private fun ringPath(outerPx: Float, innerPx: Float) {
+        ring.rewind()
+        ring.fillType = Path.FillType.EVEN_ODD // rewind() resets it
+        ring.addCircle(cx, cy, outerPx, Path.Direction.CW)
+        if (innerPx > 0f) ring.addCircle(cx, cy, innerPx, Path.Direction.CW)
+    }
+
+    // Each coloured ring lighter at its inner edge and darker at its outer one, under a soft light
+    // from the upper left. Drawn into [ring], the coloured part of the target.
+    private fun drawRingShading(canvas: Canvas, shown: Int, r: Float, innerEdge: Float) {
+        if (bevel == null || shown != bevelShown || r != bevelR || rings.size != bevelN) {
+            val stops = ArrayList<Float>()
+            val tints = ArrayList<Int>()
+            stops += 0f; tints += 0
+            stops += innerEdge; tints += 0
+            for (i in shown - 1 downTo 0) {
+                stops += rings[i].first; tints += 0x1FFFFFFF
+                stops += rings[i].second; tints += 0x38140020
+            }
+            bevel = RadialGradient(cx, cy, r, tints.toIntArray(), stops.toFloatArray(), Shader.TileMode.CLAMP)
+            highlight = RadialGradient(
+                cx - 0.35f * r, cy - 0.4f * r, 1.1f * r,
+                intArrayOf(0x2EFFFFFF, 0x00FFFFFF), null, Shader.TileMode.CLAMP,
+            )
+            bevelShown = shown
+            bevelR = r
+            bevelN = rings.size
+        }
+        fill.shader = bevel
+        canvas.drawPath(ring, fill)
+        fill.shader = highlight
+        canvas.drawPath(ring, fill)
+        fill.shader = null
+    }
+
+    /**
+     * An arrow with its tip in ring [index] of [n], coming in from the upper right; [offset] (in radii) moves it
+     * back out along its own line and [swing] turns it about its tip. The shaft is shortened to stay in [box].
+     */
+    private fun drawArrow(canvas: Canvas, box: RectF, index: Int, n: Int, r: Float, offset: Float, swing: Float, detailed: Boolean) {
+        val angle = TargetGeometry.tipAngle(index, n)
+        val (ux, uy) = TargetGeometry.arrowTip(index, n, angle)
+        val tipX = cx + ux * r
+        val tipY = cy + uy * r
+        val shaftW = if (detailed) max(2f, r * 0.03f) else max(1f, r * 0.055f)
+        val wing = shaftW * if (detailed) 2.6f else 2.4f
+        val room = TargetGeometry.reach(tipX, tipY, angle, box.left, box.top, box.right, box.bottom) - wing - 1f
+        val len = min(TargetGeometry.SHAFT * r, room).coerceAtLeast(shaftW * 6f)
+        val head = shaftW * 3f
+        val feather = len * if (detailed) 0.24f else 0.3f
+        val edge = max(0.75f, shaftW * 0.3f)
+
+        canvas.save()
+        canvas.translate(tipX, tipY)
+        canvas.rotate(-Math.toDegrees((angle + swing).toDouble()).toFloat())
+        canvas.translate(offset * r, 0f)
+        fill.shader = null
+        stroke.shader = null
+        if (offset == 0f) {
+            fill.color = 0x66000000 // where it went in
+            canvas.drawCircle(0f, 0f, shaftW * 1.3f, fill)
+        }
+        // A dark edge keeps the light shaft visible on a light ring.
+        stroke.color = 0x73000000
+        stroke.strokeWidth = shaftW + edge * 2f
+        canvas.drawLine(head * 0.7f, 0f, len, 0f, stroke)
+        stroke.color = SHAFT
+        stroke.strokeWidth = shaftW
+        canvas.drawLine(head * 0.7f, 0f, len, 0f, stroke)
+
+        arrow.rewind()
+        arrow.moveTo(0f, 0f)
+        arrow.lineTo(head, -shaftW * 1.25f)
+        arrow.lineTo(head, shaftW * 1.25f)
+        arrow.close()
+        fill.color = HEAD
+        canvas.drawPath(arrow, fill)
+
+        if (detailed) {
+            fill.color = FLETCH
+            for (side in intArrayOf(-1, 1)) {
+                arrow.rewind()
+                arrow.moveTo(len - feather, 0f)
+                arrow.lineTo(len - feather * 0.4f, side * wing)
+                arrow.lineTo(len + feather * 0.04f, side * wing)
+                arrow.lineTo(len - feather * 0.06f, 0f)
+                arrow.close()
+                canvas.drawPath(arrow, fill)
+            }
+            stroke.color = FLETCH_DARK
+            stroke.strokeWidth = shaftW * 1.2f
+            canvas.drawLine(len - feather * 0.9f, 0f, len, 0f, stroke)
+        } else {
+            stroke.color = FLETCH
+            stroke.strokeWidth = max(1f, shaftW * 0.9f)
+            canvas.drawLine(len - feather, 0f, len, -wing, stroke)
+            canvas.drawLine(len - feather, 0f, len, wing, stroke)
+        }
+        canvas.restore()
+    }
+
     // Warm light behind the shape: an elliptical radial gradient fitted to the shape's bounds.
     private fun drawHalo(canvas: Canvas, box: RectF, glow: Float) {
         val blur = HALO_BLUR * box.height() * glow
@@ -365,6 +570,10 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         const val HALO = 0xFFD9A8 // colour only; alpha added per draw
         const val INNER_LIGHT = 0xFFECC8
         const val FULL_OUTLINE = 0xE6FFD9A8.toInt() // #FFD9A8 at 0.9 alpha
+        const val SHAFT = 0xFFE9E2D6.toInt()
+        const val HEAD = 0xFFA39B90.toInt()
+        const val FLETCH = 0xFFC9BCA6.toInt()
+        const val FLETCH_DARK = 0xFFA8997F.toInt()
         const val HALO_BLUR = 0.12f // halo reach as a fraction of the box height
         // Main wave: one wavelength every 0.75 shape widths. The second is 0.4 as tall, shorter, and
         // runs the other way 1.9 times as fast, so the surface never looks like a single sine.

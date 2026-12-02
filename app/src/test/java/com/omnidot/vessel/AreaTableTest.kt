@@ -10,7 +10,7 @@ class AreaTableTest {
     }
 
     @Test fun `level is monotonic from bottom to top`() {
-        for (s in VesselShape.entries) for (v in ProfileVariant.entries) {
+        for (s in VesselShape.entries - VesselShape.TARGET) for (v in ProfileVariant.entries) {
             val o = VesselOutlines.of(s, v)
             val t = AreaTable(o)
             val ys = (0..20).map { t.levelY(it / 20f) }
@@ -22,7 +22,7 @@ class AreaTableTest {
     }
 
     @Test fun `twelve layers have increasing boundaries`() {
-        for (s in VesselShape.entries) for (v in ProfileVariant.entries) {
+        for (s in VesselShape.entries - VesselShape.TARGET) for (v in ProfileVariant.entries) {
             val b = AreaTable(VesselOutlines.of(s, v)).boundaries(12, 12)
             assertTrue("$s $v", b.zipWithNext().all { (lower, upper) -> upper < lower })
         }
