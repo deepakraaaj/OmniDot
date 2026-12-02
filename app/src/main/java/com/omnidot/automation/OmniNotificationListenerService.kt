@@ -7,7 +7,6 @@ import android.content.Intent
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -47,8 +46,6 @@ class OmniNotificationListenerService : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
 
         if (title.isBlank()) return
-
-        Log.d("OmniDot", "WhatsApp notification received from: '$title', text: '$text'")
 
         scope.launch {
             val repository = AutomationRepository(applicationContext)
