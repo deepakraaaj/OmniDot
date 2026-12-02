@@ -20,6 +20,29 @@ class GoalListOpsTest {
     }
 
     @Test
+    fun `edit keeps check-ins made while the editor was open`() {
+        val stored = a.withCheckIn(today, true, today, at = 42L)
+        val edited = a.copy(title = "A2", tier = GoalTier.BIG, endDate = today.plusDays(30), color = 7, archived = true)
+        val merged = GoalListOps.mergeEdit(listOf(stored, b), edited)
+        assertEquals(listOf("a", "b"), merged.map { it.id })
+        val m = merged.first()
+        assertEquals(edited.copy(checkIns = setOf(today), checkInAt = mapOf(today to 42L)), m)
+    }
+
+    @Test
+    fun `edit cannot remove a check-in either`() {
+        val stored = a.withCheckIn(today, true, today, at = 1L)
+        val edited = stored.copy(title = "A2", checkIns = emptySet(), checkInAt = emptyMap())
+        assertEquals(setOf(today), GoalListOps.mergeEdit(listOf(stored), edited).single().checkIns)
+    }
+
+    @Test
+    fun `edit of a new goal appends it as is`() {
+        val c = a.copy(id = "c", checkIns = setOf(today))
+        assertEquals(listOf(a, c), GoalListOps.mergeEdit(listOf(a), c))
+    }
+
+    @Test
     fun `check-in for a missing or archived goal is a no-op`() {
         val list = listOf(a, b.copy(archived = true))
         assertEquals(list, GoalListOps.setCheckIn(list, "gone", today, true, today))

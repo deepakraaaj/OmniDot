@@ -18,6 +18,8 @@ class GoalRepository(private val context: Context) {
 
     suspend fun current(): List<Goal> = goals.first()
     suspend fun save(goal: Goal) = update { GoalListOps.upsert(it, goal) }
+    /** Saves an edit made in the goal editor; keeps the stored check-ins. */
+    suspend fun saveEdit(goal: Goal) = update { GoalListOps.mergeEdit(it, goal) }
     suspend fun delete(id: String) = update { GoalListOps.remove(it, id) }
     suspend fun toggle(id: String, date: LocalDate, today: LocalDate = LocalDate.now(), at: Long = System.currentTimeMillis()) =
         update { GoalListOps.toggle(it, id, date, today, at) }

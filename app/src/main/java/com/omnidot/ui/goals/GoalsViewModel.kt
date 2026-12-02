@@ -48,7 +48,7 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun save(goal: Goal) = viewModelScope.launch {
         val wasEmpty = repository.current().none { !it.archived }
-        repository.save(goal)
+        repository.saveEdit(goal)
         val settings = prefs.current()
         if (wasEmpty && !settings.reminderConfigured) {
             prefs.setReminder(true)
@@ -60,7 +60,7 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
 
     fun delete(goal: Goal) = viewModelScope.launch { repository.delete(goal.id); refresh() }
     fun restore(goal: Goal) = viewModelScope.launch { repository.save(goal); refresh() }
-    fun archive(goal: Goal) = viewModelScope.launch { repository.save(goal.copy(archived = true)); refresh() }
+    fun archive(goal: Goal) = viewModelScope.launch { repository.saveEdit(goal.copy(archived = true)); refresh() }
     fun toggle(goalId: String, date: LocalDate) = viewModelScope.launch { repository.toggle(goalId, date); refresh() }
 
     fun setPreset(preset: MatrixPreset) = edit { prefs.setPreset(preset) }
