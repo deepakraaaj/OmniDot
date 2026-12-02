@@ -10,6 +10,7 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import com.omnidot.goals.DayFill
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -27,7 +28,7 @@ data class VesselStyle(
 /** Draws a day as a shape filling with coloured layers. Shared by the lock screen, widget and app. */
 class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private val outline = VesselOutlines.of(shape, variant)
-    private val table = AreaTable(outline)
+    private val table = CachedAreaTable(AreaTable.of(outline))
     private val unitBody = outline.body.toPath()
     private val unitDetails = outline.details.map { it.toPath() }
     private val unitRays = outline.rays.map { it.toPath() }
@@ -61,6 +62,26 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     private var waveX = FloatArray(0)
     private var waveY = FloatArray(0)
     private var edgeY = FloatArray(0)
+    // sin and cos of each sample's position along the two waves, so a frame only needs the
+    // phase's sin and cos (angle addition) instead of two sin() calls per sample and edge.
+    private var mainSin = FloatArray(0)
+    private var mainCos = FloatArray(0)
+    private var secondSin = FloatArray(0)
+    private var secondCos = FloatArray(0)
+
+    // Shaders are rebuilt only when what they depend on changes, not every frame.
+    private var shade: Shader? = null
+    private var shadeTop = Float.NaN
+    private var shadeBottom = Float.NaN
+    private var shadeDetailed = false
+    private var haloShader: Shader? = null
+    private var haloKey = Float.NaN
+    private var inner: Shader? = null
+    private var innerKey = Float.NaN
+    private var stream: Shader? = null
+    private var streamTop = Float.NaN
+    private var streamBottom = Float.NaN
+    private var streamColor = 0
 
     fun draw(
         canvas: Canvas,
@@ -144,13 +165,23 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         unitBody.transform(matrix, body)
         unitDetails.forEachIndexed { i, p -> p.transform(matrix, details[i]) }
         unitRays.forEachIndexed { i, p -> p.transform(matrix, rays[i]) }
-        // One wave sample every ~3 px across the shape.
+        // One wave sample every ~5 px across the shape: the chord to the curve between samples
+        // stays far below a pixel at these wavelengths.
         val left = px(0.5f - unitW / 2f)
         val right = px(0.5f + unitW / 2f)
-        val n = max(8, ((right - left) / 3f).toInt()) + 1
+        val n = max(8, ((right - left) / WAVE_STEP_PX).toInt()) + 1
         waveX = FloatArray(n) { left + (right - left) * it / (n - 1) }
         waveY = FloatArray(n)
         edgeY = FloatArray(n)
+        val u = FloatArray(n) { (waveX[it] - cx) / (unitW * scale) } // across the shape, in shape widths
+        mainSin = FloatArray(n) { sin(u[it] * MAIN_K) }
+        mainCos = FloatArray(n) { cos(u[it] * MAIN_K) }
+        secondSin = FloatArray(n) { sin(u[it] * SECOND_K) }
+        secondCos = FloatArray(n) { cos(u[it] * SECOND_K) }
+        shade = null
+        haloShader = null
+        inner = null
+        stream = null
     }
 
     private fun drawLiquid(
@@ -169,7 +200,8 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val topAmp = amp * ((1f - frame.level) / BRIM_CALM).coerceIn(0f, 1f)
         val slope = tan(frame.tilt)
         val phase = frame.wavePhase
-        for (i in waveX.indices) waveY[i] = tiltedEdge(surf, waveX[i], cx, slope) + wave(waveX[i], phase) * topAmp
+        setPhase(phase)
+        for (i in waveX.indices) waveY[i] = tiltedEdge(surf, waveX[i], cx, slope) + wave(i) * topAmp
         val bottom = py(0.5f + unitH / 2f) + 1f
         val bounds = table.boundaries(colors.size, active)
 
@@ -184,8 +216,9 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
                 val depth = colors.lastIndex - i
                 val layerAmp = amp * LAYER_WAVE * LAYER_FADE.pow(depth - 1)
                 val edge = py(bounds[i + 1])
+                setPhase(phase - LAYER_SHIFT * depth)
                 for (j in waveX.indices) {
-                    val y = tiltedEdge(edge, waveX[j], cx, slope) + wave(waveX[j], phase - LAYER_SHIFT * depth) * layerAmp
+                    val y = tiltedEdge(edge, waveX[j], cx, slope) + wave(j) * layerAmp
                     edgeY[j] = max(y, edgeY[j])
                 }
             }
@@ -196,12 +229,19 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         // Soft vertical shading over the whole liquid: a highlight under the surface, darker below.
         bandPath(bottom, waveY)
-        fill.shader = LinearGradient(
-            0f, surf - topAmp, 0f, bottom,
-            intArrayOf(if (detailed) 0x29FFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x59140020),
-            floatArrayOf(0f, 0.45f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        val top = surf - topAmp
+        if (shade == null || top != shadeTop || bottom != shadeBottom || detailed != shadeDetailed) {
+            shade = LinearGradient(
+                0f, top, 0f, bottom,
+                intArrayOf(if (detailed) 0x29FFFFFF else 0x00FFFFFF, 0x00FFFFFF, 0x59140020),
+                floatArrayOf(0f, 0.45f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            shadeTop = top
+            shadeBottom = bottom
+            shadeDetailed = detailed
+        }
+        fill.shader = shade
         canvas.drawPath(band, fill)
         fill.shader = null
 
@@ -220,11 +260,26 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         }
     }
 
-    /** Two travelling waves at screen x, in units of the main wave's amplitude. */
-    private fun wave(x: Float, phase: Float): Float {
-        val u = (x - cx) / (unitW * scale) // across the shape, in shape widths
-        return sin(u * MAIN_K + phase) + SECOND_AMP * sin(u * SECOND_K - SECOND_SPEED * phase)
+    private var phaseSin = 0f
+    private var phaseCos = 1f
+    private var secondPhaseSin = 0f
+    private var secondPhaseCos = 1f
+
+    /** Sets the phase that [wave] uses. */
+    private fun setPhase(phase: Float) {
+        phaseSin = sin(phase)
+        phaseCos = cos(phase)
+        secondPhaseSin = sin(SECOND_SPEED * phase)
+        secondPhaseCos = cos(SECOND_SPEED * phase)
     }
+
+    /**
+     * Two travelling waves at sample [i], in units of the main wave's amplitude:
+     * sin(u·MAIN_K + phase) + SECOND_AMP·sin(u·SECOND_K − SECOND_SPEED·phase), by angle addition.
+     */
+    private fun wave(i: Int): Float =
+        mainSin[i] * phaseCos + mainCos[i] * phaseSin +
+            SECOND_AMP * (secondSin[i] * secondPhaseCos - secondCos[i] * secondPhaseSin)
 
     /** The liquid between [bottom] and the edge [top] (one y per wave sample). */
     private fun bandPath(bottom: Float, top: FloatArray) {
@@ -242,12 +297,17 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val ry = unitH * scale / 2f + blur
         val edge = (unitH * scale / 2f) / ry
         val a = (0.55f * glow * 255).toInt()
-        fill.shader = RadialGradient(
-            0f, 0f, 1f,
-            intArrayOf(HALO or (a shl 24), HALO or ((a * 0.6f).toInt() shl 24), HALO),
-            floatArrayOf(0f, edge, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        // The shader depends only on the alpha and the edge stop, both functions of glow for this box.
+        if (haloShader == null || glow != haloKey) {
+            haloShader = RadialGradient(
+                0f, 0f, 1f,
+                intArrayOf(HALO or (a shl 24), HALO or ((a * 0.6f).toInt() shl 24), HALO),
+                floatArrayOf(0f, edge, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            haloKey = glow
+        }
+        fill.shader = haloShader
         canvas.save()
         canvas.translate(cx, cy)
         canvas.scale(rx, ry)
@@ -259,12 +319,16 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
     // When full, light rises through the shape from the face.
     private fun drawInnerLight(canvas: Canvas, glow: Float) {
         val a = (0.55f * glow * 255).toInt()
-        fill.shader = RadialGradient(
-            px(0.6f), py(0.4f), 0.56f * unitH * scale,
-            intArrayOf(INNER_LIGHT or (a shl 24), INNER_LIGHT),
-            null,
-            Shader.TileMode.CLAMP,
-        )
+        if (inner == null || glow != innerKey) {
+            inner = RadialGradient(
+                px(0.6f), py(0.4f), 0.56f * unitH * scale,
+                intArrayOf(INNER_LIGHT or (a shl 24), INNER_LIGHT),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            innerKey = glow
+        }
+        fill.shader = inner
         canvas.drawPaint(fill)
         fill.shader = null
     }
@@ -278,12 +342,18 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         val head = min(1f, p / 0.3f)
         val tail = max(0f, (p - 0.6f) / 0.4f)
         val c = pour.color and 0x00FFFFFF
-        stroke.shader = LinearGradient(
-            0f, box.top, 0f, surf,
-            intArrayOf(c, pour.color, pour.color),
-            floatArrayOf(0f, 0.35f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        if (stream == null || box.top != streamTop || surf != streamBottom || pour.color != streamColor) {
+            stream = LinearGradient(
+                0f, box.top, 0f, surf,
+                intArrayOf(c, pour.color, pour.color),
+                floatArrayOf(0f, 0.35f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            streamTop = box.top
+            streamBottom = surf
+            streamColor = pour.color
+        }
+        stroke.shader = stream
         stroke.alpha = 230
         stroke.strokeWidth = max(1.5f, shapeH * 0.0125f) * (1f - tail * 0.6f)
         val x = px(0.5f)
@@ -306,6 +376,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         const val LAYER_WAVE = 0.6f
         const val LAYER_FADE = 0.58f
         const val LAYER_SHIFT = 0.7f
+        const val WAVE_STEP_PX = 5f
         const val BRIM_CALM = 0.08f // fill fraction below the brim where the wave starts to calm
     }
 }
