@@ -327,7 +327,9 @@ class AdaptiveMatrixEngine {
 
     private fun RectF.inset(by: Float) = RectF(left + by, top + by, right - by, bottom - by)
 
-    suspend fun applyToLockscreen(context: Context, settings: OmniDotPreferences, goals: List<Goal>) = writeLock.withLock {
+    /** [loadGoals] runs inside the write lock, so the last write always draws the latest goals. */
+    suspend fun applyToLockscreen(context: Context, settings: OmniDotPreferences, loadGoals: suspend () -> List<Goal>) = writeLock.withLock {
+        val goals = loadGoals()
         withContext(Dispatchers.IO) {
             val wallpaperManager = WallpaperManager.getInstance(context)
             check(wallpaperManager.isWallpaperSupported) { "Wallpapers are disabled on this device" }

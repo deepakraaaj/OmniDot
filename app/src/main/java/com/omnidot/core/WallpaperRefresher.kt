@@ -9,7 +9,7 @@ object WallpaperRefresher {
     suspend fun apply(context: Context, settings: OmniDotPreferences? = null) {
         val preferences = PreferencesManager(context)
         val resolved = settings ?: preferences.current()
-        AdaptiveMatrixEngine().applyToLockscreen(context, resolved, GoalRepository(context).current())
+        AdaptiveMatrixEngine().applyToLockscreen(context, resolved) { GoalRepository(context).current() }
         preferences.setWallpaperEnabled(true)
     }
 
