@@ -58,10 +58,29 @@ class WidgetModelTest {
         assertFalse(m.goals.single().done)
     }
 
-    @Test fun `long titles are shortened`() {
+    @Test fun `rows keep the full title`() {
         val m = WidgetModel.from(listOf(goal("a", title = "Drink 2 litres of water"), goal("b", title = "Read")), today)
-        assertEquals("Drink 2 litres…", m.goals[0].label)
-        assertEquals("Read", m.goals[1].label)
+        assertEquals(listOf("Drink 2 litres of water", "Read"), m.goals.map { it.title })
+    }
+
+    @Test fun `ticked goals keep their place in the list`() {
+        val goals = listOf(goal("a"), goal("b", checkIns = setOf(today)), goal("c"))
+        val m = WidgetModel.from(goals, today)
+        assertEquals(listOf("a", "b", "c"), m.goals.map { it.id })
+        assertEquals(listOf(false, true, false), m.goals.map { it.done })
+    }
+
+    @Test fun `all done still lists every goal ticked`() {
+        val goals = listOf(goal("a", checkIns = setOf(today)), goal("b", checkIns = setOf(today)))
+        val m = WidgetModel.from(goals, today)
+        assertEquals("Full today", m.title)
+        assertEquals(listOf("a", "b"), m.goals.map { it.id })
+        assertTrue(m.goals.all { it.done })
+    }
+
+    @Test fun `any number of goals is listed`() {
+        val m = WidgetModel.from(List(15) { goal("g$it") }, today)
+        assertEquals(15, m.goals.size)
     }
 
     @Test fun `only archived goals shows add a goal`() {
@@ -76,25 +95,5 @@ class WidgetModelTest {
         assertNull(m.fill)
         assertEquals("Nothing planned today", m.title)
         assertTrue(m.goals.isEmpty())
-    }
-
-    private fun chips(n: Int) = List(n) { WidgetGoal("g$it", "G$it", 0, false) }
-    private fun shape(rows: List<List<ChipSlot>>) = rows.map { r -> r.map { if (it is ChipSlot.More) "+${it.count}" else (it as ChipSlot.Chip).goal.id } }
-
-    @Test fun `chips fill rows of three`() {
-        assertEquals(listOf(listOf("g0", "g1", "g2"), listOf("g3")), shape(chipRows(chips(4), maxRows = 3, perRow = 3)))
-    }
-
-    @Test fun `chips that do not fit end in a more chip`() {
-        val rows = chipRows(chips(13), maxRows = 2, perRow = 3)
-        assertEquals(listOf(listOf("g0", "g1", "g2"), listOf("g3", "g4", "+8")), shape(rows))
-    }
-
-    @Test fun `exactly full shows every chip`() {
-        assertEquals(6, chipRows(chips(6), maxRows = 2, perRow = 3).flatten().count { it is ChipSlot.Chip })
-    }
-
-    @Test fun `no room shows no chips`() {
-        assertTrue(chipRows(chips(3), maxRows = 0, perRow = 3).isEmpty())
     }
 }

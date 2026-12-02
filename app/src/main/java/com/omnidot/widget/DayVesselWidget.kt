@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -28,6 +29,8 @@ import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -35,6 +38,7 @@ import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -43,9 +47,11 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.omnidot.MainActivity
+import com.omnidot.R
 import com.omnidot.core.MatrixSyncPolicy
 import com.omnidot.core.MatrixSyncWorker
 import com.omnidot.core.WallpaperRefresher
@@ -62,25 +68,22 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 private val SMALL = DpSize(110.dp, 110.dp)
-private val LARGE = DpSize(250.dp, 180.dp)
-// Taller buckets: Responsive mode reports the chosen bucket as LocalSize, so these give room for more chip rows.
-private val TALL = DpSize(250.dp, 250.dp)
-private val TALLER = DpSize(250.dp, 320.dp)
+private val WIDE = DpSize(250.dp, 110.dp)
+private val TALL = DpSize(250.dp, 180.dp)
 private val SMALL_VESSEL = 64.dp
 private val LARGE_VESSEL = 72.dp
 private val PADDING = 12.dp
-private val CHIP_ROW = 34.dp // 28 dp chip plus 6 dp gap above it
-private const val CHIPS_PER_ROW = 3
-private const val MAX_CHIP_ROWS = 9 // a Glance Column holds at most 10 children; the header is one
+private val ROW_HEIGHT = 40.dp
+private val CHECK = 22.dp
 
 private val Background = Color(0xF0161412)
 private val Ink = Color(0xFFF1ECE6)
 private val InkDim = Color(0xB3F1ECE6)
-private val ChipInk = Color(0xFF161412)
+private val InkDone = Color(0x80F1ECE6)
 
-/** Today's vessel on the home screen, with one chip per goal that checks it in for today. */
+/** Today's vessel on the home screen, with a checklist of today's goals that checks them in for today. */
 class DayVesselWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE, TALL, TALLER))
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val goalsFlow = GoalRepository(context).goals
@@ -102,7 +105,8 @@ class DayVesselWidget : GlanceAppWidget() {
     @Composable
     private fun Content(context: Context, model: WidgetModel, prefs: OmniDotPreferences) {
         val size = LocalSize.current
-        val large = size.width >= LARGE.width && size.height >= LARGE.height
+        val wide = size.width >= WIDE.width
+        val tall = wide && size.height >= TALL.height
         val openApp = actionStartActivity(
             Intent(context, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_OPEN_TAB, "goals")
@@ -114,17 +118,16 @@ class DayVesselWidget : GlanceAppWidget() {
             EmptyLayout(root, model, openApp)
             return
         }
-        val vessel = if (large) LARGE_VESSEL else SMALL_VESSEL
+        val vessel = if (wide) LARGE_VESSEL else SMALL_VESSEL
         val px = (vessel.value * context.resources.displayMetrics.density).toInt()
         val image = remember(fill, prefs.vesselShape, prefs.profileVariant, px) {
             VesselPainter(prefs.vesselShape, prefs.profileVariant)
                 .bitmap(px, px, fill, VesselStyle(detailed = true))
         }
-        if (large) {
-            val maxRows = ((size.height - PADDING * 2 - vessel).value / CHIP_ROW.value).toInt().coerceIn(0, MAX_CHIP_ROWS)
-            LargeLayout(root, model, image, vessel, openApp, chipRows(model.goals, maxRows, CHIPS_PER_ROW))
-        } else {
-            SmallLayout(root, model, image, vessel, openApp)
+        when {
+            tall -> TallLayout(root, model, image, openApp)
+            wide -> WideLayout(root, model, image, openApp)
+            else -> SmallLayout(root, model, image, vessel, openApp)
         }
     }
 
@@ -148,61 +151,85 @@ class DayVesselWidget : GlanceAppWidget() {
         }
     }
 
+    /** Vessel on the left; the count above a scrollable checklist on the right. */
     @Composable
-    private fun LargeLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, vessel: Dp, openApp: Action, rows: List<List<ChipSlot>>) {
-        // One child per row (gaps are row padding) so the Column stays within Glance's 10-child limit.
+    private fun WideLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, openApp: Action) {
+        Row(modifier = root) {
+            Image(
+                ImageProvider(image),
+                contentDescription = model.title,
+                modifier = GlanceModifier.size(LARGE_VESSEL).clickable(openApp),
+            )
+            Spacer(GlanceModifier.width(12.dp))
+            Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+                Text(
+                    model.title,
+                    style = TextStyle(color = ColorProvider(Ink), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    modifier = GlanceModifier.clickable(openApp),
+                )
+                Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
+            }
+        }
+    }
+
+    /** Vessel, count and line on top; the full-width scrollable checklist below. */
+    @Composable
+    private fun TallLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, openApp: Action) {
         Column(modifier = root) {
             Row(modifier = GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(vessel))
+                Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(LARGE_VESSEL))
                 Spacer(GlanceModifier.width(12.dp))
                 Column {
                     Text(model.title, style = TextStyle(color = ColorProvider(Ink), fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
                     Text(model.line, style = TextStyle(color = ColorProvider(InkDim), fontSize = 12.sp), maxLines = 2)
                 }
             }
-            rows.forEach { row ->
-                Row(modifier = GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
-                    row.forEachIndexed { i, slot ->
-                        if (i > 0) Spacer(GlanceModifier.width(6.dp))
-                        when (slot) {
-                            is ChipSlot.Chip -> Chip(
-                                slot.goal.label, Color(slot.goal.color), slot.goal.done,
-                                actionRunCallback<ToggleGoalAction>(actionParametersOf(ToggleGoalAction.GoalId to slot.goal.id)),
-                                GlanceModifier.defaultWeight(),
-                            )
-                            is ChipSlot.More -> Chip("+${slot.count} more", InkDim, false, openApp, GlanceModifier.defaultWeight())
-                        }
-                    }
-                }
-            }
+            Spacer(GlanceModifier.height(6.dp))
+            Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
         }
     }
 
-    /** Done chips are filled with [color]; open ones are outlined in it (a 1.5 dp coloured rim around the background). */
+    /** One row per goal, in goal order (ticking never moves a row); tapping a row toggles that goal for today. */
     @Composable
-    private fun Chip(label: String, color: Color, done: Boolean, onClick: Action, modifier: GlanceModifier) {
-        Box(modifier = modifier.height(28.dp).background(color).cornerRadius(14.dp).clickable(onClick)) {
-            Box(
-                modifier = GlanceModifier.fillMaxSize().padding(if (done) 0.dp else 1.5.dp),
-            ) {
-                Box(
-                    modifier = GlanceModifier.fillMaxSize().cornerRadius(13.dp)
-                        .background(if (done) color else Background)
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        style = TextStyle(color = ColorProvider(if (done) ChipInk else color), fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                        maxLines = 1,
-                    )
+    private fun Checklist(goals: List<WidgetGoal>, modifier: GlanceModifier) {
+        LazyColumn(modifier = modifier) {
+            items(goals, itemId = { it.id.hashCode().toLong() }) { goal -> ChecklistRow(goal) }
+        }
+    }
+
+    @Composable
+    private fun ChecklistRow(goal: WidgetGoal) {
+        val tint = ColorFilter.tint(ColorProvider(Color(goal.color)))
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().height(ROW_HEIGHT)
+                .clickable(actionRunCallback<ToggleGoalAction>(actionParametersOf(ToggleGoalAction.GoalId to goal.id))),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = GlanceModifier.size(CHECK), contentAlignment = Alignment.Center) {
+                if (goal.done) {
+                    Image(ImageProvider(R.drawable.widget_check_on), contentDescription = null, modifier = GlanceModifier.size(CHECK), colorFilter = tint)
+                    Image(ImageProvider(R.drawable.widget_check_tick), contentDescription = null, modifier = GlanceModifier.size(CHECK))
+                } else {
+                    Image(ImageProvider(R.drawable.widget_check_off), contentDescription = null, modifier = GlanceModifier.size(CHECK), colorFilter = tint)
                 }
             }
+            Spacer(GlanceModifier.width(10.dp))
+            Text(
+                goal.title,
+                style = TextStyle(
+                    color = ColorProvider(if (goal.done) InkDone else Ink),
+                    fontSize = 14.sp,
+                    textDecoration = if (goal.done) TextDecoration.LineThrough else TextDecoration.None,
+                ),
+                maxLines = 1,
+                modifier = GlanceModifier.defaultWeight(),
+            )
         }
     }
 }
 
-/** A chip tap: checks the goal in (or out) for today, then redraws the lock screen and the widgets. */
+/** A checklist row tap: checks the goal in (or out) for today, then redraws the lock screen and the widgets. */
 class ToggleGoalAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[GoalId] ?: return
