@@ -1,14 +1,15 @@
 package com.omnidot.vessel
 
 enum class VesselShape(val label: String) {
+    // Declaration order is the order of the shape picker.
     CIRCLE("Circle"),
-    PROFILE("Profile"),
+    TARGET("Target"),
+    FOOTSTEPS("Footsteps"),
+    SEATED("Seated figure"),
     HEART("Heart"),
     SUNRISE("Sunrise"),
     HANDS("Hands"),
-    FOOTSTEPS("Footsteps"),
-    SEATED("Seated figure"),
-    TARGET("Target");
+    PROFILE("Profile");
 
     companion object {
         fun fromStored(value: String?): VesselShape = entries.firstOrNull { it.name == value } ?: CIRCLE
