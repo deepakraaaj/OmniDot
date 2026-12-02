@@ -6,6 +6,7 @@ import android.content.Intent
 import com.omnidot.alarm.AlarmScheduler
 import com.omnidot.data.PreferencesManager
 import com.omnidot.goals.reminder.CheckInReminderWorker
+import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,7 @@ class BootReceiver : BroadcastReceiver() {
                         if (settings.reminderEnabled) CheckInReminderWorker.schedule(context, settings.reminderMinuteOfDay)
                         // A midnight missed while the phone was off (or a date jump) leaves yesterday's matrix up.
                         if (settings.automaticUpdates) runCatching { WallpaperRefresher.refreshIfEnabled(context) }
+                        WidgetRefresher.refresh(context)
                     } finally {
                         pending.finish()
                     }

@@ -21,8 +21,10 @@ import com.omnidot.automation.PhoneAlarms
 import com.omnidot.automation.SoundSynthesizer
 import com.omnidot.automation.VoiceFeedbackManager
 import com.omnidot.automation.VoiceStyle
+import com.omnidot.core.WallpaperRefresher
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalRepository
+import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -72,6 +74,8 @@ class AndroidOmniApi(private val context: Context, private val ruleId: String, p
         val repo = GoalRepository(context)
         val goal = repo.current().firstOrNull { !it.archived && it.title.equals(title.trim(), true) } ?: return@runBlocking false
         repo.setCheckIn(goal.id, LocalDate.now(), done = true)
+        runCatching { WallpaperRefresher.refreshIfEnabled(context) }
+        WidgetRefresher.refresh(context)
         true
     }
 
