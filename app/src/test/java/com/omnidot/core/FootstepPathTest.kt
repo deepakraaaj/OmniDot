@@ -27,9 +27,9 @@ class FootstepPathTest {
     }
 
     @Test
-    fun `the walk climbs from the oldest day at the bottom to today at the top`() {
+    fun `the walk descends from the oldest day at the top to today at the bottom`() {
         everyLayout(28) { _, _, prints ->
-            prints.zipWithNext { a, b -> assertTrue("${a.cy} -> ${b.cy}", b.cy < a.cy) }
+            prints.zipWithNext { a, b -> assertTrue("${a.cy} -> ${b.cy}", b.cy > a.cy) }
         }
     }
 

@@ -11,7 +11,7 @@ import kotlin.math.tan
 
 /**
  * The lock screen walk for the Footsteps shape: one print per day along a gentle S-curve, oldest at the
- * bottom, today at the top. Prints are spaced evenly along the curve, alternate left and right of it,
+ * top, today at the bottom. Prints are spaced evenly along the curve, alternate left and right of it,
  * and point the way the curve goes. Pure geometry, so it can be tested on the JVM.
  */
 object FootstepPath {
@@ -49,7 +49,7 @@ object FootstepPath {
     private const val MAX_TURN_DEG = 50f // steepest the walk leans from straight up
     private const val SAMPLES = 600
 
-    /** Index 0 is the oldest day (bottom); the last is today (top). */
+    /** Index 0 is the oldest day (top); the last is today (bottom). */
     fun layout(width: Int, height: Int, count: Int, verticalOffset: Float, matrixScale: Float): List<Print> {
         if (count <= 0) return emptyList()
         val w = width.toFloat()
@@ -63,7 +63,7 @@ object FootstepPath {
         var curve = Curve(0f, 0f, 0f, 0f, 0f)
         repeat(6) {
             val today = size * TODAY_SCALE
-            val y0 = bandBottom - size * 0.55f - size * SIDE
+            val y0 = bandBottom - today * 0.55f - today * SIDE
             val y1 = bandTop + today * 0.55f + today * SIDE
             val span = max(1f, y0 - y1)
             val maxAmp = w / 2f - margin - today * 0.55f - today * SIDE
@@ -75,7 +75,7 @@ object FootstepPath {
         val step = if (count == 1) 0f else curve.length / (count - 2 + TODAY_STEP)
         return List(count) { i ->
             val isToday = i == count - 1
-            val t = curve.tAt(if (isToday) curve.length else i * step)
+            val t = curve.tAt(if (isToday) 0f else curve.length - i * step)
             val theta = curve.angle(t)
             val mirrored = (count - 1 - i) % 2 == 1
             val printSize = if (isToday) size * TODAY_SCALE else size

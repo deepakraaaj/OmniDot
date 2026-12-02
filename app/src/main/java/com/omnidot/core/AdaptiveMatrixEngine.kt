@@ -313,10 +313,14 @@ class AdaptiveMatrixEngine {
         val painter = VesselPainter(settings.vesselShape, settings.profileVariant)
         val past = VesselStyle(detailed = false)
         val quiet = VesselStyle(outline = QUIET_OUTLINE, detailed = false)
+        val missed = VesselStyle(outline = MISSED_OUTLINE, empty = MISSED_EMPTY, detailed = false)
+        val burdened = VesselStyle(outline = BURDEN_OUTLINE, empty = BURDEN_EMPTY, detailed = false)
         val glow = Paint(Paint.ANTI_ALIAS_FLAG)
         prints.forEachIndexed { index, print ->
             val date = today.minusDays((prints.size - 1 - index).toLong())
             val fill = GoalDays.dayFill(date, goals, today)
+            val previousDay = GoalDays.dayFill(date.minusDays(1), goals, today)
+            val carriesBurden = index > 0 && previousDay != null && previousDay.done < previousDay.active
             if (print.isToday) {
                 glow.shader = RadialGradient(
                     print.cx, print.cy, print.reach,
@@ -326,7 +330,9 @@ class AdaptiveMatrixEngine {
             }
             val style = when {
                 print.isToday -> VesselStyle(detailed = true)
-                fill == null || fill.done == 0 -> quiet
+                fill == null -> quiet
+                fill.done == 0 -> missed
+                carriesBurden -> burdened
                 else -> past
             }
             val halfW = print.size * print.boxAspect / 2f
@@ -336,6 +342,12 @@ class AdaptiveMatrixEngine {
             if (print.mirrored) canvas.scale(-1f, 1f, print.cx, print.cy)
             drawDay(canvas, painter, RectF(print.cx - halfW, print.cy - halfH, print.cx + halfW, print.cy + halfH), fill, style, today = false)
             canvas.restore()
+            if (!print.isToday && fill != null && fill.done == 0) {
+                drawMissedCrack(canvas, print)
+            }
+            if (carriesBurden && index > 0) {
+                drawBurdenLink(canvas, prints[index - 1], print)
+            }
         }
 
         val todayFill = GoalDays.dayFill(today, goals, today)
@@ -354,6 +366,46 @@ class AdaptiveMatrixEngine {
     private fun drawCentered(canvas: Canvas, text: String, y: Float, margin: Float, size: Size, paint: Paint) {
         val x = max(margin, (size.width - paint.measureText(text)) / 2f)
         drawFitted(canvas, text, x, y, size.width - margin * 2, paint)
+    }
+
+    private fun drawMissedCrack(canvas: Canvas, print: FootstepPath.Print) {
+        val crack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = MISSED_OUTLINE
+            style = Paint.Style.STROKE
+            strokeWidth = max(2f, print.size * .018f)
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(print.cx - print.size * .10f, print.cy - print.size * .30f)
+            lineTo(print.cx - print.size * .02f, print.cy - print.size * .12f)
+            lineTo(print.cx - print.size * .09f, print.cy)
+            lineTo(print.cx + print.size * .04f, print.cy + print.size * .14f)
+            lineTo(print.cx + print.size * .01f, print.cy + print.size * .28f)
+        }
+        canvas.save()
+        canvas.rotate(print.angleDeg, print.cx, print.cy)
+        canvas.drawPath(path, crack)
+        canvas.restore()
+    }
+
+    private fun drawBurdenLink(canvas: Canvas, missed: FootstepPath.Print, next: FootstepPath.Print) {
+        val link = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = BURDEN_LINK
+            style = Paint.Style.STROKE
+            strokeWidth = max(3f, missed.size * .045f)
+            strokeCap = Paint.Cap.ROUND
+        }
+        val path = android.graphics.Path().apply {
+            moveTo(missed.cx, missed.cy + missed.reach * .55f)
+            quadTo(
+                (missed.cx + next.cx) / 2f,
+                (missed.cy + next.cy) / 2f,
+                next.cx,
+                next.cy - next.reach * .55f,
+            )
+        }
+        canvas.drawPath(path, link)
     }
 
     /** A day as a vessel: filled with its goal colours, or an empty outline when it has no goal. */
@@ -445,6 +497,11 @@ class AdaptiveMatrixEngine {
         private const val TODAY_VESSEL_FLOOR = .96f // keep clear of the gesture bar and lock shortcuts
         private const val WALK_DAYS = 28
         private const val QUIET_OUTLINE = 0x40F1ECE6 // a faint print for a day with nothing done
+        private const val MISSED_OUTLINE = 0xA9FF6B5E.toInt() // red outline for a day with goals missed
+        private const val MISSED_EMPTY = 0x22FF6B5E // dim red fill for the missed print
+        private const val BURDEN_OUTLINE = 0xD9E47A6F.toInt() // heavier red rim carried into tomorrow
+        private const val BURDEN_EMPTY = 0x28E47A6F // dim ember fill carried into tomorrow
+        private const val BURDEN_LINK = 0x90E47A6F.toInt() // a visible consequence trail between footsteps
         private const val TODAY_GLOW = 0x29FFE2BE // soft warm light behind today's print
     }
 }
