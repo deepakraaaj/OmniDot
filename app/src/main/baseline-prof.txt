@@ -1,0 +1,4 @@
+# Hand-written baseline profile: compile all of OmniDot's own code ahead of time (the Compose and
+# AndroidX libraries ship their own profiles). Installed by androidx.profileinstaller.
+Lcom/omnidot/**;
+HSPLcom/omnidot/**;->**(**)**
