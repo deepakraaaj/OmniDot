@@ -84,4 +84,24 @@ class VesselMotionTest {
         val f = VesselMotion(.5f).step(.016f, true, Slosh(tilt = .2f, energy = 1f))
         assertEquals(0f, f.tilt); assertEquals(0f, f.waveAmp)
     }
+
+    @Test fun `calm only once a pour, its splash and the rise have settled`() {
+        val m = VesselMotion(.5f)
+        assertTrue(m.isCalm)
+        m.target(.75f, pouring = 1)
+        assertTrue(!m.isCalm)
+        repeat(60) { m.step(.016f, false) } // ~1 s: pour done, splash and rise still going
+        assertTrue(!m.isCalm)
+        repeat(400) { m.step(.016f, false) }
+        assertTrue(m.isCalm)
+    }
+
+    @Test fun `filling the last goal stays busy until the glow is up`() {
+        val m = VesselMotion(.75f)
+        m.target(1f, pouring = null)
+        repeat(100) { m.step(.016f, false) }
+        assertTrue(!m.isCalm)
+        repeat(500) { m.step(.016f, false) }
+        assertTrue(m.isCalm)
+    }
 }

@@ -74,6 +74,9 @@ class SloshModel {
         return Slosh(tilt, energy)
     }
 
+    /** True when the surface is not swinging and no shake is fading out: tilt alone needs no high frame rate. */
+    val isCalm: Boolean get() = energy < CALM_ENERGY && abs(speed) < CALM_SPEED
+
     private companion object {
         const val G = 9.81f
         const val DEG = (Math.PI / 180).toFloat()
@@ -91,6 +94,9 @@ class SloshModel {
         const val ENERGY_FULL = 12f
         const val ENERGY_RISE = 0.05f
         const val ENERGY_FALL = 0.6f
+        // Loose enough that a phone held in a hand (small tremor) still counts as calm.
+        const val CALM_ENERGY = 0.05f
+        const val CALM_SPEED = 0.15f // rad/s, about 9 degrees a second
     }
 }
 

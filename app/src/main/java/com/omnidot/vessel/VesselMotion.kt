@@ -1,5 +1,6 @@
 package com.omnidot.vessel
 
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
@@ -90,6 +91,14 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
 
     private fun isFull() = target >= 1f && level > FULL_LEVEL
 
+    /**
+     * True when only the resting wave and the slow bubbles are moving: no pour, no splash left, the
+     * level and glow settled. The view can then draw at a lower frame rate without anything looking different.
+     */
+    val isCalm: Boolean
+        get() = pourColor == null && splash < CALM_SPLASH && abs(target - level) < CALM_LEVEL &&
+            abs((if (isFull()) 1f else 0f) - glow) < CALM_GLOW
+
     // A few bubbles drift up through the liquid, more just after a splash. The painter hides
     // any above the surface, so they only need to leave once they pass the top of the box.
     private fun moveBubbles(dt: Float, excitement: Float) {
@@ -123,5 +132,8 @@ class VesselMotion(var level: Float, private val random: Random = Random.Default
         const val WAVE_SPEED = 1.2f // rad/s of the main wave
         const val FULL_LEVEL = 0.98f
         const val MAX_BUBBLES = 40
+        const val CALM_SPLASH = 0.0005f
+        const val CALM_LEVEL = 0.0005f
+        const val CALM_GLOW = 0.002f
     }
 }

@@ -23,7 +23,10 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.omnidot.goals.DayFill
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.SloshModel
@@ -54,6 +57,7 @@ fun DayVessel(
     var frame by remember { mutableStateOf(VesselFrame(level = fill?.fraction ?: 0f)) }
     val tilt = remember { Tilt() }
     val view = LocalView.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     // The accelerometer runs only for a big animated vessel while the app is started (visible).
     if (animated && !reducedMotion) {
@@ -83,13 +87,20 @@ fun DayVessel(
             frame = motion.step(0f, reducedMotion = true)
             return@LaunchedEffect
         }
-        var last = -1L
-        while (true) {
-            withFrameNanos { now ->
-                val dt = if (last < 0) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
-                last = now
-                val slosh = if (tilt.reading) tilt.model.step(dt, tilt.x, tilt.y, reducedMotion = false) else null
-                frame = motion.step(dt, reducedMotion = false, slosh = slosh)
+        // Frames run only while the app is started; the vessel leaving the screen cancels this effect.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last = -1L
+            while (true) {
+                withFrameNanos { now ->
+                    // At rest only the slow wave and bubbles move: 60 fps is enough for them, so on a
+                    // 120 Hz screen every other frame is skipped. A pour, splash, swing or shake runs at the full rate.
+                    val calm = motion.isCalm && (!tilt.reading || tilt.model.isCalm)
+                    if (last >= 0 && calm && now - last < IDLE_FRAME_NANOS) return@withFrameNanos
+                    val dt = if (last < 0) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
+                    last = now
+                    val slosh = if (tilt.reading) tilt.model.step(dt, tilt.x, tilt.y, reducedMotion = false) else null
+                    frame = motion.step(dt, reducedMotion = false, slosh = slosh)
+                }
             }
         }
     }
@@ -103,6 +114,9 @@ fun DayVessel(
         }
     }
 }
+
+// Just under 1/60 s, so a 120 Hz screen draws every other frame and a 60 Hz one every frame.
+private const val IDLE_FRAME_NANOS = 14_000_000L
 
 /** The latest accelerometer reading in screen axes, fed to [model] once per frame. */
 private class Tilt : SensorEventListener {

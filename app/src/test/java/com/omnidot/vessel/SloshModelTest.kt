@@ -131,4 +131,17 @@ class SloshModelTest {
         assertEquals(Pair(2f, -1f), remapAccel(3, 1f, 2f))
         assertEquals(Pair(0f, g), remapAccel(3, -g, 0f))
     }
+
+    @Test fun `calm when still, busy while shaken or swinging`() {
+        val m = SloshModel()
+        m.hold(0f, g, 2f)
+        assertTrue(m.isCalm)
+        repeat(20) { i -> m.step(dt, if ((i / 4) % 2 == 0) 20f else -20f, g, false) }
+        assertTrue(!m.isCalm)
+        m.hold(0f, g, 6f)
+        assertTrue(m.isCalm)
+        // A hand's small tremor (about 0.2 m/s²) does not need the full frame rate.
+        repeat(120) { i -> m.step(dt, if (i % 6 < 3) .2f else -.2f, g, false) }
+        assertTrue(m.isCalm)
+    }
 }
