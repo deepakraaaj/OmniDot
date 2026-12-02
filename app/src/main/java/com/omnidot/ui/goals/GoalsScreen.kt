@@ -53,8 +53,9 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
             snackbar.showSnackbar("We'll ask at 9 pm how it went. Change this in Settings.")
         }
     }
-    val active = goals.filter { !it.archived }
-    val todays = active.filter { it.activeOn(today) }
+    val active = remember(goals) { goals.filter { !it.archived } }
+    val todays = remember(active, today) { active.filter { it.activeOn(today) } }
+    val archived = remember(goals) { goals.filter { it.archived } }
 
     Box(Modifier.fillMaxSize().padding(padding)) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -79,7 +80,6 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                 }
             }
             items(active, key = { it.id }) { goal -> GoalRow(goal, today, GoalPalette.colorOf(goal, goals.indexOf(goal)), onClick = { detailId = goal.id }, onEdit = { editor = goal; editorOpen = true }) }
-            val archived = goals.filter { it.archived }
             if (archived.isNotEmpty()) {
                 item { SectionHeader("Archived") }
                 items(archived, key = { "archived-${it.id}" }) { goal ->

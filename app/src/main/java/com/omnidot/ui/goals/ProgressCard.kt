@@ -32,7 +32,7 @@ import java.util.Locale
 @Composable
 fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, shape: VesselShape, variant: ProfileVariant) {
     var view by rememberSaveable { mutableStateOf(ProgressView.DAY) }
-    val (done, of) = GoalDays.showedUp(goals, today, 21)
+    val (done, of) = remember(goals, today) { GoalDays.showedUp(goals, today, 21) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         if (of > 0) {
             Text(VesselCopy.showedUp(done, of, 21), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
@@ -49,7 +49,7 @@ fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, s
         }
         Spacer(Modifier.height(12.dp))
         when (view) {
-            ProgressView.DAY -> DayTab(GoalDays.dayFill(today, goals, today), hasActiveGoals, shape, variant)
+            ProgressView.DAY -> DayTab(remember(goals, today) { GoalDays.dayFill(today, goals, today) }, hasActiveGoals, shape, variant)
             ProgressView.WEEK -> WeekTab(goals, today, shape, variant)
             ProgressView.MONTH -> MonthTab(goals, today, shape, variant)
         }
@@ -73,9 +73,9 @@ private fun DayTab(fill: DayFill?, hasActiveGoals: Boolean, shape: VesselShape, 
 
 @Composable
 private fun WeekTab(goals: List<Goal>, today: LocalDate, shape: VesselShape, variant: ProfileVariant) {
+    val days = remember(goals, today) { ProgressRange.week(today).map { it to GoalDays.dayFill(it, goals, today) } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        ProgressRange.week(today).forEach { date ->
-            val fill = GoalDays.dayFill(date, goals, today)
+        days.forEach { (date, fill) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
                 DayCell(date, fill, today, 40.dp, shape, variant)
                 // The cell already speaks the day and count; keep these labels visual only.
@@ -91,13 +91,16 @@ private fun WeekTab(goals: List<Goal>, today: LocalDate, shape: VesselShape, var
 
 @Composable
 private fun MonthTab(goals: List<Goal>, today: LocalDate, shape: VesselShape, variant: ProfileVariant) {
+    val rows = remember(goals, today) {
+        ProgressRange.month(today).map { date -> date?.let { it to GoalDays.dayFill(it, goals, today) } }.chunked(7)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ProgressRange.month(today).chunked(7).forEach { row ->
+        rows.forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 for (i in 0 until 7) {
-                    val date = row.getOrNull(i)
+                    val day = row.getOrNull(i)
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        if (date != null) DayCell(date, GoalDays.dayFill(date, goals, today), today, 28.dp, shape, variant)
+                        if (day != null) DayCell(day.first, day.second, today, 28.dp, shape, variant)
                         else Spacer(Modifier.size(32.dp))
                     }
                 }
