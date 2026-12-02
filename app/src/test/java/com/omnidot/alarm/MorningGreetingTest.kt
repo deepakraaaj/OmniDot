@@ -15,12 +15,12 @@ class MorningGreetingTest {
     }
 
     @Test
-    fun `reads today's goals with streaks, biggest first`() {
+    fun `reads today's goals biggest first, without streaks`() {
         val run = Goal("r", "Run 5 km", "⛰️", GoalTier.BIG, today.minusDays(10), null, (1..5L).map { today.minusDays(it) }.toSet())
         val water = Goal("w", "Drink water", "🌱", GoalTier.SMALL, today.minusDays(3), null, emptySet())
         val future = Goal("f", "Later", "🌊", GoalTier.MEDIUM, today.plusDays(2), null, emptySet())
         assertEquals(
-            "Good morning. Today: Run 5 km, day 6. Drink water. Take a slow breath. Today is yours.",
+            "Good morning. Today: Run 5 km. Drink water. Take a slow breath. Today is yours.",
             MorningGreeting.text(listOf(water, run, future), today),
         )
     }

@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalRepository
 import com.omnidot.ui.goals.TierShape
 import com.omnidot.ui.theme.OmniDotTheme
@@ -78,13 +77,11 @@ class AlarmActivity : ComponentActivity() {
                         val todays = goals.filter { it.activeOn(today) }.sortedByDescending { it.tier.rank }
                         Column(Modifier.widthIn(max = 480.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             todays.forEach { goal ->
-                                val streak = GoalDays.currentStreak(goal, today)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TierShape(goal.tier, 12.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Text("${goal.emoji} ${goal.title}", style = MaterialTheme.typography.bodyLarge,
                                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (streak > 0) Text("🔥 $streak", style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
