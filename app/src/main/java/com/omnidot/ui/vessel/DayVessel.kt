@@ -7,6 +7,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.provider.Settings
+import android.view.Display
 import android.view.Surface
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.omnidot.goals.DayFill
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.SloshModel
+import com.omnidot.vessel.remapAccel
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselMotion
 import com.omnidot.vessel.VesselPainter
@@ -59,7 +61,7 @@ fun DayVessel(
             val sensors = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
             val accel = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             tilt.model = SloshModel() // a fresh gravity estimate, so a stale one does not read as a shake
-            tilt.rotation = view.display?.rotation ?: Surface.ROTATION_0
+            tilt.display = view.display
             if (sensors != null && accel != null) sensors.registerListener(tilt, accel, SensorManager.SENSOR_DELAY_GAME)
             onStopOrDispose {
                 sensors?.unregisterListener(tilt)
@@ -105,21 +107,17 @@ fun DayVessel(
 /** The latest accelerometer reading in screen axes, fed to [model] once per frame. */
 private class Tilt : SensorEventListener {
     var model = SloshModel()
-    var rotation = Surface.ROTATION_0
+    // Read on every reading: a 90 to 270 (or 0 to 180) flip does not restart the activity.
+    var display: Display? = null
     @Volatile var x = 0f
     @Volatile var y = 0f
     @Volatile var reading = false
 
     override fun onSensorChanged(event: SensorEvent) {
         // Sensor axes are fixed to the device; turn them into the screen's axes when the app is rotated.
-        val ax = event.values[0]
-        val ay = event.values[1]
-        when (rotation) {
-            Surface.ROTATION_90 -> { x = -ay; y = ax }
-            Surface.ROTATION_180 -> { x = -ax; y = -ay }
-            Surface.ROTATION_270 -> { x = ay; y = -ax }
-            else -> { x = ax; y = ay }
-        }
+        val (sx, sy) = remapAccel(display?.rotation ?: Surface.ROTATION_0, event.values[0], event.values[1])
+        x = sx
+        y = sy
         reading = true
     }
 

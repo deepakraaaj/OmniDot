@@ -5,7 +5,6 @@ import kotlin.math.atan2
 import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.min
-import kotlin.math.tan
 
 /** Liquid surface motion: [tilt] in radians, positive when the surface rises toward the right of the screen; [energy] 0..1 extra waves and bubbles. */
 data class Slosh(val tilt: Float, val energy: Float)
@@ -19,8 +18,9 @@ data class Slosh(val tilt: Float, val energy: Float)
  * turns against the phone. So the resting tilt is atan2(−gx, gy).
  *
  * A shove to the right reads +x linear acceleration; the liquid lags and piles up on the left, so the
- * shake force on the spring is −x (negative tilt). For small angles the gravity and shake terms together
- * are −ω²·ax/g, the same equilibrium the real surface would find; [SHAKE_GAIN] exaggerates shakes.
+ * shake force on the spring is −x (negative tilt). At small angles a gain of 1 would make the gravity and
+ * shake terms add up to −ω²·ax/g, the real surface's equilibrium; [SHAKE_GAIN] of 2 deliberately
+ * exaggerates shakes past that so they read clearly on screen.
  */
 class SloshModel {
     private var gx = 0f
@@ -47,7 +47,9 @@ class SloshModel {
         val hy = accelY - gy
 
         // Mirror an upside-down phone to upright (continuous at gy = 0) and fade out when the phone
-        // lies flat, where the in-plane gravity is too small to give a stable angle.
+        // lies flat, where the in-plane gravity is too small to give a stable angle. Using |gy| is
+        // deliberately not physical upside down (real water would fall to the top of the screen):
+        // it keeps the surface tilting gently instead of flipping between ±25°.
         val planar = hypot(gx, gy)
         val weight = ((planar - FLAT_BELOW) / FLAT_FADE).coerceIn(0f, 1f)
         val rest = atan2(-gx, abs(gy)).coerceIn(-MAX_REST, MAX_REST) * weight
@@ -92,5 +94,19 @@ class SloshModel {
     }
 }
 
-/** The y of a liquid edge at [x] when the edge sits at [boundaryY] under [cx] and is tilted by [tilt]. Screen coordinates, y down. */
-fun tiltedEdge(boundaryY: Float, x: Float, cx: Float, tilt: Float): Float = boundaryY - tan(tilt) * (x - cx)
+/**
+ * The y of a liquid edge at [x] when the edge sits at [boundaryY] under [cx] and slopes by [slope]
+ * (tan of the tilt, so callers work it out once per frame). Screen coordinates, y down.
+ */
+fun tiltedEdge(boundaryY: Float, x: Float, cx: Float, slope: Float): Float = boundaryY - slope * (x - cx)
+
+/**
+ * Accelerometer x/y in device axes turned into the screen's axes, for a display rotated by
+ * [rotation] quarter turns (the values of android.view.Surface.ROTATION_0..270).
+ */
+fun remapAccel(rotation: Int, ax: Float, ay: Float): Pair<Float, Float> = when (rotation) {
+    1 -> Pair(-ay, ax)
+    2 -> Pair(-ax, -ay)
+    3 -> Pair(ay, -ax)
+    else -> Pair(ax, ay)
+}

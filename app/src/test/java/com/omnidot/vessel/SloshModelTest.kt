@@ -104,10 +104,31 @@ class SloshModelTest {
 
     @Test fun `tilted edge rises toward the right on screen`() {
         // Screen y grows downward, so rising means a smaller y.
-        assertEquals(100f, tiltedEdge(100f, 50f, 50f, 0.3f), 1e-4f)
-        assertTrue(tiltedEdge(100f, 80f, 50f, 0.3f) < 100f)
-        assertTrue(tiltedEdge(100f, 20f, 50f, 0.3f) > 100f)
-        assertEquals(100f - 30f * kotlin.math.tan(0.3f), tiltedEdge(100f, 80f, 50f, 0.3f), 1e-4f)
-        assertEquals(100f, tiltedEdge(100f, 80f, 50f, 0f), 0f)
+        val slope = kotlin.math.tan(0.3f)
+        assertEquals(100f, tiltedEdge(100f, 50f, 50f, slope), 1e-4f)
+        assertTrue(tiltedEdge(100f, 80f, 50f, slope) < 100f)
+        assertTrue(tiltedEdge(100f, 20f, 50f, slope) > 100f)
+        assertEquals(100f - 30f * slope, tiltedEdge(100f, 80f, 50f, slope), 1e-4f)
+        assertEquals(100f, tiltedEdge(100f, 80f, 50f, kotlin.math.tan(0f)), 0f)
+    }
+
+    // An upright-in-the-current-orientation phone must always read +g up the screen.
+    @Test fun `remap keeps the device reading at rotation 0`() {
+        assertEquals(Pair(1f, 2f), remapAccel(0, 1f, 2f))
+    }
+
+    @Test fun `remap at rotation 90 turns device x into screen up`() {
+        assertEquals(Pair(-2f, 1f), remapAccel(1, 1f, 2f))
+        assertEquals(Pair(-0f, g), remapAccel(1, g, 0f)) // left edge down: landscape upright
+    }
+
+    @Test fun `remap at rotation 180 negates both`() {
+        assertEquals(Pair(-1f, -2f), remapAccel(2, 1f, 2f))
+        assertEquals(Pair(-0f, g), remapAccel(2, 0f, -g))
+    }
+
+    @Test fun `remap at rotation 270 turns device minus x into screen up`() {
+        assertEquals(Pair(2f, -1f), remapAccel(3, 1f, 2f))
+        assertEquals(Pair(0f, g), remapAccel(3, -g, 0f))
     }
 }

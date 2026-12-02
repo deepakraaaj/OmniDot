@@ -14,6 +14,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.tan
 
 /** Colours of the vessel chrome. [detailed] adds the surface line, detail strokes and highlights; use it above 48 dp wide. */
 data class VesselStyle(
@@ -166,9 +167,9 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
         // Only the top surface calms near the brim, so a full vessel still looks full; the layer
         // edges inside keep their waves.
         val topAmp = amp * ((1f - frame.level) / BRIM_CALM).coerceIn(0f, 1f)
-        val tilt = frame.tilt
+        val slope = tan(frame.tilt)
         val phase = frame.wavePhase
-        for (i in waveX.indices) waveY[i] = tiltedEdge(surf, waveX[i], cx, tilt) + wave(waveX[i], phase) * topAmp
+        for (i in waveX.indices) waveY[i] = tiltedEdge(surf, waveX[i], cx, slope) + wave(waveX[i], phase) * topAmp
         val bottom = py(0.5f + unitH / 2f) + 1f
         val bounds = table.boundaries(colors.size, active)
 
@@ -184,7 +185,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
                 val layerAmp = amp * LAYER_WAVE * LAYER_FADE.pow(depth - 1)
                 val edge = py(bounds[i + 1])
                 for (j in waveX.indices) {
-                    val y = tiltedEdge(edge, waveX[j], cx, tilt) + wave(waveX[j], phase - LAYER_SHIFT * depth) * layerAmp
+                    val y = tiltedEdge(edge, waveX[j], cx, slope) + wave(waveX[j], phase - LAYER_SHIFT * depth) * layerAmp
                     edgeY[j] = max(y, edgeY[j])
                 }
             }
@@ -215,7 +216,7 @@ class VesselPainter(shape: VesselShape, variant: ProfileVariant) {
 
         stroke.strokeWidth = max(1f, lineW * 0.6f)
         for (b in frame.bubbles) {
-            if (b.y > tiltedEdge(surfaceY, b.x, 0.5f, tilt) + 1.4f * frame.waveAmp * unitH + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
+            if (b.y > tiltedEdge(surfaceY, b.x, 0.5f, slope) + 1.4f * frame.waveAmp * unitH + 0.02f) canvas.drawCircle(px(b.x), py(b.y), b.r * scale, stroke)
         }
     }
 
