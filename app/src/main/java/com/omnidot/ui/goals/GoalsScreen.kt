@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,19 +57,26 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     val active = remember(goals) { goals.filter { !it.archived } }
     val todays = remember(active, today) { active.filter { it.activeOn(today) } }
     val archived = remember(goals) { goals.filter { it.archived } }
+    val colorsById = remember(goals) {
+        goals.withIndex().associate { (index, goal) -> goal.id to GoalPalette.colorOf(goal, index) }
+    }
+    val listState = rememberLazyListState()
 
     Box(Modifier.fillMaxSize().padding(padding)) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Text("Goals", style = MaterialTheme.typography.headlineMedium)
                 Text("Mark the days you showed up. Your lock screen keeps count.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            item { ProgressCard(goals, active.isNotEmpty(), today, prefs.vesselShape, prefs.profileVariant) }
+            item {
+                ProgressCard(goals, active.isNotEmpty(), today, prefs.vesselShape, prefs.profileVariant,
+                    animateVessel = !listState.isScrollInProgress)
+            }
             if (todays.isNotEmpty()) {
                 item { SectionHeader("Today") }
                 items(todays, key = { "today-${it.id}" }) { goal ->
-                    TodayRow(goal, today, GoalPalette.colorOf(goal, goals.indexOf(goal)),
+                    TodayRow(goal, today, colorsById.getValue(goal.id),
                         onToggle = { vm.toggle(goal.id, today) }, onEdit = { editor = goal; editorOpen = true })
                 }
             }
@@ -79,13 +87,13 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            items(active, key = { it.id }) { goal -> GoalRow(goal, today, GoalPalette.colorOf(goal, goals.indexOf(goal)), onClick = { detailId = goal.id }, onEdit = { editor = goal; editorOpen = true }) }
+            items(active, key = { it.id }) { goal -> GoalRow(goal, today, colorsById.getValue(goal.id), onClick = { detailId = goal.id }, onEdit = { editor = goal; editorOpen = true }) }
             if (archived.isNotEmpty()) {
                 item { SectionHeader("Archived") }
                 items(archived, key = { "archived-${it.id}" }) { goal ->
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            GoalIconBadge(goal, GoalPalette.colorOf(goal, goals.indexOf(goal)))
+                            GoalIconBadge(goal, colorsById.getValue(goal.id))
                             Spacer(Modifier.width(12.dp))
                             Text(goal.title, style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
@@ -124,7 +132,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     ) { vm.save(it); editorOpen = false }
     goals.firstOrNull { it.id == detailId }?.let { goal ->
         GoalDetailSheet(
-            goal = goal, color = GoalPalette.colorOf(goal, goals.indexOf(goal)), onDismiss = { detailId = null },
+            goal = goal, color = colorsById.getValue(goal.id), onDismiss = { detailId = null },
             onToggle = { vm.toggle(goal.id, it) },
             onEdit = { detailId = null; editor = goal; editorOpen = true },
             onArchive = { detailId = null; archiveGoal(goal) },

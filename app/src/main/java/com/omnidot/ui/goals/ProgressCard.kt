@@ -30,7 +30,7 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, shape: VesselShape, variant: ProfileVariant) {
+fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, shape: VesselShape, variant: ProfileVariant, animateVessel: Boolean) {
     var view by rememberSaveable { mutableStateOf(ProgressView.DAY) }
     val (done, of) = remember(goals, today) { GoalDays.showedUp(goals, today, 21) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -49,7 +49,7 @@ fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, s
         }
         Spacer(Modifier.height(12.dp))
         when (view) {
-            ProgressView.DAY -> DayTab(remember(goals, today) { GoalDays.dayFill(today, goals, today) }, hasActiveGoals, shape, variant)
+            ProgressView.DAY -> DayTab(remember(goals, today) { GoalDays.dayFill(today, goals, today) }, hasActiveGoals, shape, variant, animateVessel)
             ProgressView.WEEK -> WeekTab(goals, today, shape, variant)
             ProgressView.MONTH -> MonthTab(goals, today, shape, variant)
         }
@@ -57,13 +57,13 @@ fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, s
 }
 
 @Composable
-private fun DayTab(fill: DayFill?, hasActiveGoals: Boolean, shape: VesselShape, variant: ProfileVariant) {
+private fun DayTab(fill: DayFill?, hasActiveGoals: Boolean, shape: VesselShape, variant: ProfileVariant, animateVessel: Boolean) {
     if (fill == null) {
         Text(VesselCopy.emptyState(hasActiveGoals), style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             modifier = Modifier.padding(vertical = 24.dp))
     } else {
-        DayVessel(fill, shape, variant, Modifier.fillMaxWidth().height(240.dp))
+        DayVessel(fill, shape, variant, Modifier.fillMaxWidth().height(240.dp), animated = animateVessel)
         Spacer(Modifier.height(8.dp))
         Text(VesselCopy.count(fill), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(VesselCopy.line(fill), style = MaterialTheme.typography.bodyMedium,

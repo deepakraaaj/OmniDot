@@ -24,8 +24,22 @@ object GoalDays {
 
     /** (days with at least one goal done, days with at least one goal) over the last [days] days, including today. */
     fun showedUp(goals: List<Goal>, today: LocalDate, days: Int = 21): Pair<Int, Int> {
-        val fills = (0 until days).mapNotNull { dayFill(today.minusDays(it.toLong()), goals, today) }
-        return fills.count { it.done > 0 } to fills.size
+        var withGoals = 0
+        var withCheckIns = 0
+        for (offset in 0 until days) {
+            val date = today.minusDays(offset.toLong())
+            var hasGoal = false
+            for (goal in goals) {
+                if (!goal.countsOn(date, offset > 0)) continue
+                hasGoal = true
+                if (date in goal.checkIns) {
+                    withCheckIns++
+                    break
+                }
+            }
+            if (hasGoal) withGoals++
+        }
+        return withCheckIns to withGoals
     }
 
     /**
