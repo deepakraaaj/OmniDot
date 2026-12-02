@@ -11,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,11 +78,12 @@ private fun WeekTab(goals: List<Goal>, today: LocalDate, shape: VesselShape, var
             val fill = GoalDays.dayFill(date, goals, today)
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(44.dp)) {
                 DayCell(date, fill, today, 40.dp, shape, variant)
+                // The cell already speaks the day and count; keep these labels visual only.
                 Text(date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()), style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
                 // Reserve the line so the row stays level when a day has no count.
                 Text(if (fill != null) "${fill.done}/${fill.active}" else " ", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clearAndSetSemantics {})
             }
         }
     }
@@ -107,7 +110,8 @@ private fun MonthTab(goals: List<Goal>, today: LocalDate, shape: VesselShape, va
 @Composable
 private fun DayCell(date: LocalDate, fill: DayFill?, today: LocalDate, size: Dp, shape: VesselShape, variant: ProfileVariant) {
     val ring = if (date == today) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(size / 3)) else Modifier
-    Box(Modifier.size(size + 4.dp).then(ring).padding(2.dp), contentAlignment = Alignment.Center) {
+    val label = VesselCopy.dayCell(date, fill, today)
+    Box(Modifier.size(size + 4.dp).then(ring).padding(2.dp).clearAndSetSemantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         when {
             date.isAfter(today) -> Box(Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)))
             fill != null -> DayVessel(fill, shape, variant, Modifier.size(size), animated = false)

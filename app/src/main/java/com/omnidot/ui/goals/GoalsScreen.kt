@@ -21,6 +21,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,7 +131,11 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
 private fun TodayRow(goal: Goal, today: LocalDate, color: Int, onToggle: () -> Unit, onEdit: () -> Unit) {
     val done = today in goal.checkIns
     val dot = Color(color)
-    Surface(Modifier.fillMaxWidth().combinedClickable(onClick = onToggle, onLongClick = onEdit), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        Modifier.fillMaxWidth()
+            .combinedClickable(onClickLabel = "Toggle ${goal.title}", onLongClickLabel = "Edit ${goal.title}", onClick = onToggle, onLongClick = onEdit)
+            .semantics { stateDescription = if (done) "Done" else "Not done" },
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(16.dp).clip(CircleShape).then(if (done) Modifier.background(dot) else Modifier.border(2.dp, dot, CircleShape)))
             Spacer(Modifier.width(12.dp))

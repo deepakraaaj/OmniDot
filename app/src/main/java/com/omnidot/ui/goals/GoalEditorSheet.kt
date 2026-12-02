@@ -22,6 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -80,15 +83,24 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                 }
             }
             Text("Colour", style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                GoalPalette.colors.forEach { c ->
-                    val selected = c == color
-                    Box(
-                        Modifier.size(36.dp).clip(CircleShape)
-                            .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                            .selectable(selected = selected, role = Role.RadioButton) { color = c }
-                            .padding(5.dp).clip(CircleShape).background(Color(c)),
-                    )
+            // Two rows of four keep every swatch a full 48dp touch target on narrow phones.
+            GoalPalette.colors.zip(GoalPalette.names).chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    row.forEach { (c, name) ->
+                        val selected = c == color
+                        Box(
+                            Modifier.minimumInteractiveComponentSize()
+                                .selectable(selected = selected, role = Role.RadioButton) { color = c }
+                                .semantics { contentDescription = name },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(36.dp).clip(CircleShape)
+                                    .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                                    .padding(5.dp).clip(CircleShape).background(Color(c)),
+                            )
+                        }
+                    }
                 }
             }
             OutlinedButton(onClick = { pick(start, null) { start = it; if (end?.isBefore(it) == true) end = it } }, modifier = Modifier.fillMaxWidth()) {

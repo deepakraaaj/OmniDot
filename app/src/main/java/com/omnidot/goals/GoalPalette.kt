@@ -6,6 +6,9 @@ object GoalPalette {
         0xFF4FD1C5, 0xFFF59BC8, 0xFFA3D977, 0xFFF0A46E,
     ).map { it.toInt() }
 
+    /** Spoken names for [colors], in the same order. */
+    val names: List<String> = listOf("Green", "Blue", "Amber", "Violet", "Teal", "Pink", "Lime", "Orange")
+
     /** The goal's chosen colour, or a palette colour picked by its list [index]. */
     fun colorOf(goal: Goal, index: Int): Int = goal.color ?: colors[Math.floorMod(index, colors.size)]
 

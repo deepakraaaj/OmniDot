@@ -1,5 +1,9 @@
 package com.omnidot.goals
 
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+
 object VesselCopy {
     fun count(fill: DayFill): String =
         if (fill.isFull) "Full today" else "${fill.done} of ${fill.active} today"
@@ -27,5 +31,16 @@ object VesselCopy {
         of >= days -> "$done of the last $days days you showed up"
         of == 1 -> "$done of 1 day you showed up"
         else -> "$done of $of days you showed up"
+    }
+
+    /** Spoken label for one day in the week or month view, e.g. "Mon 30 Nov, 2 of 3". */
+    fun dayCell(date: LocalDate, fill: DayFill?, today: LocalDate, locale: Locale = Locale.getDefault()): String {
+        val day = "${date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale)} ${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, locale)}"
+        val state = when {
+            date.isAfter(today) -> "upcoming"
+            fill == null -> "no goals"
+            else -> "${fill.done} of ${fill.active}"
+        }
+        return "$day, $state"
     }
 }

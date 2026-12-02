@@ -8,6 +8,11 @@ class GoalPaletteTest {
     private fun goal(color: Int?) =
         Goal("g", "G", "🌱", GoalTier.SMALL, LocalDate.of(2026, 10, 1), null, emptySet(), color = color)
 
+    @Test fun `every palette colour has a spoken name`() {
+        assertEquals(listOf("Green", "Blue", "Amber", "Violet", "Teal", "Pink", "Lime", "Orange"), GoalPalette.names)
+        assertEquals(GoalPalette.colors.size, GoalPalette.names.size)
+    }
+
     @Test fun `palette has eight colours in spec order`() {
         assertEquals(0xFF6ED48A.toInt(), GoalPalette.colors[0])
         assertEquals(0xFF5FA8F0.toInt(), GoalPalette.colors[1])

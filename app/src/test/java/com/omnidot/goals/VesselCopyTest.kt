@@ -3,6 +3,7 @@ package com.omnidot.goals
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
+import java.util.Locale
 
 class VesselCopyTest {
     private fun fill(done: Int, n: Int) = DayFill(LocalDate.of(2026, 12, 1), n, List(done) { it })
@@ -40,5 +41,12 @@ class VesselCopyTest {
         assertEquals("3 of 5 days you showed up", VesselCopy.showedUp(3, 5, 21))
         assertEquals("1 of 1 day you showed up", VesselCopy.showedUp(1, 1, 21))
         assertEquals("0 of 1 day you showed up", VesselCopy.showedUp(0, 1, 335))
+    }
+    @Test fun `day cell labels`() {
+        val today = LocalDate.of(2026, 12, 2)
+        val nov30 = LocalDate.of(2026, 11, 30)
+        assertEquals("Mon 30 Nov, 2 of 3", VesselCopy.dayCell(nov30, DayFill(nov30, 3, listOf(1, 2)), today, Locale.UK))
+        assertEquals("Mon 30 Nov, no goals", VesselCopy.dayCell(nov30, null, today, Locale.UK))
+        assertEquals("Thu 3 Dec, upcoming", VesselCopy.dayCell(today.plusDays(1), null, today, Locale.UK))
     }
 }

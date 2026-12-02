@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.asImageBitmap
@@ -158,7 +161,7 @@ private fun ShapePicker(
 ) {
     val sample = remember { DayFill(LocalDate.now(), 4, listOf(GoalPalette.colors[0], GoalPalette.colors[1])) }
     Text("Day shape", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 8.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         VesselShape.entries.forEach { option ->
             val isSelected = option == shape
             val outline = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
@@ -166,12 +169,9 @@ private fun ShapePicker(
                 Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .border(if (isSelected) 3.dp else 1.dp, outline, RoundedCornerShape(10.dp))
-                    .clickable { onShape(option) }
+                    .selectable(selected = isSelected, role = Role.RadioButton) { onShape(option) }
                     .padding(4.dp)
-                    .semantics {
-                        contentDescription = "${option.label} day shape"
-                        this.selected = isSelected
-                    },
+                    .semantics { contentDescription = "${option.label} day shape" },
             ) {
                 DayVessel(sample, option, variant, Modifier.size(48.dp), animated = false)
             }
