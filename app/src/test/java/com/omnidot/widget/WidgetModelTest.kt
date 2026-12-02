@@ -3,6 +3,8 @@ package com.omnidot.widget
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalPalette
 import com.omnidot.goals.GoalTier
+import com.omnidot.vessel.ProfileVariant
+import com.omnidot.vessel.VesselShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -95,5 +97,27 @@ class WidgetModelTest {
         assertNull(m.fill)
         assertEquals("Nothing planned today", m.title)
         assertTrue(m.goals.isEmpty())
+    }
+
+    @Test fun `checklist layout always lists goals and adds the vessel only when wide`() {
+        assertEquals(ChecklistLayout.COMPACT, checklistLayout(110f, 110f))
+        assertEquals(ChecklistLayout.COMPACT, checklistLayout(170f, 300f))
+        assertEquals(ChecklistLayout.WIDE, checklistLayout(250f, 110f))
+        assertEquals(ChecklistLayout.WIDE, checklistLayout(320f, 170f))
+        assertEquals(ChecklistLayout.TALL, checklistLayout(250f, 180f))
+        assertEquals(ChecklistLayout.TALL, checklistLayout(340f, 400f))
+    }
+
+    private fun snapshot(goals: List<Goal> = listOf(goal("a")), shape: VesselShape = VesselShape.CIRCLE, day: LocalDate = today) =
+        WidgetSnapshot(goals, VesselLook(shape, ProfileVariant.NEUTRAL), day)
+
+    @Test fun `first refresh always redraws`() = assertTrue(WidgetSnapshot.needsRedraw(null, snapshot()))
+
+    @Test fun `an unchanged snapshot skips the redraw`() = assertFalse(WidgetSnapshot.needsRedraw(snapshot(), snapshot()))
+
+    @Test fun `a tick, a new shape or a new day redraws`() {
+        assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(goals = listOf(goal("a", checkIns = setOf(today))))))
+        assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(shape = VesselShape.TARGET)))
+        assertTrue(WidgetSnapshot.needsRedraw(snapshot(), snapshot(day = today.plusDays(1))))
     }
 }

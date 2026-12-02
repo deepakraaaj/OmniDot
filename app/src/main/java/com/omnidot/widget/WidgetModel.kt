@@ -6,6 +6,8 @@ import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalPalette
 import com.omnidot.goals.ProgressRange
 import com.omnidot.goals.VesselCopy
+import com.omnidot.vessel.ProfileVariant
+import com.omnidot.vessel.VesselShape
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
@@ -68,4 +70,23 @@ fun bitmapScale(widthDp: Float, heightDp: Float, density: Float, maxPixels: Int 
     val area = widthDp * heightDp
     if (area <= 0f) return density
     return minOf(density, sqrt(maxPixels / area))
+}
+
+enum class ChecklistLayout { COMPACT, WIDE, TALL }
+
+/** The checklist widget's layout for a [widthDp] x [heightDp] size. Every layout shows the list; only wide ones add the vessel. */
+fun checklistLayout(widthDp: Float, heightDp: Float): ChecklistLayout = when {
+    widthDp >= 250f && heightDp >= 180f -> ChecklistLayout.TALL
+    widthDp >= 250f -> ChecklistLayout.WIDE
+    else -> ChecklistLayout.COMPACT
+}
+
+data class VesselLook(val shape: VesselShape, val variant: ProfileVariant)
+
+/** Everything the widgets draw from: the goals, the vessel look and the day. */
+data class WidgetSnapshot(val goals: List<Goal>, val look: VesselLook, val today: LocalDate) {
+    companion object {
+        /** Widgets redraw only when what they would draw changes (or nothing has been drawn in this process yet). */
+        fun needsRedraw(shown: WidgetSnapshot?, next: WidgetSnapshot): Boolean = shown != next
+    }
 }

@@ -100,7 +100,7 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     private fun edit(block: suspend () -> Unit) = viewModelScope.launch { block(); _applyStatus.value = ApplyStatus.Idle }
 
     private suspend fun refresh() {
-        runCatching { WallpaperRefresher.refreshIfEnabled(getApplication()) }
         WidgetRefresher.refresh(getApplication())
+        runCatching { WallpaperRefresher.refreshIfEnabled(getApplication()) }
     }
 }

@@ -22,9 +22,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.omnidot.data.OmniDotPreferences
 import com.omnidot.vessel.VesselPainter
-import java.time.LocalDate
 
 // Title line, gaps and the summary line around the calendar picture.
 private val CHROME = 52.dp
@@ -34,9 +32,8 @@ class WeekWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideGoalsContent(context) { goals, prefs ->
-            val today = LocalDate.now()
-            PeriodContent(context, "This week", PeriodModel.week(goals, today), "No goals this week", today, prefs, lettersOnTop = false)
+        provideState(context, { goals, today -> PeriodModel.week(goals, today) }) { state ->
+            PeriodContent(context, "This week", state, "No goals this week", lettersOnTop = false)
         }
     }
 }
@@ -50,9 +47,8 @@ class MonthWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideGoalsContent(context) { goals, prefs ->
-            val today = LocalDate.now()
-            PeriodContent(context, PeriodModel.monthTitle(today), PeriodModel.month(goals, today), "No goals this month", today, prefs, lettersOnTop = true)
+        provideState(context, { goals, today -> PeriodModel.month(goals, today) }) { state ->
+            PeriodContent(context, PeriodModel.monthTitle(state.today), state, "No goals this month", lettersOnTop = true)
         }
     }
 }
@@ -65,22 +61,21 @@ class MonthWidgetReceiver : OmniWidgetReceiver() {
 private fun PeriodContent(
     context: Context,
     title: String,
-    model: PeriodModel,
+    state: WidgetState<PeriodModel>,
     empty: String,
-    today: LocalDate,
-    prefs: OmniDotPreferences,
     lettersOnTop: Boolean,
 ) {
+    val model = state.data
     val size = LocalSize.current
     val widthDp = (size.width - WidgetPadding * 2).value.coerceAtLeast(1f)
     val heightDp = (size.height - WidgetPadding * 2 - CHROME).value.coerceAtLeast(1f)
     val scale = bitmapScale(widthDp, heightDp, context.resources.displayMetrics.density)
     val w = (widthDp * scale).toInt()
     val h = (heightDp * scale).toInt()
-    val picture = remember(model.cells, today, prefs.vesselShape, prefs.profileVariant, w, h, lettersOnTop) {
+    val picture = remember(state, w, h, lettersOnTop) {
         // One painter for every day in the picture.
-        val painter = VesselPainter(prefs.vesselShape, prefs.profileVariant)
-        WidgetRenderer.calendar(painter, model.cells, today, w, h, scale, lettersOnTop)
+        val painter = VesselPainter(state.look.shape, state.look.variant)
+        WidgetRenderer.calendar(painter, model.cells, state.today, w, h, scale, lettersOnTop)
     }
     val summary = model.summary(empty)
     Column(modifier = widgetRoot().clickable(openGoals(context))) {

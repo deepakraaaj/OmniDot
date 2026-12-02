@@ -24,8 +24,8 @@ class CheckInReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 GoalRepository(context).setCheckIn(goalId, day, done = true)
-                runCatching { WallpaperRefresher.refreshIfEnabled(context) }
                 WidgetRefresher.refresh(context)
+                runCatching { WallpaperRefresher.refreshIfEnabled(context) }
             } finally {
                 pending.finish()
             }

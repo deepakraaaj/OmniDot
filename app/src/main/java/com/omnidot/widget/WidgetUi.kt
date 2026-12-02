@@ -3,8 +3,7 @@ package com.omnidot.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -17,6 +16,7 @@ import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.fillMaxSize
@@ -27,10 +27,9 @@ import androidx.glance.unit.ColorProvider
 import com.omnidot.MainActivity
 import com.omnidot.core.MatrixSyncPolicy
 import com.omnidot.core.MatrixSyncWorker
-import com.omnidot.data.OmniDotPreferences
 import com.omnidot.data.PreferencesManager
 import com.omnidot.goals.Goal
-import com.omnidot.goals.GoalRepository
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,23 +51,29 @@ internal fun openGoals(context: Context): Action = actionStartActivity(
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
 )
 
-/** Shows [content] once the goals and preferences have loaded; until then, the empty card. */
-internal suspend fun GlanceAppWidget.provideGoalsContent(
+/** What a widget draws: its data for [today] and the vessel look. */
+data class WidgetState<T>(val data: T, val look: VesselLook, val today: LocalDate)
+
+/**
+ * Draws [content] from the latest widget snapshot (read fresh when the widget starts). A running widget redraws only
+ * when [WidgetRefresher] bumps its revision, so one change gives one frame, straight to the new state: no loading
+ * frame and no second frame from a store emission.
+ */
+internal suspend fun <T> GlanceAppWidget.provideState(
     context: Context,
-    content: @Composable (goals: List<Goal>, prefs: OmniDotPreferences) -> Unit,
+    build: (goals: List<Goal>, today: LocalDate) -> T,
+    content: @Composable (WidgetState<T>) -> Unit,
 ) {
-    val goalsFlow = GoalRepository(context).goals
-    val prefsFlow = PreferencesManager(context).preferences
+    val first = WidgetRefresher.load(context)
+    val startedAfter = WidgetRefresher.drawn?.first ?: Long.MIN_VALUE
     provideContent {
-        val goals by goalsFlow.collectAsState(initial = null)
-        val prefs by prefsFlow.collectAsState(initial = null)
-        val loadedGoals = goals
-        val loadedPrefs = prefs
-        if (loadedGoals != null && loadedPrefs != null) {
-            content(loadedGoals, loadedPrefs)
-        } else {
-            Box(GlanceModifier.fillMaxSize().background(Background).cornerRadius(20.dp)) {}
+        // Reading the revision ties this frame to the refresher's redraw; a redraw newer than this start wins.
+        val revision = currentState(WidgetRefresher.Revision)
+        val snapshot = remember(revision) {
+            WidgetRefresher.drawn?.takeIf { it.first > startedAfter }?.second ?: first
         }
+        val state = remember(snapshot) { WidgetState(build(snapshot.goals, snapshot.today), snapshot.look, snapshot.today) }
+        content(state)
     }
 }
 

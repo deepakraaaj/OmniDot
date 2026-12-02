@@ -74,8 +74,8 @@ class AndroidOmniApi(private val context: Context, private val ruleId: String, p
         val repo = GoalRepository(context)
         val goal = repo.current().firstOrNull { !it.archived && it.title.equals(title.trim(), true) } ?: return@runBlocking false
         repo.setCheckIn(goal.id, LocalDate.now(), done = true)
-        runCatching { WallpaperRefresher.refreshIfEnabled(context) }
         WidgetRefresher.refresh(context)
+        runCatching { WallpaperRefresher.refreshIfEnabled(context) }
         true
     }
 

@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,78 +41,75 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.omnidot.R
 import com.omnidot.core.WallpaperRefresher
-import com.omnidot.data.OmniDotPreferences
 import com.omnidot.goals.GoalRepository
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselStyle
 import com.omnidot.vessel.bitmap
 import java.time.LocalDate
 
-private val SMALL = DpSize(110.dp, 110.dp)
+private val COMPACT = DpSize(110.dp, 110.dp)
 private val WIDE = DpSize(250.dp, 110.dp)
 private val TALL = DpSize(250.dp, 180.dp)
-private val SMALL_VESSEL = 64.dp
-private val LARGE_VESSEL = 72.dp
+private val VESSEL = 72.dp
 private val ROW_HEIGHT = 40.dp
 private val CHECK = 22.dp
 
 private val InkDone = Color(0x80F1ECE6)
 
-/** Today's vessel with a checklist of today's goals; tapping a row checks it in (or out) for today. */
+/** Today's goals as a checklist; tapping a row checks it in (or out) for today. Every size shows the list. */
 class ChecklistWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, TALL))
+    override val sizeMode = SizeMode.Responsive(setOf(COMPACT, WIDE, TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideGoalsContent(context) { goals, prefs ->
-            Content(context, WidgetModel.from(goals, LocalDate.now()), prefs)
+        provideState(context, { goals, today -> WidgetModel.from(goals, today) }) { state ->
+            Content(context, state)
         }
     }
 
     @Composable
-    private fun Content(context: Context, model: WidgetModel, prefs: OmniDotPreferences) {
-        val size = LocalSize.current
-        val wide = size.width >= WIDE.width
-        val tall = wide && size.height >= TALL.height
+    private fun Content(context: Context, state: WidgetState<WidgetModel>) {
+        val model = state.data
         val openApp = openGoals(context)
-        val root = widgetRoot()
         val fill = model.fill
         if (fill == null) {
             EmptyLayout(model.title, openApp)
             return
         }
-        val vessel = if (wide) LARGE_VESSEL else SMALL_VESSEL
-        val px = (vessel.value * context.resources.displayMetrics.density).toInt()
-        val image = remember(fill, prefs.vesselShape, prefs.profileVariant, px) {
-            VesselPainter(prefs.vesselShape, prefs.profileVariant)
-                .bitmap(px, px, fill, VesselStyle(detailed = true))
+        val size = LocalSize.current
+        val layout = checklistLayout(size.width.value, size.height.value)
+        if (layout == ChecklistLayout.COMPACT) {
+            CompactLayout(model, openApp)
+            return
         }
-        when {
-            tall -> TallLayout(root, model, image, openApp)
-            wide -> WideLayout(root, model, image, openApp)
-            else -> SmallLayout(root, model, image, vessel, openApp)
+        val px = (VESSEL.value * context.resources.displayMetrics.density).toInt()
+        val image = remember(fill, state.look, px) {
+            VesselPainter(state.look.shape, state.look.variant).bitmap(px, px, fill, VesselStyle(detailed = true))
         }
+        if (layout == ChecklistLayout.TALL) TallLayout(model, image, openApp) else WideLayout(model, image, openApp)
     }
 
+    /** Narrow: no vessel, just the count above the list. */
     @Composable
-    private fun SmallLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, vessel: Dp, openApp: Action) {
-        Column(
-            modifier = root.clickable(openApp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(vessel))
-            Text(model.title, style = TextStyle(color = ColorProvider(Ink), fontSize = 12.sp), maxLines = 1)
+    private fun CompactLayout(model: WidgetModel, openApp: Action) {
+        Column(modifier = widgetRoot()) {
+            Text(
+                model.title,
+                style = TextStyle(color = ColorProvider(Ink), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                modifier = GlanceModifier.fillMaxWidth().clickable(openApp),
+            )
+            Checklist(model.goals, GlanceModifier.fillMaxWidth().defaultWeight())
         }
     }
 
     /** Vessel on the left; the count above a scrollable checklist on the right. */
     @Composable
-    private fun WideLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, openApp: Action) {
-        Row(modifier = root) {
+    private fun WideLayout(model: WidgetModel, image: Bitmap, openApp: Action) {
+        Row(modifier = widgetRoot()) {
             Image(
                 ImageProvider(image),
                 contentDescription = model.title,
-                modifier = GlanceModifier.size(LARGE_VESSEL).clickable(openApp),
+                modifier = GlanceModifier.size(VESSEL).clickable(openApp),
             )
             Spacer(GlanceModifier.width(12.dp))
             Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
@@ -130,10 +126,10 @@ class ChecklistWidget : GlanceAppWidget() {
 
     /** Vessel, count and line on top; the full-width scrollable checklist below. */
     @Composable
-    private fun TallLayout(root: GlanceModifier, model: WidgetModel, image: Bitmap, openApp: Action) {
-        Column(modifier = root) {
+    private fun TallLayout(model: WidgetModel, image: Bitmap, openApp: Action) {
+        Column(modifier = widgetRoot()) {
             Row(modifier = GlanceModifier.fillMaxWidth().clickable(openApp), verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(LARGE_VESSEL))
+                Image(ImageProvider(image), contentDescription = model.title, modifier = GlanceModifier.size(VESSEL))
                 Spacer(GlanceModifier.width(12.dp))
                 Column {
                     Text(model.title, style = TextStyle(color = ColorProvider(Ink), fontSize = 16.sp, fontWeight = FontWeight.Medium), maxLines = 1)
@@ -189,8 +185,9 @@ class ToggleGoalAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val id = parameters[GoalId] ?: return
         GoalRepository(context).toggle(id, LocalDate.now())
-        runCatching { WallpaperRefresher.refreshIfEnabled(context) }
+        // Widgets first, once the write is done; the slower lock-screen render follows and never holds them up.
         WidgetRefresher.refresh(context)
+        runCatching { WallpaperRefresher.refreshIfEnabled(context) }
     }
 
     companion object {
