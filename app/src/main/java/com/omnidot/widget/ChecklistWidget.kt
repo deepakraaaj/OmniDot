@@ -1,11 +1,8 @@
 package com.omnidot.widget
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -23,26 +20,19 @@ import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.appwidget.action.actionStartActivity
-import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
-import androidx.glance.appwidget.provideContent
-import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
-import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
-import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
@@ -50,55 +40,32 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.omnidot.MainActivity
 import com.omnidot.R
-import com.omnidot.core.MatrixSyncPolicy
-import com.omnidot.core.MatrixSyncWorker
 import com.omnidot.core.WallpaperRefresher
 import com.omnidot.data.OmniDotPreferences
-import com.omnidot.data.PreferencesManager
 import com.omnidot.goals.GoalRepository
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselStyle
 import com.omnidot.vessel.bitmap
 import java.time.LocalDate
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 private val SMALL = DpSize(110.dp, 110.dp)
 private val WIDE = DpSize(250.dp, 110.dp)
 private val TALL = DpSize(250.dp, 180.dp)
 private val SMALL_VESSEL = 64.dp
 private val LARGE_VESSEL = 72.dp
-private val PADDING = 12.dp
 private val ROW_HEIGHT = 40.dp
 private val CHECK = 22.dp
 
-private val Background = Color(0xF0161412)
-private val Ink = Color(0xFFF1ECE6)
-private val InkDim = Color(0xB3F1ECE6)
 private val InkDone = Color(0x80F1ECE6)
 
-/** Today's vessel on the home screen, with a checklist of today's goals that checks them in for today. */
-class DayVesselWidget : GlanceAppWidget() {
+/** Today's vessel with a checklist of today's goals; tapping a row checks it in (or out) for today. */
+class ChecklistWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, TALL))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val goalsFlow = GoalRepository(context).goals
-        val prefsFlow = PreferencesManager(context).preferences
-        provideContent {
-            val goals by goalsFlow.collectAsState(initial = null)
-            val prefs by prefsFlow.collectAsState(initial = null)
-            val loadedGoals = goals
-            val loadedPrefs = prefs
-            if (loadedGoals != null && loadedPrefs != null) {
-                val model = WidgetModel.from(loadedGoals, LocalDate.now())
-                Content(context, model, loadedPrefs)
-            } else {
-                Box(GlanceModifier.fillMaxSize().background(Background).cornerRadius(20.dp)) {}
-            }
+        provideGoalsContent(context) { goals, prefs ->
+            Content(context, WidgetModel.from(goals, LocalDate.now()), prefs)
         }
     }
 
@@ -107,15 +74,11 @@ class DayVesselWidget : GlanceAppWidget() {
         val size = LocalSize.current
         val wide = size.width >= WIDE.width
         val tall = wide && size.height >= TALL.height
-        val openApp = actionStartActivity(
-            Intent(context, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPEN_TAB, "goals")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-        )
-        val root = GlanceModifier.fillMaxSize().background(Background).cornerRadius(20.dp).padding(PADDING)
+        val openApp = openGoals(context)
+        val root = widgetRoot()
         val fill = model.fill
         if (fill == null) {
-            EmptyLayout(root, model, openApp)
+            EmptyLayout(model.title, openApp)
             return
         }
         val vessel = if (wide) LARGE_VESSEL else SMALL_VESSEL
@@ -128,14 +91,6 @@ class DayVesselWidget : GlanceAppWidget() {
             tall -> TallLayout(root, model, image, openApp)
             wide -> WideLayout(root, model, image, openApp)
             else -> SmallLayout(root, model, image, vessel, openApp)
-        }
-    }
-
-    /** No goal today: just the message, and a tap opens the app to add or plan one. */
-    @Composable
-    private fun EmptyLayout(root: GlanceModifier, model: WidgetModel, openApp: Action) {
-        Box(modifier = root.clickable(openApp), contentAlignment = Alignment.Center) {
-            Text(model.title, style = TextStyle(color = ColorProvider(Ink), fontSize = 14.sp), maxLines = 2)
         }
     }
 
@@ -243,25 +198,6 @@ class ToggleGoalAction : ActionCallback {
     }
 }
 
-class DayVesselWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = DayVesselWidget()
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        MatrixSyncWorker.scheduleNext(context)
-    }
-
-    /** The last widget is gone: stop the midnight chain unless the lock screen still needs it. */
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        val pending = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val automatic = PreferencesManager(context).current().automaticUpdates
-                if (!MatrixSyncPolicy.shouldChain(automatic, widgetCount = 0)) MatrixSyncWorker.cancel(context)
-            } finally {
-                pending.finish()
-            }
-        }
-    }
+class ChecklistWidgetReceiver : OmniWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = ChecklistWidget()
 }

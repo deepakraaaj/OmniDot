@@ -4,8 +4,12 @@ import com.omnidot.goals.DayFill
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalPalette
+import com.omnidot.goals.ProgressRange
 import com.omnidot.goals.VesselCopy
 import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.sqrt
 
 /** One checklist row: the goal's full title (the row ellipsizes it), its colour and whether it is done today. */
 data class WidgetGoal(val id: String, val title: String, val color: Int, val done: Boolean)
@@ -22,4 +26,46 @@ data class WidgetModel(val fill: DayFill?, val title: String, val line: String, 
             return WidgetModel(fill, VesselCopy.count(fill), VesselCopy.line(fill), rows)
         }
     }
+}
+
+/** One day of the week or month widget; [fill] is null for future days and days with no goal. */
+data class PeriodDay(val date: LocalDate, val fill: DayFill?)
+
+/**
+ * The week or month widget: [cells] in a Monday-first grid (null cells pad the month's first row),
+ * [showedUp] days with at least one goal done, out of [withGoals] days that had a goal so far.
+ */
+data class PeriodModel(val cells: List<PeriodDay?>, val showedUp: Int, val withGoals: Int) {
+    /** "5 of 7 days showed up", or [empty] when no day so far had a goal. */
+    fun summary(empty: String): String = when (withGoals) {
+        0 -> empty
+        1 -> "$showedUp of 1 day showed up"
+        else -> "$showedUp of $withGoals days showed up"
+    }
+
+    companion object {
+        fun week(goals: List<Goal>, today: LocalDate): PeriodModel = of(ProgressRange.week(today), goals, today)
+
+        fun month(goals: List<Goal>, today: LocalDate): PeriodModel = of(ProgressRange.month(today), goals, today)
+
+        private fun of(dates: List<LocalDate?>, goals: List<Goal>, today: LocalDate): PeriodModel {
+            val cells = dates.map { date -> date?.let { PeriodDay(it, GoalDays.dayFill(it, goals, today)) } }
+            val fills = cells.mapNotNull { it?.fill }
+            return PeriodModel(cells, fills.count { it.done > 0 }, fills.size)
+        }
+
+        /** "December 2026". */
+        fun monthTitle(today: LocalDate, locale: Locale = Locale.getDefault()): String =
+            "${today.month.getDisplayName(TextStyle.FULL, locale)} ${today.year}"
+    }
+}
+
+/**
+ * Pixels per dp for a [widthDp] x [heightDp] widget bitmap: the screen [density], lowered when the bitmap would
+ * exceed [maxPixels] (widget bitmaps travel to the launcher, so they must stay small).
+ */
+fun bitmapScale(widthDp: Float, heightDp: Float, density: Float, maxPixels: Int = 250_000): Float {
+    val area = widthDp * heightDp
+    if (area <= 0f) return density
+    return minOf(density, sqrt(maxPixels / area))
 }

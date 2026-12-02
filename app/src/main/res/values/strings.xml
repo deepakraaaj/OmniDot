@@ -1,4 +1,11 @@
 <resources>
     <string name="app_name">OmniDot</string>
-    <string name="widget_day_vessel_description">Today\'s vessel. Tap a goal to check it in.</string>
+    <string name="widget_today_shape_label">OmniDot · Today\'s shape</string>
+    <string name="widget_today_shape_description">Today\'s vessel in your shape, with how many goals are done.</string>
+    <string name="widget_checklist_label">OmniDot · Checklist</string>
+    <string name="widget_checklist_description">Today\'s goals as a checklist. Tap a goal to check it in.</string>
+    <string name="widget_week_label">OmniDot · This week</string>
+    <string name="widget_week_description">Monday to Sunday as day shapes, with how many days you showed up.</string>
+    <string name="widget_month_label">OmniDot · This month</string>
+    <string name="widget_month_description">This month as a calendar of day shapes, with how many days you showed up.</string>
 </resources>
