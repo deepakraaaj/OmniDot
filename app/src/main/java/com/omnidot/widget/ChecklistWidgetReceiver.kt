@@ -34,10 +34,12 @@ import kotlinx.coroutines.sync.withLock
 
 private const val INK = 0xFFF1ECE6.toInt()
 private const val INK_DONE = 0x80F1ECE6.toInt()
+private const val INK_FAINT = 0x59F1ECE6
 private const val VESSEL_DP = 56f
 
 /**
- * Today's goals as a scrolling checklist; tapping a row checks it in (or out) for today.
+ * Today's goals as a scrolling checklist; tapping a row checks it in (or out) for today, and its note icon opens
+ * today's note in [WidgetNoteActivity].
  * Plain RemoteViews, not Glance: a collection row's tap reaches [ChecklistToggleReceiver] as a broadcast (a pending
  * intent template plus a fill-in intent per row), so no activity opens and the launcher does not flicker.
  */
@@ -167,6 +169,13 @@ class ChecklistWidgetReceiver : AppWidgetProvider() {
             row.setTextColor(R.id.title, if (goal.done) INK_DONE else INK)
             row.setContentDescription(R.id.row, if (goal.done) "${goal.title}, done today" else goal.title)
             row.setOnClickFillInIntent(R.id.row, Intent().putExtra(ChecklistToggleReceiver.EXTRA_GOAL_ID, goal.id))
+            // The note icon shares the list's one broadcast template; the receiver opens the pop-up for it.
+            row.setInt(R.id.note, "setColorFilter", if (goal.hasNote) goal.color else INK_FAINT)
+            row.setContentDescription(R.id.note, if (goal.hasNote) "Edit today's note on ${goal.title}" else "Add a note to ${goal.title}")
+            row.setOnClickFillInIntent(
+                R.id.note,
+                Intent().putExtra(ChecklistToggleReceiver.EXTRA_GOAL_ID, goal.id).putExtra(ChecklistToggleReceiver.EXTRA_NOTE, true),
+            )
             return row
         }
     }
@@ -174,12 +183,18 @@ class ChecklistWidgetReceiver : AppWidgetProvider() {
 
 /**
  * A checklist row tap: checks the goal in (or out) for today, redraws every widget at once (the user is looking at
- * this one), then the slower lock screen. Not exported: only the widget's own pending intent reaches it.
+ * this one), then the slower lock screen. A note icon tap opens [WidgetNoteActivity] instead, straight from
+ * [onReceive]: the user's widget tap lets the app start an activity for a short while, and a tick never opens one, so
+ * ticking cannot flicker. Not exported: only the widget's own pending intent reaches it.
  */
 class ChecklistToggleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_TOGGLE) return
         val goalId = intent.getStringExtra(EXTRA_GOAL_ID) ?: return
+        if (intent.getBooleanExtra(EXTRA_NOTE, false)) {
+            context.startActivity(WidgetNoteActivity.intent(context, goalId))
+            return
+        }
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -196,5 +211,6 @@ class ChecklistToggleReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_TOGGLE = "com.omnidot.widget.CHECKLIST_TOGGLE"
         const val EXTRA_GOAL_ID = "goal_id"
+        const val EXTRA_NOTE = "note"
     }
 }

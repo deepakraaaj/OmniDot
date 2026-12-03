@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One checklist goal; the whole row is the tap target that checks it in or out for today. -->
+<!-- One checklist goal: the row checks it in or out for today; the note icon at the end opens today's note. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
@@ -39,4 +39,14 @@
         android:singleLine="true"
         android:textColor="#FFF1ECE6"
         android:textSize="14sp" />
+
+    <ImageView
+        android:id="@+id/note"
+        android:layout_width="40dp"
+        android:layout_height="match_parent"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/widget_note" />
 </LinearLayout>

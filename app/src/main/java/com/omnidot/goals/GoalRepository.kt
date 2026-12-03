@@ -26,6 +26,11 @@ class GoalRepository(private val context: Context) {
     suspend fun setCheckIn(id: String, date: LocalDate, done: Boolean, today: LocalDate = LocalDate.now(), at: Long = System.currentTimeMillis()) =
         update { GoalListOps.setCheckIn(it, id, date, done, today, at) }
 
+    suspend fun setDayNote(id: String, date: LocalDate, text: String, today: LocalDate = LocalDate.now()) =
+        update { GoalListOps.setDayNote(it, id, date, text, today) }
+
+    suspend fun startFrom(ids: Set<String>, date: LocalDate) = update { GoalListOps.startFrom(it, ids, date) }
+
     private suspend fun update(transform: (List<Goal>) -> List<Goal>) {
         context.goalDataStore.edit { values ->
             val raw = values[key].orEmpty()

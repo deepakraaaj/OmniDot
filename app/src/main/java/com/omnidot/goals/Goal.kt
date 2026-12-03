@@ -24,6 +24,8 @@ data class Goal(
     val color: Int? = null,
     val checkInAt: Map<LocalDate, Long> = emptyMap(),
     val icon: String? = null,
+    val note: String? = null,
+    val dayNotes: Map<LocalDate, String> = emptyMap(),
 ) {
     fun activeOn(date: LocalDate): Boolean =
         !archived && !date.isBefore(startDate) && (endDate == null || !date.isAfter(endDate))
@@ -38,5 +40,17 @@ data class Goal(
         if (done && date in checkIns) return this
         return if (done) copy(checkIns = checkIns + date, checkInAt = checkInAt + (date to at))
         else copy(checkIns = checkIns - date, checkInAt = checkInAt - date)
+    }
+
+    /** Sets [date]'s note; blank text removes it. Days the goal cannot be checked in for are left alone. */
+    fun withDayNote(date: LocalDate, text: String, today: LocalDate): Goal {
+        if (!canCheckIn(date, today)) return this
+        val clean = text.trim().take(DAY_NOTE_MAX)
+        return copy(dayNotes = if (clean.isEmpty()) dayNotes - date else dayNotes + (date to clean))
+    }
+
+    companion object {
+        const val DAY_NOTE_MAX = 500
+        const val NOTE_MAX = 280
     }
 }

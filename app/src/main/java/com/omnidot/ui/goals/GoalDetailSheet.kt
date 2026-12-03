@@ -2,7 +2,9 @@ package com.omnidot.ui.goals
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -13,6 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.ui.unit.dp
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
@@ -21,13 +25,14 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun GoalDetailSheet(
     goal: Goal,
     color: Int,
     onDismiss: () -> Unit,
     onToggle: (LocalDate) -> Unit,
+    onNote: (LocalDate) -> Unit,
     onEdit: () -> Unit,
     onArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -46,6 +51,9 @@ fun GoalDetailSheet(
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TierShape(goal.tier, 16.dp)
+            }
+            goal.note?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous month") }
@@ -69,7 +77,11 @@ fun GoalDetailSheet(
                                     Modifier.fillMaxSize().clip(CircleShape)
                                         .then(if (checked) Modifier.background(androidx.compose.ui.graphics.Color(color)) else Modifier)
                                         .then(if (date == today && !checked) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-                                        .clickable(enabled = enabled) { onToggle(date) },
+                                        .combinedClickable(
+                                            enabled = enabled,
+                                            onLongClickLabel = "Note for ${date.dayOfMonth}",
+                                            onLongClick = { onNote(date) },
+                                        ) { onToggle(date) },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text("${date.dayOfMonth}", style = MaterialTheme.typography.bodyMedium,
@@ -78,10 +90,29 @@ fun GoalDetailSheet(
                                             enabled -> MaterialTheme.colorScheme.onSurface
                                             else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .4f)
                                         })
+                                    if (date in goal.dayNotes) {
+                                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(4.dp).clip(CircleShape)
+                                            .background(if (checked) androidx.compose.ui.graphics.Color(0xFF121417) else androidx.compose.ui.graphics.Color(color)))
+                                    }
                                 }
                             }
                         }
                     }
+                }
+            }
+            Text("Long-press a day to add a note.", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+            val monthNotes = goal.dayNotes.filterKeys { YearMonth.from(it) == month }.toSortedMap(reverseOrder())
+            monthNotes.forEach { (date, text) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { onNote(date) }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(Icons.Rounded.EditNote, contentDescription = null, tint = androidx.compose.ui.graphics.Color(color), modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text("${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())}",
+                        style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(56.dp))
+                    Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -101,6 +101,16 @@
 
         <receiver android:name=".widget.ChecklistToggleReceiver" android:exported="false" />
 
+        <activity
+            android:name=".widget.WidgetNoteActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.OmniDot.NotePopup"
+            android:windowSoftInputMode="adjustResize" />
+
         <receiver
             android:name=".widget.WeekWidgetReceiver"
             android:exported="true"

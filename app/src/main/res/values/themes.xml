@@ -3,4 +3,10 @@
         <item name="android:windowBackground">#F6F5F2</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
+
+    <!-- The widget's note pop-up: no window of its own, only the dialog over the home screen. -->
+    <style name="Theme.OmniDot.NotePopup" parent="android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

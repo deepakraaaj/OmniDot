@@ -21,6 +21,10 @@ object GoalCodec {
                 if (g.checkInAt.isNotEmpty()) {
                     put("checkInAt", JSONObject().apply { g.checkInAt.toSortedMap().forEach { (d, t) -> put(d.toString(), t) } })
                 }
+                g.note?.takeIf { it.isNotBlank() }?.let { put("note", it) }
+                if (g.dayNotes.isNotEmpty()) {
+                    put("dayNotes", JSONObject().apply { g.dayNotes.toSortedMap().forEach { (d, t) -> put(d.toString(), t) } })
+                }
             })
         }
     }.toString()
@@ -43,6 +47,13 @@ object GoalCodec {
         }.toMap()
     }
 
+    private fun decodeNotes(notes: JSONObject?): Map<LocalDate, String> {
+        if (notes == null) return emptyMap()
+        return notes.keys().asSequence().mapNotNull { key ->
+            runCatching { LocalDate.parse(key) to notes.getString(key) }.getOrNull()?.takeIf { it.second.isNotBlank() }
+        }.toMap()
+    }
+
     private fun decodeOne(item: JSONObject): Goal? {
         val id = item.optString("id")
         if (id.isBlank()) return null
@@ -62,6 +73,8 @@ object GoalCodec {
             color = if (item.has("color")) runCatching { item.getInt("color") }.getOrNull() else null,
             checkInAt = decodeTimes(item.optJSONObject("checkInAt")),
             icon = GoalIconKey.fromStored(item.optString("icon").ifBlank { null })?.name,
+            note = item.optString("note").ifBlank { null },
+            dayNotes = decodeNotes(item.optJSONObject("dayNotes")),
         )
     }
 }

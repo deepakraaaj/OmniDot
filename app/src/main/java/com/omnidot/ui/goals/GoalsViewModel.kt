@@ -62,6 +62,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun restore(goal: Goal) = viewModelScope.launch { repository.save(goal); refresh() }
     fun archive(goal: Goal) = viewModelScope.launch { repository.saveEdit(goal.copy(archived = true)); refresh() }
     fun toggle(goalId: String, date: LocalDate) = viewModelScope.launch { repository.toggle(goalId, date); refresh() }
+    fun startFrom(ids: Set<String>, date: LocalDate) = viewModelScope.launch { repository.startFrom(ids, date); refresh() }
+    fun setDayNote(goalId: String, date: LocalDate, text: String) = viewModelScope.launch { repository.setDayNote(goalId, date, text); refresh() }
 
     fun setPreset(preset: MatrixPreset) = edit { prefs.setPreset(preset) }
     fun setPeriod(period: LockPeriod) = edit { prefs.setLockPeriod(period) }

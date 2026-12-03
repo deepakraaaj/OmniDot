@@ -14,8 +14,8 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.sqrt
 
-/** One checklist row: the goal's full title (the row ellipsizes it), its colour and whether it is done today. */
-data class WidgetGoal(val id: String, val title: String, val color: Int, val done: Boolean)
+/** One checklist row: the goal's full title (the row ellipsizes it), its colour, whether it is done today and has a note today. */
+data class WidgetGoal(val id: String, val title: String, val color: Int, val done: Boolean, val hasNote: Boolean = false)
 
 /** What the home-screen widget shows for today: the vessel fill, its copy and one checklist row per active goal, in goal order. */
 data class WidgetModel(val fill: DayFill?, val title: String, val line: String, val goals: List<WidgetGoal>) {
@@ -25,7 +25,7 @@ data class WidgetModel(val fill: DayFill?, val title: String, val line: String, 
                 ?: return WidgetModel(null, VesselCopy.emptyState(goals.any { !it.archived }), "", emptyList())
             val rows = goals.withIndex()
                 .filter { (_, g) -> g.activeOn(today) }
-                .map { (i, g) -> WidgetGoal(g.id, g.title, GoalPalette.colorOf(g, i), today in g.checkIns) }
+                .map { (i, g) -> WidgetGoal(g.id, g.title, GoalPalette.colorOf(g, i), today in g.checkIns, today in g.dayNotes) }
             return WidgetModel(fill, VesselCopy.count(fill), VesselCopy.line(fill), rows)
         }
     }

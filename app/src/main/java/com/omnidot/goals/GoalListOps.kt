@@ -8,12 +8,20 @@ object GoalListOps {
 
     /**
      * Saves an edited goal without its check-ins: an editor holds a copy from when it opened, and a check-in made
-     * since (widget, notification, script) must survive the save. A goal not in [list] is added as is.
+     * since (widget, notification, script) must survive the save. Day notes are kept the same way. A goal not in
+     * [list] is added as is.
      */
     fun mergeEdit(list: List<Goal>, edited: Goal): List<Goal> {
         val stored = list.firstOrNull { it.id == edited.id } ?: return list + edited
-        return upsert(list, edited.copy(checkIns = stored.checkIns, checkInAt = stored.checkInAt))
+        return upsert(list, edited.copy(checkIns = stored.checkIns, checkInAt = stored.checkInAt, dayNotes = stored.dayNotes))
     }
+
+    /** Moves the start of each goal in [ids] back to [date]; goals already started by then are left alone. */
+    fun startFrom(list: List<Goal>, ids: Set<String>, date: LocalDate): List<Goal> =
+        list.map { if (it.id in ids && date.isBefore(it.startDate)) it.copy(startDate = date) else it }
+
+    fun setDayNote(list: List<Goal>, id: String, date: LocalDate, text: String, today: LocalDate): List<Goal> =
+        list.map { if (it.id == id) it.withDayNote(date, text, today) else it }
 
     fun remove(list: List<Goal>, id: String): List<Goal> = list.filterNot { it.id == id }
 

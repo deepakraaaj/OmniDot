@@ -54,6 +54,7 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
         )
     }
     var end by remember { mutableStateOf(initial?.endDate) }
+    var note by remember { mutableStateOf(initial?.note.orEmpty()) }
     var iconsExpanded by remember { mutableStateOf(false) }
 
     fun pick(current: LocalDate, min: LocalDate?, onPicked: (LocalDate) -> Unit) {
@@ -71,6 +72,8 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                 }
                 OutlinedTextField(title, { title = it.take(60) }, label = { Text("Goal") }, placeholder = { Text("Run 5 km") }, singleLine = true, modifier = Modifier.weight(1f))
             }
+            OutlinedTextField(note, { note = it.take(Goal.NOTE_MAX) }, label = { Text("Note") },
+                placeholder = { Text("What counts, when, why it matters") }, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth())
             Text("Size", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GoalTier.entries.forEach { t ->
@@ -173,7 +176,8 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
             Button(
                 onClick = {
                     onSave((initial ?: Goal(UUID.randomUUID().toString(), "", "", tier, start, null, emptySet()))
-                        .copy(title = title.trim(), icon = icon.name, tier = tier, startDate = start, endDate = end, color = color))
+                        .copy(title = title.trim(), icon = icon.name, tier = tier, startDate = start, endDate = end, color = color,
+                            note = note.trim().ifEmpty { null }))
                 },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),

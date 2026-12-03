@@ -24,6 +24,14 @@ class WidgetModelTest {
         end: LocalDate? = null,
     ) = Goal(id, title, "🌱", GoalTier.SMALL, start, end, checkIns, archived)
 
+    @Test fun `rows flag a note written today only`() {
+        val goals = listOf(
+            goal("a").copy(dayNotes = mapOf(today to "Rainy")),
+            goal("b").copy(dayNotes = mapOf(today.minusDays(1) to "Old")),
+        )
+        assertEquals(listOf(true, false), WidgetModel.from(goals, today).goals.map { it.hasNote })
+    }
+
     @Test fun `model lists today's active goals with done state`() {
         val goals = listOf(goal("a", checkIns = setOf(today)), goal("b"), goal("c"), goal("x", archived = true))
         val m = WidgetModel.from(goals, today)
