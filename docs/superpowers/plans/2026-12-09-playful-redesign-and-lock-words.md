@@ -369,3 +369,112 @@ Expected: `Installed on 1 device.`
 - [ ] **Step 3:** Repeat the perf script and record "After Part 2". Expected: within the bar from Task 11.
 - [ ] **Step 4:** Bump the version and update the README.
 - [ ] **Step 5: Commit** `chore: version 1.3.0`.
+
+---
+
+# Part 3 — Addendum tasks (spec Addendum, added mid-run)
+
+Run order: 6c → 14b → 15 (with the 14b style inputs) → 16 (plus the style chips below) → 18 → 19 → 17.
+
+### Task 6c: Pinned preview + plain dots controls
+
+**Files:** Modify `ui/goals/GoalsScreen.kt`, `ui/goals/LockscreenSection.kt`, `ui/components/Common.kt` (`PhonePreview` gains a `width: Dp` parameter).
+
+**Interfaces:** Produces `fun LazyListScope.lockscreenItems(prefs, goals, status, vm)`, which replaces the single `item(key = "lockscreen")`. Its keys: `"lockscreen-header"` (section title), `"lockscreen-pinned"` (sticky), `"lockscreen-look"`, `"lockscreen-fit"`, `"lockscreen-updates"`. Task 16 adds `"lockscreen-words"` after `"lockscreen-look"`.
+
+- [ ] **Step 1: Pin the preview.** `"lockscreen-pinned"` is a `stickyHeader`, so it stays at the top of the viewport while the cards below it scroll.
+  - Contents: a row on an opaque background-colour strip with a 1dp bottom divider and 8dp vertical padding.
+    - Left: `PhonePreview` at 112dp wide, with height following the screen aspect.
+    - Right, in a column, start-aligned: the view name in titleMedium ("Goals" / "Year dots" / "Life dots"), the status line (Applied / Applying… / error) in bodySmall, then a full-width `RaisedButton` reading "Apply" / "Applying…".
+  - Remove the old big preview and the bottom Apply button.
+  - The FAB rule (Ruling 12) now keys on `"lockscreen-pinned"`. Hide the FAB when that item is visible and its offset is below half the viewport.
+- [ ] **Step 2: Live preview.**
+  - Chips and switches already write prefs, so the preview re-renders.
+  - Sliders keep the save-on-release pattern. The preview updates on release; there is no per-frame render.
+  - The preview render must run off the main thread (`withContext(Dispatchers.Default)` inside `produceState`/`LaunchedEffect` keyed on the prefs that affect drawing), scaled to the 112dp size. Keep the last bitmap on screen while the next one renders.
+- [ ] **Step 3: Plain dots controls.**
+  - Show chips: "Goals · Year dots · Life dots".
+  - When the preset is not `GOALS`, hide Day shape and Period. AnimatedVisibility is fine; content animates by layout, not per-frame state reads in composition.
+  - When it is `GOALS`, hide the time-view-only controls exactly as today.
+- [ ] **Step 4: Run** `./gradlew testDebugUnitTest assembleDebug`. Expected: BUILD SUCCESSFUL.
+- [ ] **Step 5: Commit** `feat(goals): pin the lock screen preview next to Apply`.
+
+### Task 14b: Quote style and size preferences
+
+**Files:** Modify `data/PreferencesManager.kt`. Create `lockwords/LineStyle.kt`. Test: `app/src/test/java/com/omnidot/lockwords/LineStyleTest.kt`.
+
+**Interfaces:**
+- Produces: `enum class LineFont(val label: String) { CLEAN("Clean"), CLASSIC("Classic"), MONO("Mono") }` and `enum class LineSize(val label: String, val scale: Float) { S("S", .85f), M("M", 1f), L("L", 1.2f) }`, each with `fromStored(String?)` that defaults to CLEAN / M.
+- `OmniDotPreferences` gains `lineFont: LineFont = LineFont.CLEAN` and `lineSize: LineSize = LineSize.M`. Keys: `line_font`, `line_size`. Setters: `setLineFont`, `setLineSize`.
+
+- [ ] **Step 1: Tests:** `unknown stored values fall back to defaults` (null / "X" → CLEAN, M) and `sizes scale in order` (S < M < L, M == 1f).
+- [ ] **Step 2: Implement.** Run `./gradlew testDebugUnitTest`. Expected: PASS.
+- [ ] **Step 3: Commit** `feat(lockwords): quote style and size preferences`.
+
+**Task 15 amendment:** the daily line typeface comes from `lineFont`:
+- CLEAN → `Typeface.create("sans-serif-medium", NORMAL)`
+- CLASSIC → `Typeface.create(Typeface.SERIF, ITALIC)`
+- MONO → `Typeface.MONOSPACE`
+
+Start and minimum sizes are multiplied by `lineSize.scale`. The attribution line is drawn at 0.8× size with 70% of `MUTED_TEXT` alpha. Add the test `large size still ends above the safe line` (L, 90-char line, every view → the fitted text bottom ≤ `0.90h`).
+
+**Task 16 amendment:** under the Daily line switch, the Words card shows two chip rows: "Style" (Clean · Classic · Mono) and "Size" (S · M · L). Add `GoalsViewModel.setLineFont` and `setLineSize`; each saves, refreshes, and resets `applyStatus`.
+
+### Task 18: Rich check-in notification, own sound, streak at risk
+
+**Files:**
+- Modify: `goals/reminder/CheckInNotifier.kt`, `CheckInReceiver.kt`, `CheckInReminderWorker.kt`, `ReminderSchedule.kt`
+- Create: `res/raw/omnidot_chime.ogg` (or `.wav`), `res/layout/notification_checkin_small.xml`, `res/layout/notification_checkin_big.xml`, `res/drawable/ic_stat_omnidot.xml`, `goals/reminder/StreakRisk.kt`, and `tools/chime/make_chime.py` (stdlib only; documents how the sound was made)
+- Test: `app/src/test/java/com/omnidot/goals/reminder/StreakRiskTest.kt`, `ReminderScheduleTest.kt`
+
+**Interfaces:**
+- `object StreakRisk { fun shouldNudge(streak: Int, anyDoneToday: Boolean, reminderEnabled: Boolean): Boolean; fun time(reminder: LocalTime): LocalTime? }`
+  - `shouldNudge` = streak ≥ 2 && !anyDoneToday && reminderEnabled.
+  - `time` = reminder + 2h, or null if that is after 22:30 or wraps past midnight.
+- Channels:
+  - `goal_checkins_v2` "Goal check-ins": default importance, with the chime.
+  - `streak_alerts` "Streak at risk": high importance, with the chime.
+  - Delete the old `goal_checkins` channel on first post. A channel's sound can't change after creation, hence the new id.
+
+- [ ] **Step 1: Tests.** StreakRisk covers: streak 1 → false; done today → false; reminder off → false; 19:00 → 21:00; 21:00 → null; 23:30 → null.
+- [ ] **Step 2: Chime.**
+  - `make_chime.py` writes a 0.9 s mono 22050 Hz two-note sine chime: E6 then A6 with an exponential decay, plus a soft second harmonic and a 5 ms fade-in.
+  - Commit both the script and the output.
+  - Encode to ogg if `ffmpeg`/`oggenc` exists; otherwise keep the 16-bit wav.
+  - Channel audio attributes: `USAGE_NOTIFICATION`.
+- [ ] **Step 3: Rich layout.** Use `NotificationCompat.DecoratedCustomViewStyle`.
+  - Small view: "3 of 5 done" + a `ProgressBar` (horizontal, teal) + the flame and "6-day streak". Hide the streak when it is below 2.
+  - Big view: the same, plus up to 5 pending goals, one per row as a coloured dot (the goal colour, via `setInt(…, "setColorFilter")`) and the title. If more remain: "+2 more".
+  - Title and body text come from `ReminderCopy`.
+  - Use the system notification text appearances (`TextAppearance.Compat.Notification.*`), so it reads in both light and dark.
+  - `setColor(#1FC7B2)`, small icon `ic_stat_omnidot` (white 24dp dot grid vector).
+- [ ] **Step 4: Actions.**
+  - Add one "Done: <title, ≤18 chars + …>" action for each of the first 3 pending goals. Request codes must be unique per goal: use the goal's index in the list.
+  - The existing single-goal "Not today" stays when exactly 1 goal is pending.
+  - `CheckInReceiver` on DONE: save, then recompute pending for today. If any are left, re-post with `setOnlyAlertOnce(true)`. Otherwise cancel. Refresh the widget and wallpaper as today.
+- [ ] **Step 5: Streak at risk.**
+  - `ReminderSchedule` also schedules a one-shot work at `StreakRisk.time(reminder)` every day it schedules the reminder.
+  - The worker posts on `streak_alerts` (id 4202) only when `shouldNudge`.
+  - Copy: title "Your N-day streak ends tonight", body "One check-in keeps it going." It uses the same rich layout and actions.
+- [ ] **Step 6: Run** `./gradlew testDebugUnitTest assembleDebug`. Expected: PASS / BUILD SUCCESSFUL.
+- [ ] **Step 7: Commit** `feat(reminders): rich check-in notification with its own chime and a streak alert`.
+
+### Task 19: New app logo
+
+**Files:**
+- Modify: `res/drawable/ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `res/mipmap-anydpi-v26/ic_launcher.xml` (add `<monochrome>`), and any `ic_launcher_round` equivalent if present
+- Create: `res/drawable/ic_launcher_monochrome.xml`
+
+- [ ] **Step 1: Background.** Solid `#10151A`.
+- [ ] **Step 2: Foreground** (108 viewport, art inside the centred 66dp safe zone, so the dots span x/y 30–78):
+  - A 4×4 grid of circles, radius 4.6, centres at 33.6, 46.5, 59.4, 72.3 on both axes (row-major).
+  - Dots 1–10 are teal `#1FC7B2`.
+  - Dot 11 is gold `#FFC83D`, with a ring (stroke 1.6, `#FFC83D` at 45% alpha, radius 7.4).
+  - Dots 12–16 are `#2A3540`.
+- [ ] **Step 3: Monochrome.** The same 16 dots plus the ring, all `#FFFFFFFF`. Dots 12–16 are at 40% alpha.
+- [ ] **Step 4: Run** `./gradlew assembleDebug`. Expected: BUILD SUCCESSFUL.
+- [ ] **Step 5: Commit** `feat: new app icon`.
+
+**Task 17 amendment:**
+- Screenshot the launcher icon, a check-in notification (collapsed and expanded), and the streak alert. Show the icon screenshot to the owner before the version bump.
+- Lock screen screenshots also cover the three quote styles at size L.
