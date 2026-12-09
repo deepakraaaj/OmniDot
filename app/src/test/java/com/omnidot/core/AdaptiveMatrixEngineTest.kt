@@ -298,8 +298,8 @@ class AdaptiveMatrixEngineTest {
 
     @Test
     fun `words start below content and leave room`() {
-        val top = engine.wordsTop(2400 * .80f, 2400)
-        assertEquals(1968f, top, .01f)
+        val top = engine.wordsTop(2400 * (WordsBlock.SAFE_BOTTOM - WordsBlock.HEIGHT), 2400)
+        assertEquals(2400 * (WordsBlock.SAFE_BOTTOM - WordsBlock.HEIGHT) + 48f, top, .01f)
         assertTrue(WordsBlock.SAFE_BOTTOM * 2400 - top >= 0f)
     }
 

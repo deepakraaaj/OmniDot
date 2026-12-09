@@ -20,7 +20,7 @@
 - ≥48dp touch targets, content descriptions on icons, sentence-case copy, font scaling respected.
 - Palette (starting values): primary `#1FC7B2` / edge `#139C8B`; flame `#FF9F1C`; gold `#FFC83D`; missed coral `#FF6B5E`; tiers Small `#58D36B`, Medium `#4DA3FF`, Big `#FFB020`; dark bg `#10151A`, surface `#1A2229`, edge `#0B0F13`; light bg `#FFFFFF`, surface `#F4F7F8`, edge `#DDE3E6`. Text contrast ≥ 4.5:1.
 - Shapes: cards 24dp, buttons 16dp, chips fully round, 2dp strokes.
-- Daily line: text ≤ 90 chars; watermark ≤ 20 chars; watermark ~8% white alpha; daily line ends above `0.90 × height`; daily line on by default, watermark off.
+- Daily line: text ≤ 90 chars; watermark ≤ 20 chars; watermark ~8% white alpha; daily line ends above `0.86 × height`, tuned on device; daily line on by default, watermark off.
 - Built-in lines: ~100, ≤ 80 chars, original or public-domain only, attribution like "Seneca".
 - Device checks use the owner's phone over adb with the `releaseLocal` build, never the emulator, never debug for perf.
 - Commits: no Claude / AI attribution lines.
@@ -28,7 +28,7 @@
 
 ## Review Focus
 
-1. **Position slider pushed low with the daily line on**: content must never overlap the line, and the line never goes below 0.90h. It shrinks, ellipsizes, then skips (Task 14 test `extreme offset never puts words below the safe line`).
+1. **Position slider pushed low with the daily line on**: content must never overlap the line, and the line never goes below 0.86h. It shrinks, ellipsizes, then skips (Task 14 test `extreme offset never puts words below the safe line`).
 2. **A 20-char watermark with no spaces** ("DRINKWATERDRINKWATER") must fit within ~85% width on one line, not overflow (Task 13 test `unbroken watermark shrinks to fit`).
 3. **Whitespace, newlines, or blank lines entered by the user**: trimmed, newlines collapsed, blank lines never saved or picked (Task 12 tests `blank lines are dropped` and `newlines collapse`).
 4. **Stale pins**: a date pin in the past, or a weekday pin with no days, must not break picking. Past dates are ignored, and an empty weekday set decodes as Any (Task 12 tests).
@@ -306,7 +306,7 @@ Expected: `Installed on 1 device.`
 - Consumes: `LockLine`, `LockLineCodec` (Task 12).
 - Produces:
   - `OmniDotPreferences` gains `dailyLineEnabled: Boolean = true`, `watermarkEnabled: Boolean = false`, `watermarkText: String = ""`, `lockLines: List<LockLine> = emptyList()`. Keys: `daily_line_enabled`, `watermark_enabled`, `watermark_text`, `lock_lines`. Setters: `setDailyLineEnabled(Boolean)`, `setWatermarkEnabled(Boolean)`, `setWatermarkText(String)` (trim, newlines removed, ≤ 20), `setLockLines(List<LockLine>)`.
-  - `object WordsBlock { const val SAFE_BOTTOM = .90f; const val HEIGHT = .075f; fun fraction(settings: OmniDotPreferences): Float = if (settings.dailyLineEnabled) HEIGHT else 0f }` in `core/WordsBlock.kt`
+  - `object WordsBlock { const val SAFE_BOTTOM = .86f; const val HEIGHT = .075f; fun fraction(settings: OmniDotPreferences): Float = if (settings.dailyLineEnabled) HEIGHT else 0f }` in `core/WordsBlock.kt`
   - `FootstepPath.layout(width, height, count, verticalOffset, matrixScale, wordsBlock: Float = 0f)` and `band(…, wordsBlock: Float = 0f)`
   - `AdaptiveMatrixEngine.todayVesselBox(width, height, grid, rows, period, wordsBlock: Float = 0f)`
   - `gridGeometry` reads `WordsBlock.fraction(settings)` itself
@@ -318,10 +318,10 @@ Expected: `Installed on 1 device.`
 
 - [ ] **Step 1: Write the failing tests:**
   - `line off leaves every layout unchanged` (geometry, vessel box and band equal the values at `dailyLineEnabled = false` for each existing test case; all existing tests pass with the default `wordsBlock = 0f`)
-  - `goals grid and vessel end above the words block` (1080×2400, THIS_MONTH and LAST_12_WEEKS, line on → the box isn't null and `box.bottom ≤ 2400 × (0.90 − 0.075)`)
-  - `time matrices end above the words block` (YEAR_PROGRESS and LIFE_IN_WEEKS, label BELOW and ABOVE → grid bottom (+ label room when below) ≤ `h × (0.90 − 0.075)`)
-  - `walk and its copy end above the words block` (every screen × setting in `FootstepPathTest` → `maxOf(cy + reach) ≤ h × (0.90 − 0.075 − COPY_ROOM) + 0.5`)
-  - `extreme offset never puts words below the safe line` (offset 0.15, scale 1.6, every view → content bottom ≤ `0.90h − block`, or the today vessel is null)
+  - `goals grid and vessel end above the words block` (1080×2400, THIS_MONTH and LAST_12_WEEKS, line on → the box isn't null and `box.bottom ≤ 2400 × (0.86 − 0.075)`)
+  - `time matrices end above the words block` (YEAR_PROGRESS and LIFE_IN_WEEKS, label BELOW and ABOVE → grid bottom (+ label room when below) ≤ `h × (0.86 − 0.075)`)
+  - `walk and its copy end above the words block` (every screen × setting in `FootstepPathTest` → `maxOf(cy + reach) ≤ h × (0.86 − 0.075 − COPY_ROOM) + 0.5`)
+  - `extreme offset never puts words below the safe line` (offset 0.15, scale 1.6, every view → content bottom ≤ `0.86h − block`, or the today vessel is null)
 - [ ] **Step 2: Run** `./gradlew testDebugUnitTest --tests '*AdaptiveMatrixEngineTest*' --tests '*FootstepPathTest*'`. Expected: FAIL.
 - [ ] **Step 3: Implement** the prefs fields and the geometry rules. `drawWalk` passes the block to `FootstepPath.layout`.
 - [ ] **Step 4: Run** `./gradlew testDebugUnitTest`. Expected: PASS (all tests).
@@ -416,7 +416,7 @@ Run order: 6c → 14b → 15 (with the 14b style inputs) → 16 (plus the style 
 - CLASSIC → `Typeface.create(Typeface.SERIF, ITALIC)`
 - MONO → `Typeface.MONOSPACE`
 
-Start and minimum sizes are multiplied by `lineSize.scale`. The attribution line is drawn at 0.8× size with 70% of `MUTED_TEXT` alpha. Add the test `large size still ends above the safe line` (L, 90-char line, every view → the fitted text bottom ≤ `0.90h`).
+Start and minimum sizes are multiplied by `lineSize.scale`. The attribution line is drawn at 0.8× size with 70% of `MUTED_TEXT` alpha. Add the test `large size still ends above the safe line` (L, 90-char line, every view → the fitted text bottom ≤ `0.86h`).
 
 **Task 16 amendment:** under the Daily line switch, the Words card shows two chip rows: "Style" (Clean · Classic · Mono) and "Size" (S · M · L). Add `GoalsViewModel.setLineFont` and `setLineSize`; each saves, refreshes, and resets `applyStatus`.
 
