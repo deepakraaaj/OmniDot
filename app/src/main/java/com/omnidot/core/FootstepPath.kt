@@ -37,7 +37,8 @@ object FootstepPath {
     /** Share of the screen height kept free under the walk for today's two lines of copy. */
     const val COPY_ROOM = 0.075f
 
-    private const val UNDER_GRID = 0.08f // the strip under the goals grid where today's vessel would go
+    /** The strip under the goals grid where today's vessel goes, as a share of the screen height. */
+    const val UNDER_GRID = 0.08f
     private const val PAST_ASPECT = 0.4f // the footprint is about 0.35 as wide as it is tall
     private const val TODAY_SCALE = 1.9f // today is detailed: its halo margin leaves the foot ~1.45x a past one
     private const val TODAY_STEP = 1.35f // the stride into today is a little longer, for its larger print
@@ -50,11 +51,11 @@ object FootstepPath {
     private const val SAMPLES = 600
 
     /** Index 0 is the oldest day (top); the last is today (bottom). */
-    fun layout(width: Int, height: Int, count: Int, verticalOffset: Float, matrixScale: Float): List<Print> {
+    fun layout(width: Int, height: Int, count: Int, verticalOffset: Float, matrixScale: Float, wordsBlock: Float = 0f): List<Print> {
         if (count <= 0) return emptyList()
         val w = width.toFloat()
         val h = height.toFloat()
-        val (bandTop, bandBottom) = band(width, height, verticalOffset, matrixScale)
+        val (bandTop, bandBottom) = band(width, height, verticalOffset, matrixScale, wordsBlock)
         val margin = w * 0.075f
         val maxSize = w * MAX_SIZE * matrixScale.coerceAtMost(1f)
 
@@ -95,9 +96,9 @@ object FootstepPath {
      * The vertical band the walk may use, with the room for copy below it already taken off. It starts where
      * the goals grid does (clear of the lock screen clock) and also takes the strip under the grid that the
      * grid gives to today's vessel; the copy below it stays centred, between the lock shortcuts. The scale grows or shrinks the walk about the band's middle; growing may run down to the
-     * gesture area floor, never up into the clock.
+     * gesture area floor, never up into the clock. A [wordsBlock] above 0 raises that floor to end above it.
      */
-    fun band(width: Int, height: Int, verticalOffset: Float, matrixScale: Float): Pair<Float, Float> {
+    fun band(width: Int, height: Int, verticalOffset: Float, matrixScale: Float, wordsBlock: Float = 0f): Pair<Float, Float> {
         val h = height.toFloat()
         // Same safe region as AdaptiveMatrixEngine.gridGeometry, plus the strip under the grid.
         val aspectRatio = h / width
@@ -107,7 +108,7 @@ object FootstepPath {
             else -> .38f
         }
         val bottomFraction = if (aspectRatio >= 2.15f) .18f else .16f
-        val floor = h * (.96f - COPY_ROOM)
+        val floor = h * ((if (wordsBlock > 0f) WordsBlock.SAFE_BOTTOM - wordsBlock else .96f) - COPY_ROOM)
         val top = h * (topFraction + verticalOffset).coerceIn(.18f, .62f)
         val bottom = min(h * (1f - bottomFraction + UNDER_GRID + verticalOffset) - h * COPY_ROOM, floor)
         val mid = (top + bottom) / 2f

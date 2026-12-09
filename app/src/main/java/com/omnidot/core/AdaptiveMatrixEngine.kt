@@ -145,16 +145,23 @@ class AdaptiveMatrixEngine {
         val bottomFraction = if (aspectRatio >= 2.15f) .18f else .16f
         val adjustedTop = (topFraction + settings.verticalOffset).coerceIn(.18f, .62f)
         val top = height * adjustedTop
-        val bottom = height * (1f - bottomFraction + settings.verticalOffset)
+        val block = WordsBlock.fraction(settings)
+        val labelBelow = settings.labelPosition == LabelPosition.BELOW
+        // With the daily line on, everything ends above its block; goals also keep the strip for today's vessel.
+        val vesselStrip = if (settings.lockPeriod == LockPeriod.THIS_YEAR) 0f else FootstepPath.UNDER_GRID
+        val bottom = height * (1f - bottomFraction + settings.verticalOffset).let {
+            if (block > 0f) min(it, WordsBlock.SAFE_BOTTOM - block - vesselStrip) else it
+        }
         val availableWidth = width - margin * 2
         // Leave room under the grid for the "80d left" label when it sits below.
-        val screenBottom = height * if (settings.labelPosition == LabelPosition.BELOW) .92f else .97f
+        val screenBottom = height * (if (labelBelow) .92f else .97f).let {
+            if (block > 0f) min(it, WordsBlock.SAFE_BOTTOM - block - if (labelBelow) .05f else 0f) else it
+        }
         val availableHeight = (if (fillWidth) screenBottom else bottom) - top
-        val fitted = min(
-            availableWidth / (columns + (columns - 1) * gapRatio),
-            availableHeight / (rows + (rows - 1) * gapRatio),
-        )
-        val cell = fitted * settings.matrixScale
+        val heightFit = availableHeight / (rows + (rows - 1) * gapRatio)
+        val fitted = min(availableWidth / (columns + (columns - 1) * gapRatio), heightFit)
+        // A larger scale may not push the grid into the words block.
+        val cell = (fitted * settings.matrixScale).let { if (block > 0f) min(it, heightFit) else it }
         val gap = cell * gapRatio
         val gridWidth = columns * cell + (columns - 1) * gap
         val gridHeight = rows * cell + (rows - 1) * gap
@@ -260,7 +267,7 @@ class AdaptiveMatrixEngine {
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
         val detail = detailPaint(size)
         canvas.drawText(matrix.title, g.left, size.height * (g.adjustedTop - .055f), title)
-        val box = todayVesselBox(size.width, size.height, g, matrix.rows, settings.lockPeriod)
+        val box = todayVesselBox(size.width, size.height, g, matrix.rows, settings.lockPeriod, WordsBlock.fraction(settings))
         val todayFill = GoalDays.dayFill(today, goals, today)
         // With no room for the today vessel, today's count joins the detail line instead.
         val detailText = if (box == null && todayFill != null) "${matrix.detail} · ${VesselCopy.count(todayFill)}" else matrix.detail
@@ -301,7 +308,7 @@ class AdaptiveMatrixEngine {
      * print filling heel to toe; a day with nothing done is a faint empty print, so the walk is never broken.
      */
     private fun drawWalk(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
-        val prints = FootstepPath.layout(size.width, size.height, WALK_DAYS, settings.verticalOffset, settings.matrixScale)
+        val prints = FootstepPath.layout(size.width, size.height, WALK_DAYS, settings.verticalOffset, settings.matrixScale, WordsBlock.fraction(settings))
         val margin = size.width * .075f
         val adjustedTop = gridGeometry(size.width, size.height, settings, 1, 1, GAP_RATIO).adjustedTop
         val title = titlePaint(size).apply { textSize = max(28f, size.width * .06f); letterSpacing = .02f }
@@ -428,12 +435,14 @@ class AdaptiveMatrixEngine {
      * Where today's large vessel goes: under the grid, left-aligned with it (kept on screen),
      * 0.11 of the screen wide, shrunk when the room above the gesture area is short. Null when
      * there is no room for a readable vessel, and for the year grid, which fills the space.
+     * A [wordsBlock] above 0 moves the floor up to end above it.
      */
-    internal fun todayVesselBox(width: Int, height: Int, grid: GridGeometry, rows: Int, period: LockPeriod): Box? {
+    internal fun todayVesselBox(width: Int, height: Int, grid: GridGeometry, rows: Int, period: LockPeriod, wordsBlock: Float = 0f): Box? {
         if (period == LockPeriod.THIS_YEAR) return null
         val gridBottom = grid.top + rows * (grid.cell + grid.gap) - grid.gap
         val top = gridBottom + max(grid.gap, height * .02f)
-        val boxHeight = min(width * TODAY_VESSEL_WIDTH * TODAY_VESSEL_ASPECT, height * TODAY_VESSEL_FLOOR - top)
+        val floor = if (wordsBlock > 0f) WordsBlock.SAFE_BOTTOM - wordsBlock else TODAY_VESSEL_FLOOR
+        val boxHeight = min(width * TODAY_VESSEL_WIDTH * TODAY_VESSEL_ASPECT, height * floor - top)
         val boxWidth = boxHeight / TODAY_VESSEL_ASPECT
         if (boxWidth < width * TODAY_VESSEL_MIN_WIDTH) return null
         val margin = width * .04f

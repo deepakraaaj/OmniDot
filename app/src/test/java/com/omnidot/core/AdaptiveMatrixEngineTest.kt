@@ -52,7 +52,7 @@ class AdaptiveMatrixEngineTest {
 
     @Test
     fun `grid geometry centres the grid and fits inside the screen`() {
-        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(), columns = 7, rows = 6)
+        val g = engine.gridGeometry(1080, 2400, OmniDotPreferences(dailyLineEnabled = false), columns = 7, rows = 6)
         val gridWidth = 7 * g.cell + 6 * g.gap
         assertEquals(1080f, g.left * 2 + gridWidth, 0.5f)
         assertTrue(g.top > 2400 * 0.3f)
@@ -84,8 +84,8 @@ class AdaptiveMatrixEngineTest {
 
     @Test
     fun `dot spacing setting widens the gap between dots`() {
-        val tight = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .2f), columns = 15, rows = 25)
-        val loose = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .8f), columns = 15, rows = 25)
+        val tight = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .2f, dailyLineEnabled = false), columns = 15, rows = 25)
+        val loose = engine.gridGeometry(1080, 2400, OmniDotPreferences(dotSpacing = .8f, dailyLineEnabled = false), columns = 15, rows = 25)
         assertEquals(.2f, tight.gap / tight.cell, 0.001f)
         assertEquals(.8f, loose.gap / loose.cell, 0.001f)
     }
@@ -119,7 +119,7 @@ class AdaptiveMatrixEngineTest {
 
     @Test
     fun `tallest reflow still spans the full width`() {
-        val settings = OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS, heightStretch = 2f)
+        val settings = OmniDotPreferences(preset = MatrixPreset.YEAR_PROGRESS, heightStretch = 2f, dailyLineEnabled = false)
         val state = engine.fitToWidth(engine.stateFor(settings, LocalDate.of(2026, 10, 12)), 1080, 2400, settings)
         val g = engine.gridGeometry(1080, 2400, settings, state.columns, state.rows)
         assertEquals(1080 * .85f, state.columns * g.cell + (state.columns - 1) * g.gap, 1f)
@@ -132,6 +132,7 @@ class AdaptiveMatrixEngineTest {
         height: Int = 2400,
         verticalOffset: Float = 0f,
         matrixScale: Float = 1f,
+        dailyLine: Boolean = false,
     ): Pair<AdaptiveMatrixEngine.GridGeometry, Int> {
         val matrix = GoalsMatrix.build(emptyList(), period, LocalDate.of(2026, 12, 1))
         val settings = OmniDotPreferences(
@@ -139,6 +140,7 @@ class AdaptiveMatrixEngineTest {
             lockPeriod = period,
             verticalOffset = verticalOffset,
             matrixScale = matrixScale,
+            dailyLineEnabled = dailyLine,
         )
         return engine.gridGeometry(width, height, settings, matrix.columns, matrix.rows, .42f) to matrix.rows
     }
@@ -180,6 +182,95 @@ class AdaptiveMatrixEngineTest {
             assertTrue("$c left", box.left >= 0f)
             assertTrue("$c right", box.right <= c.w)
             assertTrue("$c bottom", box.bottom <= c.h)
+        }
+    }
+
+    private val lineOff = OmniDotPreferences(dailyLineEnabled = false)
+    private val wordsLimit = WordsBlock.SAFE_BOTTOM - WordsBlock.HEIGHT
+
+    private fun gridBottom(g: AdaptiveMatrixEngine.GridGeometry, rows: Int) = g.top + rows * g.cell + (rows - 1) * g.gap
+
+    @Test
+    fun `daily line is on by default and its words block reserves room only when on`() {
+        assertTrue(OmniDotPreferences().dailyLineEnabled)
+        assertEquals(.075f, WordsBlock.fraction(OmniDotPreferences()), 0f)
+        assertEquals(0f, WordsBlock.fraction(lineOff), 0f)
+    }
+
+    @Test
+    fun `line off leaves every layout unchanged`() {
+        // Values pinned from the layout before the words block existed.
+        fun geometry(preset: MatrixPreset, period: LockPeriod, h: Int, vo: Float, scale: Float, cols: Int, rows: Int, gap: Float? = null) =
+            lineOff.copy(preset = preset, lockPeriod = period, verticalOffset = vo, matrixScale = scale).let {
+                if (gap == null) engine.gridGeometry(1080, h, it, cols, rows) else engine.gridGeometry(1080, h, it, cols, rows, gap)
+            }
+        val year = geometry(MatrixPreset.YEAR_PROGRESS, LockPeriod.THIS_MONTH, 2400, 0f, 1f, 21, 18)
+        assertEquals(81f, year.left, .01f); assertEquals(1008f, year.top, .01f); assertEquals(28.6875f, year.cell, .001f)
+        val life = geometry(MatrixPreset.LIFE_IN_WEEKS, LockPeriod.THIS_MONTH, 1920, .15f, 1.6f, 72, 58)
+        assertEquals(1017.6f, life.top, .01f); assertEquals(13.226474f, life.cell, .001f); assertEquals(-194.39996f, life.left, .01f)
+        val month = geometry(MatrixPreset.GOALS, LockPeriod.THIS_MONTH, 2400, 0f, 1f, 7, 5, .42f)
+        assertEquals(1165.9286f, month.top, .01f); assertEquals(96.428566f, month.cell, .001f)
+        val weeks = geometry(MatrixPreset.GOALS, LockPeriod.LAST_12_WEEKS, 2400, .15f, 1.6f, 7, 12, .42f)
+        assertEquals(100.08658f, weeks.left, .01f); assertEquals(1080f, weeks.top, .01f); assertEquals(92.418785f, weeks.cell, .001f)
+
+        for (period in listOf(LockPeriod.THIS_MONTH, LockPeriod.LAST_12_WEEKS)) for (h in listOf(2400, 1920)) {
+            val (g, rows) = goalsGeometry(period, height = h)
+            assertEquals(engine.todayVesselBox(1080, h, g, rows, period), engine.todayVesselBox(1080, h, g, rows, period, WordsBlock.fraction(lineOff)))
+        }
+        val box = engine.todayVesselBox(1080, 2400, month, 5, LockPeriod.THIS_MONTH, WordsBlock.fraction(lineOff))!!
+        assertEquals(81.00006f, box.left, .01f); assertEquals(1858.0714f, box.top, .01f)
+        assertEquals(199.80006f, box.right, .01f); assertEquals(2006.5714f, box.bottom, .01f)
+
+        assertEquals(1008f to 1980f, FootstepPath.band(1080, 2400, 0f, 1f, WordsBlock.fraction(lineOff)))
+        for ((w, h) in listOf(1080 to 2400, 1080 to 1920)) for (vo in listOf(-.15f, 0f, .15f)) for (scale in listOf(.6f, 1f, 1.6f)) {
+            assertEquals(FootstepPath.band(w, h, vo, scale), FootstepPath.band(w, h, vo, scale, WordsBlock.fraction(lineOff)))
+            assertEquals(FootstepPath.layout(w, h, 28, vo, scale), FootstepPath.layout(w, h, 28, vo, scale, WordsBlock.fraction(lineOff)))
+        }
+    }
+
+    @Test
+    fun `goals grid and vessel end above the words block`() {
+        val settings = OmniDotPreferences()
+        for (period in listOf(LockPeriod.THIS_MONTH, LockPeriod.LAST_12_WEEKS)) {
+            val (g, rows) = goalsGeometry(period, dailyLine = true)
+            val box = engine.todayVesselBox(1080, 2400, g, rows, period, WordsBlock.fraction(settings))
+            assertTrue("$period has a vessel", box != null)
+            assertTrue("$period box ${box!!.bottom}", box.bottom <= 2400 * wordsLimit + .5f)
+            assertTrue("$period grid", gridBottom(g, rows) < box.top)
+        }
+    }
+
+    @Test
+    fun `time matrices end above the words block`() {
+        for (preset in listOf(MatrixPreset.YEAR_PROGRESS, MatrixPreset.LIFE_IN_WEEKS)) for (label in LabelPosition.values()) for (h in listOf(2400, 1920)) {
+            val settings = OmniDotPreferences(preset = preset, labelPosition = label)
+            val state = engine.fitToWidth(engine.stateFor(settings, LocalDate.of(2026, 10, 12)), 1080, h, settings)
+            val g = engine.gridGeometry(1080, h, settings, state.columns, state.rows)
+            val labelRoom = if (label == LabelPosition.BELOW) .05f * h else 0f
+            assertTrue("$preset $label $h", gridBottom(g, state.rows) + labelRoom <= h * wordsLimit + .5f)
+        }
+    }
+
+    @Test
+    fun `extreme offset never puts words below the safe line`() {
+        val today = LocalDate.of(2026, 12, 1)
+        for (h in listOf(2400, 1920)) {
+            val limit = h * wordsLimit + .5f
+            for (period in LockPeriod.values()) {
+                val (g, rows) = goalsGeometry(period, height = h, verticalOffset = .15f, matrixScale = 1.6f, dailyLine = true)
+                assertTrue("$period $h grid", gridBottom(g, rows) <= limit)
+                val box = engine.todayVesselBox(1080, h, g, rows, period, WordsBlock.HEIGHT) ?: continue
+                assertTrue("$period $h vessel", box.bottom <= limit)
+            }
+            for (preset in listOf(MatrixPreset.YEAR_PROGRESS, MatrixPreset.LIFE_IN_WEEKS)) for (label in LabelPosition.values()) {
+                val settings = OmniDotPreferences(preset = preset, labelPosition = label, verticalOffset = .15f, matrixScale = 1.6f)
+                val state = engine.fitToWidth(engine.stateFor(settings, today), 1080, h, settings)
+                val g = engine.gridGeometry(1080, h, settings, state.columns, state.rows)
+                val labelRoom = if (label == LabelPosition.BELOW) .05f * h else 0f
+                assertTrue("$preset $label $h", gridBottom(g, state.rows) + labelRoom <= limit)
+            }
+            val walk = FootstepPath.layout(1080, h, 28, .15f, 1.6f, WordsBlock.HEIGHT)
+            assertTrue("walk $h", walk.maxOf { it.cy + it.reach } + h * FootstepPath.COPY_ROOM <= limit)
         }
     }
 }

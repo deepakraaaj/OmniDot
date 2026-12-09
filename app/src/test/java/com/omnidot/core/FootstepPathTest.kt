@@ -89,4 +89,13 @@ class FootstepPathTest {
         assertTrue(prints.any { it.angleDeg > 20f } && prints.any { it.angleDeg < -20f })
         assertTrue(prints.any { it.cx > 540f + 100f } && prints.any { it.cx < 540f - 100f })
     }
+
+    @Test
+    fun `walk and its copy end above the words block`() {
+        for ((w, h) in screens) for ((offset, scale) in settings) {
+            val prints = FootstepPath.layout(w, h, 28, offset, scale, WordsBlock.HEIGHT)
+            val limit = h * (WordsBlock.SAFE_BOTTOM - WordsBlock.HEIGHT - FootstepPath.COPY_ROOM) + 0.5f
+            assertTrue("$w x $h $offset $scale", prints.maxOf { it.cy + it.reach } <= limit)
+        }
+    }
 }

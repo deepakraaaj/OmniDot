@@ -15,6 +15,8 @@ import com.omnidot.core.DotShape
 import com.omnidot.core.LabelPosition
 import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
+import com.omnidot.lockwords.LockLine
+import com.omnidot.lockwords.LockLineCodec
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +54,10 @@ data class OmniDotPreferences(
     val reminderLastNotifiedDay: Long? = null,
     val vesselShape: VesselShape = VesselShape.CIRCLE,
     val profileVariant: ProfileVariant = ProfileVariant.NEUTRAL,
+    val dailyLineEnabled: Boolean = true,
+    val watermarkEnabled: Boolean = false,
+    val watermarkText: String = "",
+    val lockLines: List<LockLine> = emptyList(),
 )
 
 class PreferencesManager(private val context: Context) {
@@ -77,6 +83,10 @@ class PreferencesManager(private val context: Context) {
         val heightStretch = floatPreferencesKey("height_stretch")
         val vesselShape = stringPreferencesKey("vessel_shape")
         val profileVariant = stringPreferencesKey("profile_variant")
+        val dailyLineEnabled = booleanPreferencesKey("daily_line_enabled")
+        val watermarkEnabled = booleanPreferencesKey("watermark_enabled")
+        val watermarkText = stringPreferencesKey("watermark_text")
+        val lockLines = stringPreferencesKey("lock_lines")
     }
 
     val preferences: Flow<OmniDotPreferences> = context.omniDotDataStore.data.map { values ->
@@ -103,6 +113,10 @@ class PreferencesManager(private val context: Context) {
             reminderLastNotifiedDay = values[Keys.reminderLastNotified],
             vesselShape = VesselShape.fromStored(values[Keys.vesselShape]),
             profileVariant = ProfileVariant.fromStored(values[Keys.profileVariant]),
+            dailyLineEnabled = values[Keys.dailyLineEnabled] ?: defaults.dailyLineEnabled,
+            watermarkEnabled = values[Keys.watermarkEnabled] ?: defaults.watermarkEnabled,
+            watermarkText = values[Keys.watermarkText] ?: defaults.watermarkText,
+            lockLines = LockLineCodec.decode(values[Keys.lockLines]),
         )
     }
 
@@ -128,6 +142,10 @@ class PreferencesManager(private val context: Context) {
     suspend fun setReminderMinuteOfDay(minute: Int) = edit { it[Keys.reminderMinute] = minute.coerceIn(0, 1439) }
     suspend fun setVoiceStyle(style: VoiceStyle) = edit { it[Keys.voiceStyle] = style.name }
     suspend fun setReminderLastNotified(day: LocalDate) = edit { it[Keys.reminderLastNotified] = day.toEpochDay() }
+    suspend fun setDailyLineEnabled(enabled: Boolean) = edit { it[Keys.dailyLineEnabled] = enabled }
+    suspend fun setWatermarkEnabled(enabled: Boolean) = edit { it[Keys.watermarkEnabled] = enabled }
+    suspend fun setWatermarkText(text: String) = edit { it[Keys.watermarkText] = text.trim().replace(Regex("\\s+"), " ").take(20) }
+    suspend fun setLockLines(lines: List<LockLine>) = edit { it[Keys.lockLines] = LockLineCodec.encode(lines) }
 
     suspend fun remoteKey(): String {
         var key = ""
