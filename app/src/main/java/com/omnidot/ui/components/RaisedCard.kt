@@ -10,6 +10,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.omnidot.ui.theme.OmniDotTheme
@@ -22,6 +24,10 @@ fun RaisedCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    role: Role? = null,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
+    semantics: (SemanticsPropertyReceiver.() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -36,6 +42,10 @@ fun RaisedCard(
         border = stroke,
         onClick = onClick,
         onLongClick = onLongClick,
+        role = role,
+        onClickLabel = onClickLabel,
+        onLongClickLabel = onLongClickLabel,
+        semantics = semantics,
     ) {
         Column(Modifier.fillMaxWidth().padding(contentPadding), content = content)
     }

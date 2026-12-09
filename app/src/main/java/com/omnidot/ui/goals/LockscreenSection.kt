@@ -154,7 +154,6 @@ private fun ColorChoice(label: String, options: List<Int>, selected: Int, onSele
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShapePicker(
     shape: VesselShape,

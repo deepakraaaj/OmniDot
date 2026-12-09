@@ -5,7 +5,6 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -266,11 +264,10 @@ private fun TodayRow(
     val goalId = goal.id
     // The row is the one toggle for TalkBack; the bubble is decorative to it but still tappable.
     RaisedCard(
-        Modifier.fillMaxWidth().semantics {
-            role = Role.Checkbox
-            stateDescription = if (done) "Done" else "Not done"
-        },
+        Modifier.fillMaxWidth(),
         onClick = onToggle, onLongClick = onEdit,
+        role = Role.Checkbox, onClickLabel = "Toggle ${goal.title}", onLongClickLabel = "Edit ${goal.title}",
+        semantics = { stateDescription = if (done) "Done" else "Not done" },
         contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

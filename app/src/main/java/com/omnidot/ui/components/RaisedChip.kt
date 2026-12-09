@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -29,7 +28,8 @@ fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: 
         shape = CircleShape,
         cornerRadius = 24.dp,
         edge = 2.dp,
-        modifier = modifier.semantics { this.selected = selected },
+        modifier = modifier,
+        semantics = { this.selected = selected },
         border = stroke,
         role = Role.RadioButton,
         onClick = onClick,

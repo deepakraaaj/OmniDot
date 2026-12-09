@@ -25,6 +25,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,9 @@ internal fun RaisedSurface(
     role: Role? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
+    semantics: (SemanticsPropertyReceiver.() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -93,9 +98,12 @@ internal fun RaisedSurface(
                 indication = null,
                 enabled = enabled,
                 role = role,
+                onClickLabel = onClickLabel,
+                onLongClickLabel = onLongClickLabel,
                 onClick = onClick ?: {},
                 onLongClick = onLongClick,
             )
+            if (semantics != null) face = face.semantics(properties = semantics)
         }
         Box(face, propagateMinConstraints = true) { content() }
     }
