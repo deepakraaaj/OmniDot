@@ -22,6 +22,7 @@ import com.omnidot.goals.GoalDays
 import com.omnidot.goals.ProgressRange
 import com.omnidot.goals.ProgressView
 import com.omnidot.goals.VesselCopy
+import com.omnidot.ui.components.RaisedChip
 import com.omnidot.ui.vessel.DayVessel
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
@@ -39,12 +40,9 @@ fun ProgressCard(goals: List<Goal>, hasActiveGoals: Boolean, today: LocalDate, s
             Spacer(Modifier.height(8.dp))
         }
         val views = ProgressView.entries
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            views.forEachIndexed { i, v ->
-                SegmentedButton(
-                    selected = view == v, onClick = { view = v },
-                    shape = SegmentedButtonDefaults.itemShape(i, views.size),
-                ) { Text(v.name.lowercase().replaceFirstChar { it.uppercase() }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            views.forEach { v ->
+                RaisedChip(view == v, { view = v }, v.name.lowercase().replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(12.dp))

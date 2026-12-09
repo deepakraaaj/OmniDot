@@ -39,7 +39,10 @@ import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
 import com.omnidot.ui.components.PhonePreview
 import com.omnidot.ui.components.SectionHeader
-import com.omnidot.ui.components.SurfaceCard
+import com.omnidot.ui.components.RaisedButton
+import com.omnidot.ui.components.RaisedCard
+import com.omnidot.ui.components.RaisedChip
+import com.omnidot.ui.components.RaisedOutlineButton
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +64,7 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
     SectionHeader("Lock screen")
     preview?.let { PhonePreview(it) }
     Spacer(Modifier.height(16.dp))
-    SurfaceCard {
+    RaisedCard(Modifier.fillMaxWidth()) {
         if (prefs.preset == MatrixPreset.GOALS) {
             ShapePicker(prefs.vesselShape, prefs.profileVariant, vm::setVesselShape, vm::setProfileVariant)
             Spacer(Modifier.height(8.dp))
@@ -69,7 +72,7 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
         Dropdown("Show", MatrixPreset.entries, prefs.preset, { it.title }, vm::setPreset)
         if (prefs.preset == MatrixPreset.GOALS) Dropdown("Period", LockPeriod.entries, prefs.lockPeriod, { it.label }, vm::setPeriod)
         if (prefs.preset == MatrixPreset.LIFE_IN_WEEKS) {
-            OutlinedButton(onClick = {
+            RaisedOutlineButton(onClick = {
                 val d = prefs.birthDate
                 DatePickerDialog(context, { _, y, m, day -> vm.setBirthDate(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth)
                     .apply { datePicker.maxDate = System.currentTimeMillis() }.show()
@@ -96,7 +99,7 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
         }
     }
     Spacer(Modifier.height(16.dp))
-    Button(onClick = { vm.apply() }, enabled = status !is ApplyStatus.Applying, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+    RaisedButton(onClick = { vm.apply() }, enabled = status !is ApplyStatus.Applying, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
         Text(if (status is ApplyStatus.Applying) "Applying…" else "Apply to lock screen")
     }
     when (status) {
@@ -178,13 +181,9 @@ private fun ShapePicker(
         }
     }
     if (shape == VesselShape.PROFILE) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-            ProfileVariant.entries.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == variant,
-                    onClick = { onVariant(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ProfileVariant.entries.size),
-                ) { Text(option.label) }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileVariant.entries.forEach { option ->
+                RaisedChip(option == variant, { onVariant(option) }, option.label, Modifier.weight(1f))
             }
         }
     }

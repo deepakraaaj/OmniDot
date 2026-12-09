@@ -95,13 +95,15 @@ fun ParticleBurstLayer(state: BurstState, modifier: Modifier) {
         val colors = state.colors
         val n = state.count
         for (i in 0 until n) {
-            val angle = ((i + ParticleTable.jitter[i]) / n) * 2f * PI.toFloat()
+            // Big bursts start at the top edge, so they fan across the downward half-plane only.
+            val sweep = if (big) PI.toFloat() else 2f * PI.toFloat()
+            val angle = ((i + ParticleTable.jitter[i]) / n) * sweep
             val distance = reach * ParticleTable.speed[i] * travel
             val x = state.origin.x + cos(angle) * distance
             val y = state.origin.y + sin(angle) * distance + gravity * t * t
             val r = baseRadius * ParticleTable.size[i] * (1f - 0.4f * t)
             val color = colors[i % colors.size]
-            if (i % 2 == 0) {
+            if (i / 2 % 2 == 0) {
                 drawCircle(color, radius = r, center = Offset(x, y), alpha = alpha)
             } else {
                 drawRect(color, topLeft = Offset(x - r, y - r), size = Size(2 * r, 2 * r), alpha = alpha)

@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun AllDoneBanner(text: String, streak: Int, visible: Boolean, onDismiss: () -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, text) {
         if (visible) {
             delay(4_000)
             dismiss()
