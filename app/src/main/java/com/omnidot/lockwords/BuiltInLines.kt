@@ -4,8 +4,8 @@ data class Quote(val text: String, val by: String?)
 
 /**
  * Lines shown when the user has none for today. Attributed lines are from public-domain
- * sources: Thoreau (Walden), Emerson (essays), Marcus Aurelius (George Long), Seneca
- * (Gummere), Epictetus (Higginson, Long), Lao Tzu and Confucius (James Legge).
+ * sources: Thoreau (Walden), Emerson (essays), Marcus Aurelius (George Long), Epictetus
+ * (Elizabeth Carter; Higginson; Long), Lao Tzu and Confucius (James Legge).
  * Everything else is original.
  */
 object BuiltInLines {
@@ -44,15 +44,6 @@ object BuiltInLines {
         Quote("The best way of avenging thyself is not to become like the wrong doer.", "Marcus Aurelius"),
         Quote("Very little indeed is necessary for living a happy life.", "Marcus Aurelius"),
 
-        // Seneca, tr. Richard M. Gummere
-        Quote("Hold every hour in your grasp.", "Seneca"),
-        Quote("While we are postponing, life speeds by.", "Seneca"),
-        Quote("Nothing, Lucilius, is ours, except time.", "Seneca"),
-        Quote("We suffer more often in imagination than in reality.", "Seneca"),
-        Quote("Everywhere means nowhere.", "Seneca"),
-        Quote("Begin at once to live, and count each separate day as a separate life.", "Seneca"),
-        Quote("No man was ever wise by chance.", "Seneca"),
-        Quote("Associate with those who will make a better man of you.", "Seneca"),
 
         // Epictetus
         Quote("Some things are in our control and others not.", "Epictetus"),
@@ -60,7 +51,7 @@ object BuiltInLines {
         Quote("First say to yourself what you would be; and then do what you have to do.", "Epictetus"),
 
         // Lao Tzu, tr. James Legge
-        Quote("The journey of a thousand li commences with a single step.", "Lao Tzu"),
+        Quote("The journey of a thousand li commenced with a single step.", "Lao Tzu"),
         Quote("He who knows other men is discerning; he who knows himself is intelligent.", "Lao Tzu"),
         Quote("He who is satisfied with his lot is rich.", "Lao Tzu"),
         Quote("The softest thing in the world dashes against and overcomes the hardest.", "Lao Tzu"),
@@ -91,11 +82,11 @@ object BuiltInLines {
         Quote("Go outside for ten minutes.", null),
         Quote("Progress is quieter than you expect.", null),
         Quote("You are allowed to start again at any hour.", null),
-        Quote("Make the bed. Begin there.", null),
+        Quote("Start with something small and close at hand.", null),
         Quote("Let today be ordinary and good.", null),
         Quote("Finish one thing before starting the next.", null),
         Quote("Listen a little more than you speak today.", null),
-        Quote("Steady beats sudden.", null),
+        Quote("Steady and unhurried is a fine way to go.", null),
         Quote("Write down one thing you're grateful for.", null),
         Quote("Not everything needs an answer right now.", null),
         Quote("Unclench your jaw. Drop your shoulders.", null),
@@ -108,7 +99,7 @@ object BuiltInLines {
         Quote("Light, sleep, water, movement.", null),
         Quote("Read a page before you scroll.", null),
         Quote("Keep the promise you made to yourself.", null),
-        Quote("Today's dots are tomorrow's proof.", null),
+        Quote("Each dot is a quiet note that you were here.", null),
         Quote("Every filled dot was once just a decision.", null),
         Quote("Go gently. You're still learning.", null),
         Quote("Clear one corner of the desk.", null),
@@ -120,8 +111,7 @@ object BuiltInLines {
         Quote("Thank someone for something small.", null),
         Quote("Quiet effort still counts.", null),
         Quote("Let the first hour be calm.", null),
-        Quote("You can begin before you feel ready.", null),
-        Quote("A little each day is a lot each year.", null),
+        Quote("It's fine to start before everything is settled.", null),
         Quote("Look up at the sky at least once today.", null),
         Quote("You've done hard days before.", null),
         Quote("Stand up and stretch for one full minute.", null),
@@ -131,5 +121,13 @@ object BuiltInLines {
         Quote("Close the day kindly.", null),
         Quote("The streak is a record, not a ruler.", null),
         Quote("Make some room for nothing in particular.", null),
+        Quote("Open the curtains and let the day in.", null),
+        Quote("Sit still for one minute and just listen.", null),
+        Quote("Put one thing back where it belongs.", null),
+        Quote("Answer the message you've been avoiding, kindly.", null),
+        Quote("Let the kettle boil without checking your phone.", null),
+        Quote("Notice the weather on your way out.", null),
+        Quote("A short rest now can save a long one later.", null),
+        Quote("Pick one thing to let go of today.", null),
     )
 }

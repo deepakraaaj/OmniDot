@@ -19,10 +19,10 @@ object DailyLine {
         usable.firstOrNull { (it.pin as? LinePin.OnDate)?.date == date }?.let { return it.quote() }
 
         val weekday = usable.filter { (it.pin as? LinePin.Weekdays)?.days?.contains(date.dayOfWeek) == true }
-        if (weekday.isNotEmpty()) return weekday[Math.floorMod(epochDay / 7, weekday.size)].quote()
+        if (weekday.isNotEmpty()) return weekday[Math.floorMod(epochDay / 7, weekday.size.toLong()).toInt()].quote()
 
         val any = usable.filter { it.pin == LinePin.Any }
-        if (any.isNotEmpty()) return any[Math.floorMod(epochDay, any.size)].quote()
+        if (any.isNotEmpty()) return any[Math.floorMod(epochDay, any.size.toLong()).toInt()].quote()
 
         if (builtIn.isEmpty()) return null
         val order = if (builtIn.size == builtInOrder.size) builtInOrder else shuffled(builtIn.size)

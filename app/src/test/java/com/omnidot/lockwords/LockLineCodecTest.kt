@@ -52,6 +52,21 @@ class LockLineCodecTest {
     }
 
     @Test
+    fun `unknown pin type skips the entry, missing type is any`() {
+        val raw = """[
+          {"id":"u","text":"Later","pin":{"type":"monthly"}},
+          {"id":"m","text":"Plain","pin":{}}
+        ]"""
+        assertEquals(listOf(LockLine("m", "Plain")), LockLineCodec.decode(raw))
+    }
+
+    @Test
+    fun `cut at 90 never leaves half a surrogate pair`() {
+        val raw = "x".repeat(89) + "😀"
+        assertEquals("x".repeat(89), LockLine.clean(raw))
+    }
+
+    @Test
     fun `malformed json gives empty list`() {
         assertEquals(emptyList<LockLine>(), LockLineCodec.decode("{oops"))
     }

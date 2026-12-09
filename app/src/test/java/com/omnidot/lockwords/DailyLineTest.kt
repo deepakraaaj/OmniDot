@@ -79,7 +79,7 @@ class DailyLineTest {
     fun `empty list falls back to a built-in line with attribution`() {
         val picks = (0L until BuiltInLines.all.size).map { DailyLine.pick(emptyList(), monday.plusDays(it)) }
         picks.forEach { assertNotNull(it); assertTrue(it in BuiltInLines.all) }
-        assertTrue(picks.any { it?.by == "Seneca" })
+        assertTrue(picks.any { it?.by != null })
     }
 
     @Test

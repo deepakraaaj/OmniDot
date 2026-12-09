@@ -15,7 +15,10 @@ data class LockLine(val id: String, val text: String, val pin: LinePin = LinePin
 
         private val whitespace = Regex("\\s+")
 
-        /** Collapses whitespace runs (newlines included) to one space, trims, and cuts to [MAX]. */
-        fun clean(raw: String): String = raw.replace(whitespace, " ").trim().take(MAX).trimEnd()
+        /** Collapses whitespace runs (newlines included) to one space, trims, and cuts to [MAX] without splitting a surrogate pair. */
+        fun clean(raw: String): String {
+            val cut = raw.replace(whitespace, " ").trim().take(MAX)
+            return (if (cut.lastOrNull()?.isHighSurrogate() == true) cut.dropLast(1) else cut).trimEnd()
+        }
     }
 }

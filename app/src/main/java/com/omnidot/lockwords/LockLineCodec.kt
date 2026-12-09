@@ -44,7 +44,8 @@ object LockLineCodec {
         return LockLine(id, text, decodePin(item.optJSONObject("pin")))
     }
 
-    private fun decodePin(pin: JSONObject?): LinePin = when (pin?.optString("type")) {
+    /** A missing pin or type means [LinePin.Any]; an unrecognised type throws, so the entry is skipped. */
+    private fun decodePin(pin: JSONObject?): LinePin = when (pin?.optString("type")?.ifBlank { null }) {
         "weekdays" -> {
             val days = pin.optJSONArray("days")
             val set = if (days == null) emptySet() else (0 until days.length())
@@ -53,6 +54,7 @@ object LockLineCodec {
             if (set.isEmpty()) LinePin.Any else LinePin.Weekdays(set)
         }
         "date" -> LinePin.OnDate(LocalDate.parse(pin.getString("date")))
-        else -> LinePin.Any
+        "any", null -> LinePin.Any
+        else -> error("Unknown pin type")
     }
 }
