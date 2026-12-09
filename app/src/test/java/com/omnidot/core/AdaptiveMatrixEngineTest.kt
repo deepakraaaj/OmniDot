@@ -295,4 +295,38 @@ class AdaptiveMatrixEngineTest {
                 assertTrue("$case descent", contentBottom(g, state.rows, LabelPosition.BELOW) <= h * wordsLimit + .5f)
             }
     }
+
+    @Test
+    fun `words start below content and leave room`() {
+        val top = engine.wordsTop(2400 * .80f, 2400)
+        assertEquals(1968f, top, .01f)
+        assertTrue(WordsBlock.SAFE_BOTTOM * 2400 - top >= 0f)
+    }
+
+    @Test
+    fun `large size still ends above the safe line`() {
+        val width = 1080
+        val height = 2400
+        val settings = OmniDotPreferences()
+        val views = listOf(
+            settings.copy(preset = MatrixPreset.YEAR_PROGRESS),
+            settings.copy(preset = MatrixPreset.LIFE_IN_WEEKS),
+            settings.copy(preset = MatrixPreset.GOALS),
+            settings.copy(preset = MatrixPreset.GOALS, vesselShape = com.omnidot.vessel.VesselShape.FOOTSTEPS),
+        )
+        // A 90-char line at 0.5 em per character, wrapped to the text width, plus a 0.8x attribution line.
+        val charsPerLine = { size: Float -> (width * (1f - 2 * .075f) / (size * .5f)).toInt() }
+        val heightAt = { size: Float, maxLines: Int ->
+            val lines = minOf(maxLines, (90 + charsPerLine(size) - 1) / charsPerLine(size))
+            lines * size * 1.2f + size * .4f + size * .8f * 1.2f
+        }
+        views.forEach { view ->
+            val contentBottom = (WordsBlock.SAFE_BOTTOM - WordsBlock.fraction(view)) * height
+            val top = engine.wordsTop(contentBottom, height)
+            val room = WordsBlock.SAFE_BOTTOM * height - top
+            val fit = engine.fitDailyLine(width, com.omnidot.lockwords.LineSize.L.scale, room, heightAt)
+            assertTrue(fit != null)
+            assertTrue(top + heightAt(fit!!.size, fit.maxLines) <= WordsBlock.SAFE_BOTTOM * height)
+        }
+    }
 }

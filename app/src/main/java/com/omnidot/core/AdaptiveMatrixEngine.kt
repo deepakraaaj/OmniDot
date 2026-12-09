@@ -6,12 +6,18 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.util.Size
 import android.view.Display
 import com.omnidot.data.OmniDotPreferences
@@ -20,6 +26,10 @@ import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalsMatrix
 import com.omnidot.goals.VesselCopy
+import com.omnidot.lockwords.DailyLine
+import com.omnidot.lockwords.LineFit
+import com.omnidot.lockwords.LineFont
+import com.omnidot.lockwords.TextFit
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselShape
@@ -116,9 +126,105 @@ class AdaptiveMatrixEngine {
         val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.drawColor(BACKGROUND)
-        if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
+        // The view is drawn in a transparent layer so the watermark can go behind its dots (DST_OVER) once
+        // the dot area is known.
+        val layer = canvas.saveLayer(null, null)
+        val contentBottom = if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
         else drawTimeMatrix(canvas, size, settings, today)
+        if (settings.watermarkEnabled && settings.watermarkText.isNotBlank()) {
+            drawWatermark(canvas, size, settings, goals, (dotAreaTop(size, settings) + contentBottom) / 2f)
+        }
+        canvas.restoreToCount(layer)
+        if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
         return bitmap
+    }
+
+    /** Where the dot area starts: the walk's first print, else the grid top. */
+    private fun dotAreaTop(size: Size, settings: OmniDotPreferences): Float {
+        if (settings.preset == MatrixPreset.GOALS && settings.vesselShape == VesselShape.FOOTSTEPS) {
+            val prints = FootstepPath.layout(size.width, size.height, WALK_DAYS, settings.verticalOffset, settings.matrixScale, WordsBlock.fraction(settings))
+            return prints.minOf { it.cy - it.reach }
+        }
+        return size.height * gridGeometry(size.width, size.height, settings, 1, 1, GAP_RATIO).adjustedTop
+    }
+
+    private fun drawWatermark(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, centerY: Float) {
+        val lines = TextFit.watermarkLines(settings.watermarkText)
+        if (lines.isEmpty()) return
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = WATERMARK
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+            textAlign = Paint.Align.CENTER
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
+        }
+        paint.textSize = TextFit.watermarkSize(
+            widthAt = { s -> paint.textSize = s; lines.maxOf { paint.measureText(it) } },
+            targetWidth = size.width * .85f,
+            maxSize = size.width * .22f,
+        )
+        val cap = Rect().also { paint.getTextBounds("H", 0, 1, it) }.height().toFloat()
+        val pitch = cap * 1.25f
+        val first = centerY - (lines.size - 1) * pitch / 2f + cap / 2f
+        lines.forEachIndexed { i, line -> canvas.drawText(line, size.width / 2f, first + i * pitch, paint) }
+    }
+
+    /** Where the daily line starts, given the lowest y the view drew. */
+    internal fun wordsTop(contentBottom: Float, height: Int): Float = contentBottom + height * .02f
+
+    /** Fits the line into [room]: start 0.032w and minimum 0.026w, both multiplied by [scale]. */
+    internal fun fitDailyLine(width: Int, scale: Float, room: Float, heightAt: (size: Float, maxLines: Int) -> Float): LineFit? =
+        TextFit.dailyLine(heightAt, room, start = width * .032f * scale, min = width * .026f * scale)
+
+    private fun lineTypeface(font: LineFont) = when (font) {
+        LineFont.CLEAN -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        LineFont.CLASSIC -> android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.ITALIC)
+        LineFont.MONO -> android.graphics.Typeface.MONOSPACE
+    }
+
+    private fun drawDailyLine(canvas: Canvas, size: Size, settings: OmniDotPreferences, contentBottom: Float, today: LocalDate) {
+        val quote = DailyLine.pick(settings.lockLines, today) ?: return
+        val top = wordsTop(contentBottom, size.height)
+        val room = WordsBlock.SAFE_BOTTOM * size.height - top
+        val textWidth = (size.width * (1f - 2 * .075f)).toInt()
+        val face = lineTypeface(settings.lineFont)
+        val by = quote.by?.let { "\u2014 $it" }
+
+        fun layoutOf(text: String, paint: TextPaint, maxLines: Int, ellipsize: Boolean) =
+            StaticLayout.Builder.obtain(text, 0, text.length, paint, textWidth)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setMaxLines(maxLines)
+                .apply { if (ellipsize) setEllipsize(TextUtils.TruncateAt.END) }
+                .build()
+
+        fun paintAt(textSize: Float, attribution: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (attribution) Color.argb((Color.alpha(MUTED_TEXT) * .7f).toInt(), Color.red(MUTED_TEXT), Color.green(MUTED_TEXT), Color.blue(MUTED_TEXT)) else MUTED_TEXT
+            this.typeface = face
+            this.textSize = if (attribution) textSize * .8f else textSize
+        }
+
+        fun layouts(textSize: Float, maxLines: Int): Pair<StaticLayout, StaticLayout?> {
+            val ellipsize = maxLines < 3
+            val body = layoutOf(quote.text, paintAt(textSize, false), if (ellipsize) maxLines else Int.MAX_VALUE, ellipsize)
+            val attribution = by?.let { layoutOf(it, paintAt(textSize, true), 1, true) }
+            return body to attribution
+        }
+
+        fun heightOf(textSize: Float, maxLines: Int): Float {
+            val (body, attribution) = layouts(textSize, maxLines)
+            if (maxLines >= 3 && body.lineCount > 3) return Float.MAX_VALUE
+            return body.height + (attribution?.let { textSize * ATTRIBUTION_GAP + it.height } ?: 0f)
+        }
+
+        val fit = fitDailyLine(size.width, settings.lineSize.scale, room, ::heightOf) ?: return
+        val (body, attribution) = layouts(fit.size, fit.maxLines)
+        canvas.save()
+        canvas.translate(size.width * .075f, top)
+        body.draw(canvas)
+        if (attribution != null) {
+            canvas.translate(0f, body.height + fit.size * ATTRIBUTION_GAP)
+            attribution.draw(canvas)
+        }
+        canvas.restore()
     }
 
     // Android does not expose OEM lockscreen overlay bounds. Use an aspect-ratio
@@ -193,7 +299,8 @@ class AdaptiveMatrixEngine {
         letterSpacing = 0.12f
     }
 
-    private fun drawTimeMatrix(canvas: Canvas, size: Size, settings: OmniDotPreferences, today: LocalDate) {
+    /** Returns the lowest y drawn. */
+    private fun drawTimeMatrix(canvas: Canvas, size: Size, settings: OmniDotPreferences, today: LocalDate): Float {
         val state = fitToWidth(stateFor(settings, today), size.width, size.height, settings)
         val labelBelow = settings.labelPosition == LabelPosition.BELOW
         val isLockscreenSafeYear = settings.preset == MatrixPreset.YEAR_PROGRESS
@@ -218,8 +325,9 @@ class AdaptiveMatrixEngine {
             }
             drawDot(canvas, RectF(x, y, x + g.cell, y + g.cell), settings.dotShape, paint)
         }
+        val gridBottom = g.top + state.rows * g.cell + (state.rows - 1) * g.gap
         if (labelBelow) {
-            drawLabelBelow(canvas, size, g, state, settings)
+            return drawLabelBelow(canvas, size, g, state, settings)
         } else if (isLockscreenSafeYear) {
             val remainingPaint = Paint(titlePaint).apply {
                 textSize = max(28f, size.width * .065f)
@@ -228,6 +336,7 @@ class AdaptiveMatrixEngine {
             drawNumberInTodayColor(canvas, state.label, g.left, size.height * (g.adjustedTop - .055f), remainingPaint, settings)
             canvas.drawText("YEAR IN DOTS", g.left, size.height * (g.adjustedTop - .03f), detailPaint)
         }
+        return gridBottom
     }
 
     private fun drawDot(canvas: Canvas, rect: RectF, shape: DotShape, paint: Paint) {
@@ -242,7 +351,8 @@ class AdaptiveMatrixEngine {
     }
 
     /** "80d left · 78%" centred under the grid: the number in today's colour, the words white, the percent muted. */
-    private fun drawLabelBelow(canvas: Canvas, size: Size, g: GridGeometry, state: MatrixState, settings: OmniDotPreferences) {
+    /** Returns the label's lowest y (its baseline plus descent). */
+    private fun drawLabelBelow(canvas: Canvas, size: Size, g: GridGeometry, state: MatrixState, settings: OmniDotPreferences): Float {
         val textSize = labelTextSize(size.width)
         val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
@@ -257,6 +367,7 @@ class AdaptiveMatrixEngine {
         val y = gridBottom + labelBaselineOffset(size.width, g.cell)
         val end = drawNumberInTodayColor(canvas, state.shortLabel, x, y, words, settings)
         canvas.drawText(tail, end, y, rest)
+        return y + textSize * LABEL_DESCENT
     }
 
     internal fun labelTextSize(width: Int): Float = max(14f, width * .028f)
@@ -275,7 +386,8 @@ class AdaptiveMatrixEngine {
         return wordsX + paint.measureText(words)
     }
 
-    private fun drawGoals(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
+    /** Returns the lowest y drawn. */
+    private fun drawGoals(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate): Float {
         if (settings.vesselShape == VesselShape.FOOTSTEPS) return drawWalk(canvas, size, settings, goals, today)
         val matrix = GoalsMatrix.build(goals, settings.lockPeriod, today)
         val g = gridGeometry(size.width, size.height, settings, matrix.columns, matrix.rows, GAP_RATIO)
@@ -303,7 +415,8 @@ class AdaptiveMatrixEngine {
             }
         }
 
-        if (box == null) return
+        val gridBottom = g.top + matrix.rows * g.cell + (matrix.rows - 1) * g.gap
+        if (box == null) return gridBottom
         val rect = RectF(box.left, box.top, box.right, box.bottom)
         val fill = todayFill
         drawDay(canvas, painter, rect, fill, VesselStyle(detailed = true), today = true)
@@ -316,13 +429,14 @@ class AdaptiveMatrixEngine {
             drawFitted(canvas, VesselCopy.count(fill), textX, rect.centerY() - detail.textSize * .4f, maxWidth, count)
             drawFitted(canvas, VesselCopy.line(fill), textX, rect.centerY() + detail.textSize * 1.4f, maxWidth, detail)
         }
+        return max(gridBottom, box.bottom)
     }
 
     /**
      * Footsteps: the last [WALK_DAYS] days as one walk up the screen, whatever the lock period. Each day is a
      * print filling heel to toe; a day with nothing done is a faint empty print, so the walk is never broken.
      */
-    private fun drawWalk(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate) {
+    private fun drawWalk(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate): Float {
         val prints = FootstepPath.layout(size.width, size.height, WALK_DAYS, settings.verticalOffset, settings.matrixScale, WordsBlock.fraction(settings))
         val margin = size.width * .075f
         val adjustedTop = gridGeometry(size.width, size.height, settings, 1, 1, GAP_RATIO).adjustedTop
@@ -383,6 +497,7 @@ class AdaptiveMatrixEngine {
             drawCentered(canvas, VesselCopy.count(todayFill), firstY, margin, size, count)
             drawCentered(canvas, VesselCopy.line(todayFill), secondY, margin, size, detail)
         }
+        return secondY + detail.textSize * LABEL_DESCENT
     }
 
     private fun drawCentered(canvas: Canvas, text: String, y: Float, margin: Float, size: Size, paint: Paint) {
@@ -517,6 +632,8 @@ class AdaptiveMatrixEngine {
         /** Room kept under the label's baseline for its descenders, as a share of its text size. */
         internal const val LABEL_DESCENT = .3f
         private const val BACKGROUND = 0xFF121417.toInt()
+        private const val WATERMARK = 0x14FFFFFF // 8% white
+        private const val ATTRIBUTION_GAP = .4f // space above the attribution, in text sizes
         private const val INACTIVE = -14_277_082 // #FF262626
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B
         private const val TODAY_VESSEL_WIDTH = .11f
