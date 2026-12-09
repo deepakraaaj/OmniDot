@@ -1,0 +1,63 @@
+package com.omnidot.lockwords
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.DayOfWeek
+import java.time.LocalDate
+
+class LockLineCodecTest {
+    @Test
+    fun `round trip keeps every pin kind`() {
+        val lines = listOf(
+            LockLine("a", "Drink water"),
+            LockLine("b", "Gym day", LinePin.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))),
+            LockLine("c", "Mum's birthday", LinePin.OnDate(LocalDate.of(2026, 12, 12))),
+        )
+        assertEquals(lines, LockLineCodec.decode(LockLineCodec.encode(lines)))
+    }
+
+    @Test
+    fun `blank lines are dropped`() {
+        val raw = LockLineCodec.encode(listOf(LockLine("a", "   "), LockLine("b", "Keep")))
+        assertEquals(listOf(LockLine("b", "Keep")), LockLineCodec.decode(raw))
+    }
+
+    @Test
+    fun `newlines collapse`() {
+        assertEquals("a b", LockLine.clean("a\n\n b "))
+    }
+
+    @Test
+    fun `text over 90 chars is cut to 90`() {
+        val long = "x".repeat(120)
+        assertEquals(90, LockLine.clean(long).length)
+        val decoded = LockLineCodec.decode(LockLineCodec.encode(listOf(LockLine("a", long))))
+        assertEquals("x".repeat(90), decoded.single().text)
+    }
+
+    @Test
+    fun `empty weekdays decode as any`() {
+        val raw = """[{"id":"a","text":"Hi","pin":{"type":"weekdays","days":[]}}]"""
+        assertEquals(listOf(LockLine("a", "Hi", LinePin.Any)), LockLineCodec.decode(raw))
+    }
+
+    @Test
+    fun `bad entries are skipped and unknown fields ignored`() {
+        val raw = """[
+          {"id":"bad","text":"x","pin":{"type":"date","date":"nope"}},
+          {"text":"no id"},
+          {"id":"ok","text":"Fine","extra":42,"pin":{"type":"any","more":true}}
+        ]"""
+        assertEquals(listOf(LockLine("ok", "Fine")), LockLineCodec.decode(raw))
+    }
+
+    @Test
+    fun `malformed json gives empty list`() {
+        assertEquals(emptyList<LockLine>(), LockLineCodec.decode("{oops"))
+    }
+
+    @Test
+    fun `null gives empty list`() {
+        assertEquals(emptyList<LockLine>(), LockLineCodec.decode(null))
+    }
+}
