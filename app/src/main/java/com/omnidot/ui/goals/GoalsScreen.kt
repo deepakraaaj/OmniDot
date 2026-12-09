@@ -215,7 +215,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                     }
                 }
             }
-            lockscreenItems(prefs, goals, status, vm)
+            lockscreenItems(prefs, goals, status, vm, snackbar)
         }
         AnimatedVisibility(
             !lockscreenVisible, Modifier.align(Alignment.BottomEnd),

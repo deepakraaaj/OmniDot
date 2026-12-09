@@ -17,6 +17,9 @@ import com.omnidot.goals.CelebrationRules
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalRepository
 import com.omnidot.goals.reminder.CheckInReminderWorker
+import com.omnidot.lockwords.LineFont
+import com.omnidot.lockwords.LineSize
+import com.omnidot.lockwords.LockLine
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
 import com.omnidot.widget.WidgetRefresher
@@ -98,6 +101,23 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
             // A placed widget keeps the midnight chain alive.
             !MatrixSyncPolicy.shouldChain(false, WidgetRefresher.placedCount(getApplication())) -> MatrixSyncWorker.cancel(getApplication())
         }
+    }
+
+    private fun editWords(block: suspend () -> Unit) = edit { block(); refresh() }
+    fun setDailyLineEnabled(enabled: Boolean) = editWords { prefs.setDailyLineEnabled(enabled) }
+    fun setWatermarkEnabled(enabled: Boolean) = editWords { prefs.setWatermarkEnabled(enabled) }
+    fun setWatermarkText(text: String) = editWords { prefs.setWatermarkText(text) }
+    fun setLineFont(font: LineFont) = editWords { prefs.setLineFont(font) }
+    fun setLineSize(size: LineSize) = editWords { prefs.setLineSize(size) }
+    fun saveLine(line: LockLine) = editWords {
+        val lines = prefs.current().lockLines
+        prefs.setLockLines(if (lines.any { it.id == line.id }) lines.map { if (it.id == line.id) line else it } else lines + line)
+    }
+    fun deleteLine(line: LockLine) = editWords { prefs.setLockLines(prefs.current().lockLines.filterNot { it.id == line.id }) }
+    fun restoreLine(line: LockLine, index: Int) = editWords {
+        val lines = prefs.current().lockLines.filterNot { it.id == line.id }.toMutableList()
+        lines.add(index.coerceIn(0, lines.size), line)
+        prefs.setLockLines(lines)
     }
 
     fun apply() = viewModelScope.launch {

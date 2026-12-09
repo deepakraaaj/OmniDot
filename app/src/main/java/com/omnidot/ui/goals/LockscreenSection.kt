@@ -67,11 +67,12 @@ import com.omnidot.ui.components.RaisedOutlineButton
 import java.time.LocalDate
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-fun LazyListScope.lockscreenItems(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
+fun LazyListScope.lockscreenItems(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel, snackbar: SnackbarHostState) {
     val isGoals = prefs.preset == MatrixPreset.GOALS
     item(key = "lockscreen-header") { SectionHeader("Lock screen") }
     stickyHeader(key = "lockscreen-pinned") { PinnedPreview(prefs, goals, status, vm) }
     item(key = "lockscreen-look") { LookCard(prefs, isGoals, vm) }
+    item(key = "lockscreen-words") { WordsCard(prefs, vm, snackbar) }
     item(key = "lockscreen-fit") { FitCard(prefs, isGoals, vm) }
     item(key = "lockscreen-updates") {
         GroupCard("Updates", Icons.Rounded.Update) {
@@ -203,7 +204,7 @@ private fun positionText(v: Float): String {
 }
 
 @Composable
-private fun GroupCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+internal fun GroupCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
     RaisedCard(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Box(
@@ -219,7 +220,7 @@ private fun GroupCard(title: String, icon: ImageVector, content: @Composable Col
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T> ChipRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> ChipRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
     Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { RaisedChip(it == selected, { onSelect(it) }, text(it)) }
