@@ -46,8 +46,9 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh launch: a rotation or recreate must not run the same link again.
         if (savedInstanceState == null) handleDeepLink(intent)
         val initialTab = when (intent?.getStringExtra(EXTRA_OPEN_TAB)) {
-            "goals" -> AppTab.GOALS
-            else -> AppTab.WORKFLOWS
+            "workflows" -> AppTab.WORKFLOWS
+            "settings" -> AppTab.SETTINGS
+            else -> AppTab.GOALS
         }
         setContent {
             OmniDotTheme {
