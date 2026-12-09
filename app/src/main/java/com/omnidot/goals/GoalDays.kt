@@ -43,6 +43,25 @@ object GoalDays {
     }
 
     /**
+     * Consecutive days, ending today or yesterday, on which at least one goal was checked in. A day with no goal in
+     * range neither counts nor breaks the streak; a day with goals and no check-in does. An empty today is not a break.
+     */
+    fun dayStreak(goals: List<Goal>, today: LocalDate): Int {
+        val earliest = goals.minOfOrNull { it.startDate } ?: return 0
+        var count = 0
+        var date = today
+        while (!date.isBefore(earliest)) {
+            val counted = goals.filter { it.countsOn(date, date.isBefore(today)) }
+            if (counted.isNotEmpty()) {
+                if (counted.any { date in it.checkIns }) count++
+                else if (date != today) break
+            }
+            date = date.minusDays(1)
+        }
+        return count
+    }
+
+    /**
      * Whether [this] goal is part of [date]'s fill. An archived goal only counts on past days, and only up to its
      * last check-in (or its end date, if earlier): archiving must not leave every later day looking unfinished.
      */

@@ -147,4 +147,44 @@ class GoalDaysTest {
         assertEquals(0 to 0, GoalDays.showedUp(emptyList(), today))
         assertEquals(1 to 1, GoalDays.showedUp(listOf(fg("a", start = today, checks = mapOf(today to 1L))), today))
     }
+
+    private fun days(vararg offsets: Long) = offsets.map { today.minusDays(it) }.toSet()
+
+    @Test
+    fun `day streak counts consecutive days with any check-in`() {
+        val a = fg("a", checks = days(0, 2).associateWith { 1L })
+        val b = fg("b", checks = days(1).associateWith { 1L })
+        assertEquals(3, GoalDays.dayStreak(listOf(a, b), today))
+    }
+
+    @Test
+    fun `day streak starts yesterday when today is empty`() {
+        val a = fg("a", checks = days(1, 2).associateWith { 1L })
+        assertEquals(2, GoalDays.dayStreak(listOf(a), today))
+    }
+
+    @Test
+    fun `a day with goals and nothing done breaks it`() {
+        val a = fg("a", checks = days(0, 2).associateWith { 1L })
+        assertEquals(1, GoalDays.dayStreak(listOf(a), today))
+    }
+
+    @Test
+    fun `days with no active goal neither count nor break`() {
+        val a = fg("a", end = today.minusDays(4), checks = days(4).associateWith { 1L })
+        val b = fg("b", start = today.minusDays(1), checks = days(0, 1).associateWith { 1L })
+        assertEquals(3, GoalDays.dayStreak(listOf(a, b), today))
+    }
+
+    @Test
+    fun `no goals gives zero`() {
+        assertEquals(0, GoalDays.dayStreak(emptyList(), today))
+    }
+
+    @Test
+    fun `long streaks are counted fully`() {
+        val start = today.minusDays(1200)
+        val a = fg("a", start = start, checks = (0L..1200L).associate { today.minusDays(it) to 1L })
+        assertEquals(1201, GoalDays.dayStreak(listOf(a), today))
+    }
 }
