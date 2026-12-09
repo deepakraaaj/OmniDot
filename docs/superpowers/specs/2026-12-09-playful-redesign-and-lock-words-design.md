@@ -226,3 +226,27 @@ Deterministic per date: the same date always gives the same line.
 - Final palette values after viewing on the device (keep the teal identity and the contrast rule).
 - Icons for settings sections and the empty-state recipe cards (Material rounded icons).
 - Where exactly the restyle stops for very rare surfaces (e.g. the code editor keeps its monospace look).
+
+## Addendum (2026-12-09, owner feedback after first device look)
+
+Approved by the owner in conversation.
+
+1. **Lock screen section layout.** The preview stays pinned at the top of the screen while the Lock screen settings scroll under it. Apply and its status sit right next to the pinned preview, so the owner never has to scroll away from what they are changing. Chip and switch changes show in the preview immediately; slider changes show when the finger lifts (a full wallpaper render per drag frame would cost smoothness).
+2. **Plain dots.** Year and Life already draw only dots with no goal elements. When either is chosen, the section hides the goal-only controls (Day shape, Period), and the chips read "Goals · Year dots · Life dots". There is no new view. *(Controller call: the owner asked for "only dots, like the first version". Year/Life are exactly that, so a duplicate view would only add confusion.)*
+3. **Quote styles.** The daily line has a style and a size:
+   - Styles: **Clean** (`sans-serif-medium`), **Classic** (serif italic), **Mono** (monospace).
+   - Sizes: **S / M / L**, which scale the start and minimum sizes by 0.85 / 1.0 / 1.2.
+   - Text still shrinks, then ellipsizes, to fit its block.
+   - Attribution sits on its own line at 0.8× size and 70% of the muted alpha.
+   - The choice applies to every view. Defaults: Clean, M.
+4. **Notifications.**
+   - **Sound:** OmniDot's own original chime, a short two-note sound generated in-repo with no third-party audio.
+   - **Rich look:** a custom layout shows today's progress (done/total bar), the day streak with the flame, and pending goals as coloured dots with titles.
+   - **Check off from it:** with 1–3 pending goals, one "Done" action per goal, labelled with the goal title. With more than 3, the first three get actions and the rest show in the list. After a tap, the notification re-posts silently with what's left, and closes when nothing is left.
+   - **Streak at risk:** one extra evening nudge if the streak is 2 or more and nothing is done today, at the reminder time plus 2 h. It is skipped if that time is after 22:30. It respects the reminder on/off setting and goes on its own channel.
+   - The small icon becomes a proper monochrome status icon.
+5. **Logo.**
+   - A new adaptive icon: a dark `#10151A` background with a 4×4 grid of round dots. The first dots are teal `#1FC7B2`, today's dot is gold `#FFC83D` with a soft ring, and the rest are muted `#2A3540`. Everything stays inside the 66dp safe zone.
+   - A monochrome layer for themed icons.
+   - The owner approves it from a phone screenshot before release.
+6. **Later, as a separate spec:** workflow triggers (Rain, Midnight, calls/SMS/any-app notifications, Bluetooth/DND/airplane, places).
