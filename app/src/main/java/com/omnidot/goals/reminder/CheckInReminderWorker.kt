@@ -7,6 +7,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.omnidot.data.PreferencesManager
+import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalRepository
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -21,9 +22,12 @@ class CheckInReminderWorker(appContext: Context, params: WorkerParameters) : Cor
         val today = LocalDate.now()
         // A run a few seconds early (clock adjustments) reschedules for later today; never alert twice.
         if (!ReminderSchedule.shouldNotify(settings.reminderLastNotifiedDay, today)) return Result.success()
-        val pending = ReminderSchedule.pendingToday(GoalRepository(applicationContext).current(), today)
+        val goals = GoalRepository(applicationContext).current()
+        val pending = ReminderSchedule.pendingToday(goals, today)
         if (pending.isNotEmpty()) {
-            CheckInNotifier.show(applicationContext, pending, today)
+            val streak = GoalDays.dayStreak(goals, today)
+            val anyDoneToday = goals.any { it.activeOn(today) && today in it.checkIns }
+            CheckInNotifier.show(applicationContext, pending, today, streak, anyDoneToday)
             preferences.setReminderLastNotified(today)
         }
         return Result.success()

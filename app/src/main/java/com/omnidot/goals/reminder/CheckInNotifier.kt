@@ -16,7 +16,7 @@ object CheckInNotifier {
     const val CHANNEL_ID = "goal_checkins"
     const val NOTIFICATION_ID = 4201
 
-    fun show(context: Context, pending: List<Goal>, today: LocalDate) {
+    fun show(context: Context, pending: List<Goal>, today: LocalDate, streak: Int, anyDoneToday: Boolean) {
         if (pending.isEmpty()) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -33,14 +33,13 @@ object CheckInNotifier {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(open)
             .setAutoCancel(true)
+        val text = ReminderCopy.of(pending, streak, anyDoneToday)
+        builder.setContentTitle(text.title)
+        text.body?.let { builder.setContentText(it) }
         if (pending.size == 1) {
             val goal = pending.single()
-            builder.setContentTitle("Did you do ${goal.title} today?")
-                .addAction(0, "Done", action(context, CheckInReceiver.ACTION_DONE, goal.id, today, 1))
+            builder.addAction(0, "Done", action(context, CheckInReceiver.ACTION_DONE, goal.id, today, 1))
                 .addAction(0, "Not today", action(context, CheckInReceiver.ACTION_SKIP, goal.id, today, 2))
-        } else {
-            builder.setContentTitle("${pending.size} goals to check in")
-                .setContentText(pending.joinToString(" · ") { it.title })
         }
         if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
             manager.notify(NOTIFICATION_ID, builder.build())
