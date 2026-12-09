@@ -73,7 +73,7 @@ fun StreakFlame(count: Int, modifier: Modifier = Modifier, size: Dp = 40.dp, bou
                 "$n",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
-                color = tint,
+                color = if (count == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             )
         }
     }

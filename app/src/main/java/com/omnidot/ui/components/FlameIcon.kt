@@ -15,11 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.omnidot.ui.theme.Flame
 import com.omnidot.ui.theme.OmniDotTheme
 
-private var cachedFlame: ImageVector? = null
-
-/** Hand-built 24x24 flame silhouette (outer flame with a small inner cut-out). */
-val Icons.Rounded.Flame: ImageVector
-    get() = cachedFlame ?: materialIcon(name = "Rounded.Flame") {
+private val flameVector: ImageVector by lazy {
+    materialIcon(name = "Rounded.Flame") {
         materialPath(pathFillType = PathFillType.EvenOdd) {
             moveTo(12f, 2f)
             curveTo(12.6f, 5.2f, 15f, 6.8f, 16.6f, 9f)
@@ -39,7 +36,11 @@ val Icons.Rounded.Flame: ImageVector
             curveTo(9f, 18.3f, 10.3f, 19.4f, 12f, 19.4f)
             close()
         }
-    }.also { cachedFlame = it }
+    }
+}
+
+/** Hand-built 24x24 flame silhouette (outer flame with a small inner cut-out). */
+val Icons.Rounded.Flame: ImageVector get() = flameVector
 
 @Preview(name = "dark", backgroundColor = 0xFF10151A, showBackground = true)
 @Composable

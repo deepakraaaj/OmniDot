@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,9 +46,11 @@ fun RaisedButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = if (enabled) 1f else 0.4f
+    val bg = MaterialTheme.colorScheme.background
+    // Opaque blend: a translucent face would let the edge show through.
     RaisedSurface(
-        faceColor = color.copy(alpha = alpha),
-        edgeColor = edgeColor.copy(alpha = alpha),
+        faceColor = if (enabled) color else lerp(color, bg, 0.6f),
+        edgeColor = if (enabled) edgeColor else lerp(edgeColor, bg, 0.6f),
         shape = ButtonShape,
         cornerRadius = 16.dp,
         edge = ButtonEdge,
@@ -70,7 +73,8 @@ fun RaisedOutlineButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val alpha = if (enabled) 1f else 0.4f
-    val stroke = MaterialTheme.colorScheme.outline.copy(alpha = alpha)
+    val outline = MaterialTheme.colorScheme.outline
+    val stroke = if (enabled) outline else lerp(outline, MaterialTheme.colorScheme.background, 0.6f)
     RaisedSurface(
         faceColor = MaterialTheme.colorScheme.surface,
         edgeColor = stroke,

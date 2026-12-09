@@ -46,8 +46,8 @@ fun Modifier.pressDown(interactionSource: MutableInteractionSource, edge: Dp = 4
 
 /**
  * Shared raised surface: an edge drawn [edge] below the face, with the edge included in
- * the measured height so pressing never shifts neighbours. [edgeCornerShape] radius is
- * given in dp so the edge can be drawn without knowing the Shape's size.
+ * the measured height so pressing never shifts neighbours. [cornerRadius] is given in dp
+ * so the edge can be drawn without knowing the Shape's size.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

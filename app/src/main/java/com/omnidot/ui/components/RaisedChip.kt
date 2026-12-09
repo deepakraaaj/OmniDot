@@ -36,7 +36,7 @@ fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: 
     ) {
         Text(
             label,
-            modifier = Modifier.defaultMinSize(minHeight = 44.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             color = if (selected) colors.onSecondaryContainer else colors.onSurface,
