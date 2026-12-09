@@ -1,6 +1,7 @@
 package com.omnidot.ui.workflows
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.omnidot.script.AndroidOmniApi
+import com.omnidot.ui.components.RaisedChip
+import com.omnidot.ui.components.RaisedOutlineButton
 import com.omnidot.script.ScriptResult
 import com.omnidot.script.ScriptRunner
 import com.omnidot.script.ScriptTemplates
@@ -82,7 +83,8 @@ fun CodeEditor(code: String, ruleId: String, onChange: (String) -> Unit) {
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 220.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(12.dp),
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)).padding(12.dp),
         ) {
             val lines = value.text.count { it == '\n' } + 1
             Text(
@@ -106,15 +108,15 @@ fun CodeEditor(code: String, ruleId: String, onChange: (String) -> Unit) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Symbols.forEach { symbol ->
-                AssistChip(onClick = {
+                RaisedChip(selected = false, onClick = {
                     val start = value.selection.start
                     val end = value.selection.end
                     val text = value.text.replaceRange(start, end, symbol)
                     update(TextFieldValue(text, TextRange(start + symbol.length)))
-                }, label = { Text(symbol, fontFamily = FontFamily.Monospace) })
+                }, label = symbol)
             }
         }
-        OutlinedButton(
+        RaisedOutlineButton(
             onClick = {
                 running = true
                 scope.launch {
@@ -128,14 +130,15 @@ fun CodeEditor(code: String, ruleId: String, onChange: (String) -> Unit) {
                 }
             },
             enabled = !running && value.text.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-            Text(if (running) "Running…" else "Run with sample event", modifier = Modifier.padding(start = 6.dp))
+            Text(if (running) "Running…" else "Run with sample event")
         }
         result?.let { r ->
             Column(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(12.dp),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+                    .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(if (r.ok) "Log" else "Log · failed", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

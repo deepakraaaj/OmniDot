@@ -24,6 +24,10 @@ import com.omnidot.automation.*
 import com.omnidot.core.MatrixPreset
 import com.omnidot.alarm.DaysText
 import com.omnidot.ui.MaxContentWidth
+import com.omnidot.ui.components.RaisedButton
+import com.omnidot.ui.components.RaisedCard
+import com.omnidot.ui.components.RaisedChip
+import com.omnidot.ui.components.RaisedOutlineButton
 import com.omnidot.alarm.formatClock
 import kotlinx.coroutines.launch
 
@@ -79,13 +83,13 @@ fun WorkflowEditor(
         bottomBar = {
             Surface(tonalElevation = 2.dp) {
                 Row(Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = MaxContentWidth).navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = { onTest(rule) }, enabled = WorkflowText.canSave(rule), modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Test")
+                    RaisedOutlineButton(onClick = { onTest(rule) }, enabled = WorkflowText.canSave(rule), modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = null); Text("Test")
                     }
-                    Button(
+                    RaisedButton(
                         onClick = { onSave(rule.copy(name = WorkflowText.name(rule))) },
                         enabled = WorkflowText.canSave(rule),
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                        modifier = Modifier.weight(1f),
                     ) { Text("Save") }
                 }
             }
@@ -97,7 +101,7 @@ fun WorkflowEditor(
             if (rule.trigger.needsAppAlive) Note("Works while OmniDot is running. Background reliability comes in the next update.")
             if (rule.trigger == AutomationTrigger.SCHEDULED_TIME) {
                 val minute = DaysText.parseTime(rule.scheduledTime) ?: (7 * 60)
-                OutlinedButton(
+                RaisedOutlineButton(
                     onClick = {
                         android.app.TimePickerDialog(context, { _, h, m -> rule = rule.copy(scheduledTime = DaysText.formatTime(h * 60 + m)) },
                             minute / 60, minute % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
@@ -108,14 +112,14 @@ fun WorkflowEditor(
                     style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     java.time.DayOfWeek.entries.forEach { day ->
-                        FilterChip(
+                        RaisedChip(
                             selected = rule.days.isEmpty() || day in rule.days,
                             onClick = {
                                 val current = if (rule.days.isEmpty()) java.time.DayOfWeek.entries.toSet() else rule.days
                                 val next = if (day in current) current - day else current + day
                                 rule = rule.copy(days = if (next.size == 7) emptySet() else next)
                             },
-                            label = { Text(day.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault())) },
+                            label = day.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.getDefault()),
                         )
                     }
                 }
@@ -172,8 +176,8 @@ fun WorkflowEditor(
 
 @Composable
 private fun ChoiceRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    RaisedCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -196,6 +200,7 @@ private fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ActionFields(
     rule: AutomationRule,
@@ -209,13 +214,13 @@ private fun ActionFields(
             Field(rule.targetMessage, { onChange(rule.copy(targetMessage = it)) }, "Words to speak", "Charging started", minLines = 2)
             Note("Tip: {greeting} speaks a good morning with today's goals.")
             Text("Voice", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                VoiceStyle.entries.forEachIndexed { i, style ->
-                    SegmentedButton(
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VoiceStyle.entries.forEach { style ->
+                    RaisedChip(
                         selected = rule.speechPitch == style.pitch && rule.speechRate == style.rate,
                         onClick = { onChange(rule.copy(speechPitch = style.pitch, speechRate = style.rate)) },
-                        shape = SegmentedButtonDefaults.itemShape(i, VoiceStyle.entries.size),
-                    ) { Text(style.label) }
+                        label = style.label,
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -233,11 +238,9 @@ private fun ActionFields(
         AutomationAction.SET_PHONE_ALARM -> {
             Text("Ring after", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             val options = listOf(5, 10, 20, 30, 60)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                options.forEachIndexed { i, m ->
-                    SegmentedButton(rule.alarmInMinutes == m, { onChange(rule.copy(alarmInMinutes = m)) }, SegmentedButtonDefaults.itemShape(i, options.size)) {
-                        Text(if (m < 60) "$m min" else "1 h", maxLines = 1)
-                    }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { m ->
+                    RaisedChip(rule.alarmInMinutes == m, { onChange(rule.copy(alarmInMinutes = m)) }, if (m < 60) "$m min" else "1 h")
                 }
             }
             Field(rule.alarmLabel, { onChange(rule.copy(alarmLabel = it.take(60))) }, "Alarm label", "Link from {sender}")
@@ -247,9 +250,9 @@ private fun ActionFields(
             Field(rule.alarmLabel, { onChange(rule.copy(alarmLabel = it.take(40))) }, "Label (optional)", "Morning run")
             Text("Snooze", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
             val options = listOf(5, 10, 15)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                options.forEachIndexed { i, m ->
-                    SegmentedButton(rule.snoozeMinutes == m, { onChange(rule.copy(snoozeMinutes = m)) }, SegmentedButtonDefaults.itemShape(i, options.size)) { Text("$m min") }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                options.forEach { m ->
+                    RaisedChip(rule.snoozeMinutes == m, { onChange(rule.copy(snoozeMinutes = m)) }, "$m min")
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -264,12 +267,10 @@ private fun ActionFields(
                  else "Tip: choose \"At a time\" above to use this as your wake-up alarm.")
         }
         AutomationAction.SEND_WHATSAPP, AutomationAction.CALL_PHONE -> {
-            Surface(Modifier.fillMaxWidth().padding(top = 12.dp), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(if (rule.contactPhone.isBlank()) "No contact chosen" else "${rule.contactName} · ${rule.contactPhone}", style = MaterialTheme.typography.bodyLarge)
-                    TextButton(onClick = onPickContact) { Text(if (rule.contactPhone.isBlank()) "Choose contact" else "Change contact") }
-                    contactNote?.let { Note(it) }
-                }
+            RaisedCard(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                Text(if (rule.contactPhone.isBlank()) "No contact chosen" else "${rule.contactName} · ${rule.contactPhone}", style = MaterialTheme.typography.bodyLarge)
+                TextButton(onClick = onPickContact) { Text(if (rule.contactPhone.isBlank()) "Choose contact" else "Change contact") }
+                contactNote?.let { Note(it) }
             }
             Field(rule.targetMessage, { onChange(rule.copy(targetMessage = it)) },
                 if (rule.action == AutomationAction.CALL_PHONE) "Say aloud on this phone" else "WhatsApp message", "Running 5 minutes late", minLines = 2)

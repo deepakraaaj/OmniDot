@@ -55,7 +55,7 @@ object WorkflowText {
         val failed = status.startsWith("Error") || status.startsWith("✕") || status.startsWith("Failed")
         if (failed) {
             val reason = status.removePrefix("✕").trim().removePrefix("Failed:").removePrefix("Error:").trim()
-            return LastRun("✕ $reason", true)
+            return LastRun(reason, true)
         }
         val minutes = (nowMillis - rule.lastRunTime) / 60_000
         val ago = when {
@@ -64,7 +64,7 @@ object WorkflowText {
             minutes < 24 * 60 -> "${minutes / 60} h ago"
             else -> "${minutes / (24 * 60)} d ago"
         }
-        return LastRun("✓ Ran $ago", false)
+        return LastRun("Ran $ago", false)
     }
 
     fun canSave(rule: AutomationRule): Boolean {

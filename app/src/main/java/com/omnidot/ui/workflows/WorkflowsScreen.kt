@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,11 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -37,12 +33,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.omnidot.automation.AutomationRule
 import com.omnidot.automation.HealthCheck
 import com.omnidot.automation.HealthIssue
 import com.omnidot.automation.WorkflowRecipes
+import com.omnidot.ui.components.RaisedCard
+import com.omnidot.ui.components.RaisedIconButton
 import com.omnidot.ui.components.SectionHeader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -79,7 +78,7 @@ fun WorkflowsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Workflows", style = MaterialTheme.typography.headlineMedium)
+                Text("Workflows", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Small automations that run on your phone.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -113,22 +112,21 @@ fun WorkflowsScreen(
             if (suggestions.isNotEmpty()) {
                 item { SectionHeader(if (rules.isEmpty()) "Start with a recipe" else "More ideas") }
                 items(suggestions, key = { it.title }) { recipe ->
-                    Surface(
-                        Modifier.fillMaxWidth().clickable { onOpenEditor(recipe.build()) },
-                        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+                    RaisedCard(
+                        Modifier.fillMaxWidth(),
+                        onClick = { onOpenEditor(recipe.build()) },
+                        contentPadding = PaddingValues(20.dp),
                     ) {
-                        Column(Modifier.padding(16.dp)) {
-                            Text(recipe.title, style = MaterialTheme.typography.titleMedium)
-                            Text(recipe.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(recipe.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(recipe.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
-        ExtendedFloatingActionButton(
+        RaisedIconButton(
             onClick = { onOpenEditor(null) },
-            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-            text = { Text("New workflow") },
+            icon = Icons.Rounded.Add,
+            contentDescription = "New workflow",
             modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(16.dp),
         )
     }
@@ -136,13 +134,13 @@ fun WorkflowsScreen(
 
 @Composable
 private fun HealthBanner(issue: HealthIssue, extra: Int, onFix: () -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp),
+    RaisedCard(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp)) {
+        Row(Modifier.fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(issue.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(issue.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 Text(issue.detail + if (extra > 0) " (+$extra more in Settings)" else "",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(0.dp))
             TextButton(onClick = onFix) { Text("Fix") }

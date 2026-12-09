@@ -26,10 +26,10 @@ class WorkflowTextTest {
         val now = 10_000_000L
         val base = rule(AutomationTrigger.POWER_CONNECTED, AutomationAction.VIBRATE)
         assertEquals(WorkflowText.LastRun("Not run yet", false), WorkflowText.lastRun(base, now))
-        assertEquals(WorkflowText.LastRun("✓ Ran just now", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 20_000, lastRunStatus = "ok"), now))
-        assertEquals(WorkflowText.LastRun("✓ Ran 5 min ago", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 300_000, lastRunStatus = "ok"), now))
-        assertEquals(WorkflowText.LastRun("✕ boom", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "Error: boom"), now))
-        assertEquals(WorkflowText.LastRun("✕ bad", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "✕ Failed: bad"), now))
+        assertEquals(WorkflowText.LastRun("Ran just now", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 20_000, lastRunStatus = "ok"), now))
+        assertEquals(WorkflowText.LastRun("Ran 5 min ago", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 300_000, lastRunStatus = "ok"), now))
+        assertEquals(WorkflowText.LastRun("boom", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "Error: boom"), now))
+        assertEquals(WorkflowText.LastRun("bad", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "✕ Failed: bad"), now))
     }
 
     @Test

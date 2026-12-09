@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.omnidot.ui.components.RaisedChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,8 +67,8 @@ fun <T> ChoiceSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = category == null, onClick = { category = null }, label = { Text("All") })
-                categories.forEach { c -> FilterChip(selected = category == c, onClick = { category = c }, label = { Text(c) }) }
+                RaisedChip(selected = category == null, onClick = { category = null }, label = "All")
+                categories.forEach { c -> RaisedChip(selected = category == c, onClick = { category = c }, label = c) }
             }
             LazyColumn(Modifier.heightIn(max = 520.dp).padding(top = 8.dp)) {
                 items(visible) { item ->
