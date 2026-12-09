@@ -7,6 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -89,6 +94,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
         goals.withIndex().associate { (index, goal) -> goal.id to GoalPalette.colorOf(goal, index) }
     }
     val listState = rememberLazyListState()
+    val lockscreenVisible by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == "lockscreen" } } }
     val dayStreak = remember(goals, today) { GoalDays.dayStreak(goals, today) }
     val todayFill = remember(goals, today) { GoalDays.dayFill(today, goals, today) }
 
@@ -205,10 +211,14 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                     }
                 }
             }
-            item { LockscreenSection(prefs, goals, status, vm) }
+            item(key = "lockscreen") { LockscreenSection(prefs, goals, status, vm) }
         }
-        RaisedIconButton({ editor = null; editorOpen = true }, Icons.Rounded.Add, "New goal",
-            Modifier.align(Alignment.BottomEnd).padding(16.dp))
+        AnimatedVisibility(
+            !lockscreenVisible, Modifier.align(Alignment.BottomEnd),
+            enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut(),
+        ) {
+            RaisedIconButton({ editor = null; editorOpen = true }, Icons.Rounded.Add, "New goal", Modifier.padding(16.dp))
+        }
         ParticleBurstLayer(burst, Modifier.matchParentSize())
         ParticleBurstLayer(bigBurst, Modifier.matchParentSize())
         Box(Modifier.align(Alignment.TopCenter)) {

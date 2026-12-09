@@ -14,7 +14,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.Update
+import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import com.omnidot.ui.components.RaisedSlider
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -64,35 +82,40 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
     SectionHeader("Lock screen")
     preview?.let { PhonePreview(it) }
     Spacer(Modifier.height(16.dp))
-    RaisedCard(Modifier.fillMaxWidth()) {
-        if (prefs.preset == MatrixPreset.GOALS) {
+    val isGoals = prefs.preset == MatrixPreset.GOALS
+    GroupCard("Look", Icons.Rounded.Palette) {
+        if (isGoals) {
             ShapePicker(prefs.vesselShape, prefs.profileVariant, vm::setVesselShape, vm::setProfileVariant)
             Spacer(Modifier.height(8.dp))
         }
-        Dropdown("Show", MatrixPreset.entries, prefs.preset, { it.title }, vm::setPreset)
-        if (prefs.preset == MatrixPreset.GOALS) Dropdown("Period", LockPeriod.entries, prefs.lockPeriod, { it.label }, vm::setPeriod)
+        ChipRow("Show", MatrixPreset.entries, prefs.preset, { presetLabel(it) }, vm::setPreset)
+        if (isGoals) ChipRow("Period", LockPeriod.entries, prefs.lockPeriod, { periodLabel(it) }, vm::setPeriod)
         if (prefs.preset == MatrixPreset.LIFE_IN_WEEKS) {
             RaisedOutlineButton(onClick = {
                 val d = prefs.birthDate
                 DatePickerDialog(context, { _, y, m, day -> vm.setBirthDate(LocalDate.of(y, m + 1, day)) }, d.year, d.monthValue - 1, d.dayOfMonth)
                     .apply { datePicker.maxDate = System.currentTimeMillis() }.show()
-            }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("Birth date · ${prefs.birthDate}") }
+            }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("Birth date · ${prefs.birthDate}") }
         }
-        Text("Position", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 16.dp))
-        Slider(offset, { offset = it }, valueRange = -.15f..0.15f, onValueChangeFinished = { vm.setOffset(offset) })
-        Text("Size", style = MaterialTheme.typography.labelLarge)
-        Slider(scale, { scale = it }, valueRange = .6f..1.6f, onValueChangeFinished = { vm.setScale(scale) })
-        if (prefs.preset != MatrixPreset.GOALS) {
-            Text("Height", style = MaterialTheme.typography.labelLarge)
-            Slider(stretch, { stretch = it }, valueRange = .5f..2f, onValueChangeFinished = { vm.setHeightStretch(stretch) })
-            Text("Spacing", style = MaterialTheme.typography.labelLarge)
-            Slider(spacing, { spacing = it }, valueRange = .1f..1.2f, onValueChangeFinished = { vm.setDotSpacing(spacing) })
-            Dropdown("Dot shape", DotShape.entries, prefs.dotShape, { it.label }, vm::setDotShape)
-            Dropdown("Days left label", LabelPosition.entries, prefs.labelPosition, { it.label }, vm::setLabelPosition)
+        if (!isGoals) {
+            ChipRow("Dot shape", DotShape.entries, prefs.dotShape, { it.label }, vm::setDotShape)
+            ChipRow("Days left label", LabelPosition.entries, prefs.labelPosition, { it.label }, vm::setLabelPosition)
             ColorChoice("Past days", PAST_COLORS, prefs.accentColor, vm::setPastColor)
             ColorChoice("Today", TODAY_COLORS, prefs.todayColor, vm::setTodayColor)
             ColorChoice("Days ahead", FUTURE_COLORS, prefs.futureColor, vm::setFutureColor)
         }
+    }
+    Spacer(Modifier.height(12.dp))
+    GroupCard("Fit", Icons.Rounded.Straighten) {
+        RaisedSlider("Position", offset, { offset = it }, -.15f..0.15f, ::positionText, onValueChangeFinished = { vm.setOffset(offset) })
+        RaisedSlider("Size", scale, { scale = it }, .6f..1.6f, ::percentText, onValueChangeFinished = { vm.setScale(scale) })
+        if (!isGoals) {
+            RaisedSlider("Height", stretch, { stretch = it }, .5f..2f, ::percentText, onValueChangeFinished = { vm.setHeightStretch(stretch) })
+            RaisedSlider("Spacing", spacing, { spacing = it }, .1f..1.2f, ::percentText, onValueChangeFinished = { vm.setDotSpacing(spacing) })
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    GroupCard("Updates", Icons.Rounded.Update) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text("Update every midnight", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(prefs.automaticUpdates, vm::setAutomaticUpdates)
@@ -111,19 +134,50 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun presetLabel(preset: MatrixPreset) = when (preset) {
+    MatrixPreset.GOALS -> "Goals"
+    MatrixPreset.YEAR_PROGRESS -> "Year"
+    MatrixPreset.LIFE_IN_WEEKS -> "Life"
+}
+
+private fun periodLabel(period: LockPeriod) = when (period) {
+    LockPeriod.THIS_MONTH -> "Month"
+    LockPeriod.LAST_12_WEEKS -> "12 weeks"
+    LockPeriod.THIS_YEAR -> "Year"
+}
+
+private fun percentText(v: Float) = "${(v * 100).roundToInt()}%"
+
+private fun positionText(v: Float): String {
+    val pct = (v * 100).roundToInt()
+    return when {
+        pct < 0 -> "Up ${-pct}%"
+        pct > 0 -> "Down $pct%"
+        else -> "Centre"
+    }
+}
+
 @Composable
-private fun <T> Dropdown(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded, { expanded = it }, Modifier.padding(top = 8.dp)) {
-        OutlinedTextField(
-            value = text(selected), onValueChange = {}, readOnly = true, label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-        )
-        ExposedDropdownMenu(expanded, { expanded = false }) {
-            options.forEach { DropdownMenuItem(text = { Text(text(it)) }, onClick = { onSelect(it); expanded = false }) }
+private fun GroupCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    RaisedCard(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
+        content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ChipRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
+    Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { RaisedChip(it == selected, { onSelect(it) }, text(it)) }
     }
 }
 
@@ -163,16 +217,42 @@ private fun ShapePicker(
 ) {
     val sample = remember { DayFill(LocalDate.now(), 4, listOf(GoalPalette.colors[0], GoalPalette.colors[1])) }
     Text("Day shape", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 8.dp))
-    Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val fade = 24.dp
+    Row(
+        Modifier
+            .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+            .drawWithContent {
+                drawContent()
+                val f = fade.toPx().coerceAtMost(size.width / 2f)
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = f),
+                    size = Size(f, size.height), blendMode = BlendMode.DstIn,
+                )
+                drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - f, endX = size.width),
+                    topLeft = Offset(size.width - f, 0f), size = Size(f, size.height), blendMode = BlendMode.DstIn,
+                )
+            }
+            .horizontalScroll(rememberScrollState())
+            .selectableGroup()
+            .padding(horizontal = fade, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         VesselShape.entries.forEach { option ->
             val isSelected = option == shape
-            val outline = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+            val tile = RoundedCornerShape(14.dp)
+            val ring = MaterialTheme.colorScheme.primary
+            val outline = MaterialTheme.colorScheme.outline
             Box(
                 Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(if (isSelected) 3.dp else 1.dp, outline, RoundedCornerShape(10.dp))
+                    .then(if (isSelected) Modifier.drawBehind {
+                        drawRoundRect(ring, topLeft = Offset(0f, 3.dp.toPx()), cornerRadius = CornerRadius(14.dp.toPx()))
+                    } else Modifier)
+                    .background(MaterialTheme.colorScheme.surface, tile)
+                    .border(if (isSelected) 3.dp else 2.dp, if (isSelected) ring else outline, tile)
+                    .clip(tile)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onShape(option) }
-                    .padding(4.dp)
+                    .padding(6.dp)
                     .semantics { contentDescription = "${option.label} day shape" },
             ) {
                 DayVessel(sample, option, variant, Modifier.size(48.dp), animated = false)

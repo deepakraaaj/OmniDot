@@ -1,6 +1,7 @@
 package com.omnidot.ui.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -8,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.omnidot.ui.theme.Nunito
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
@@ -41,19 +45,27 @@ fun SurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 @Composable
 fun PhonePreview(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
     val ratio = bitmap.width.toFloat() / bitmap.height
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val colors = MaterialTheme.colorScheme
+    val frame = RoundedCornerShape(36.dp)
+    Box(modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
         Box(
-            Modifier.fillMaxWidth(0.55f).widthIn(max = 240.dp).aspectRatio(ratio).clip(RoundedCornerShape(28.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(28.dp)),
+            Modifier.fillMaxWidth(0.55f).widthIn(max = 240.dp)
+                .background(colors.surface, frame)
+                .border(2.dp, colors.outline, frame)
+                .padding(8.dp),
         ) {
-            Image(bitmap, contentDescription = "Lock screen preview", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            Text(
-                "10:09",
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Light,
-                color = androidx.compose.ui.graphics.Color.White,
-            )
+            Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(28.dp))) {
+                Image(bitmap, contentDescription = "Lock screen preview", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                Text(
+                    "10:09",
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
+                    fontFamily = Nunito,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Light,
+                    color = androidx.compose.ui.graphics.Color.White,
+                )
+            }
+            Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(6.dp).background(colors.outline, CircleShape))
         }
     }
 }
