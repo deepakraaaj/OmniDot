@@ -12,6 +12,8 @@ import com.omnidot.core.MatrixSyncWorker
 import com.omnidot.core.WallpaperRefresher
 import com.omnidot.data.OmniDotPreferences
 import com.omnidot.data.PreferencesManager
+import com.omnidot.goals.Celebration
+import com.omnidot.goals.CelebrationRules
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalRepository
 import com.omnidot.goals.reminder.CheckInReminderWorker
@@ -20,6 +22,7 @@ import com.omnidot.vessel.VesselShape
 import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -45,6 +48,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     val applyStatus = _applyStatus.asStateFlow()
     private val _firstGoalCreated = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val firstGoalCreated = _firstGoalCreated.asSharedFlow()
+    private val _celebrations = MutableSharedFlow<Celebration>(extraBufferCapacity = 1)
+    val celebrations: SharedFlow<Celebration> = _celebrations.asSharedFlow()
 
     fun save(goal: Goal) = viewModelScope.launch {
         val wasEmpty = repository.current().none { !it.archived }
@@ -62,6 +67,13 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun restore(goal: Goal) = viewModelScope.launch { repository.save(goal); refresh() }
     fun archive(goal: Goal) = viewModelScope.launch { repository.saveEdit(goal.copy(archived = true)); refresh() }
     fun toggle(goalId: String, date: LocalDate) = viewModelScope.launch { repository.toggle(goalId, date); refresh() }
+    fun checkIn(goalId: String, date: LocalDate) = viewModelScope.launch {
+        val today = LocalDate.now()
+        val before = repository.current()
+        repository.toggle(goalId, date, today)
+        CelebrationRules.after(before, repository.current(), goalId, date, today)?.let { _celebrations.tryEmit(it) }
+        refresh()
+    }
     fun startFrom(ids: Set<String>, date: LocalDate) = viewModelScope.launch { repository.startFrom(ids, date); refresh() }
     fun setDayNote(goalId: String, date: LocalDate, text: String) = viewModelScope.launch { repository.setDayNote(goalId, date, text); refresh() }
 
