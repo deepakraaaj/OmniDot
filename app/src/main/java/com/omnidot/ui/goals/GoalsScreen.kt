@@ -2,14 +2,12 @@ package com.omnidot.ui.goals
 
 import android.Manifest
 import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -28,8 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +40,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.GoalPalette
+import com.omnidot.ui.components.ParticleBurstLayer
 import com.omnidot.ui.components.SectionHeader
+import com.omnidot.ui.components.StreakFlame
+import com.omnidot.ui.components.rememberBurstState
+import com.omnidot.ui.components.rememberReducedMotion
+import com.omnidot.ui.theme.extras
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -74,10 +82,51 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
         goals.withIndex().associate { (index, goal) -> goal.id to GoalPalette.colorOf(goal, index) }
     }
     val listState = rememberLazyListState()
+    val dayStreak = remember(goals, today) { GoalDays.dayStreak(goals, today) }
 
-    Box(Modifier.fillMaxSize().padding(padding)) {
+    // Celebration: bubble centres (root coordinates) and the overlay box, kept out of state; read only on a check-in.
+    val bubbleCentres = remember { mutableMapOf<String, Offset>() }
+    val boxBounds = remember { arrayOf(Rect.Zero) }
+    val burst = rememberBurstState()
+    val bigBurst = rememberBurstState()
+    val reduced = rememberReducedMotion()
+    val view = LocalView.current
+    val gold = MaterialTheme.extras.gold
+    val flame = MaterialTheme.extras.flame
+    val currentColors by rememberUpdatedState(colorsById)
+    var flameBounce by remember { mutableIntStateOf(0) }
+    var bannerText by remember { mutableStateOf("") }
+    var bannerStreak by remember { mutableIntStateOf(0) }
+    var bannerVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(vm, reduced, gold, flame) {
+        vm.celebrations.collect { c ->
+            view.performHapticFeedback(
+                if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY,
+            )
+            if (c.streakAfter > c.streakBefore) flameBounce++
+            val box = boxBounds[0]
+            val goalColor = currentColors[c.goalId]?.let { Color(it) } ?: gold
+            if (!reduced) {
+                bubbleCentres[c.goalId]?.let { burst.fire(it - box.topLeft, listOf(goalColor, gold), 16) }
+            }
+            if (c.dayComplete) {
+                if (!reduced) bigBurst.fire(Offset(box.width / 2f, 0f), listOf(goalColor, gold, flame), 60)
+                val now = LocalDate.now()
+                bannerText = when (c.day) {
+                    now -> "All done today"
+                    now.minusDays(1) -> "Yesterday's all done"
+                    else -> "${c.day.format(dayFormat)} all done"
+                }
+                bannerStreak = c.streakAfter
+                bannerVisible = true
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize().padding(padding).onGloballyPositioned { boxBounds[0] = it.boundsInRoot() }) {
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
+                StreakFlame(dayStreak, bounceKey = flameBounce)
                 Text("Goals", style = MaterialTheme.typography.headlineMedium)
                 Text("Mark the days you showed up. Your lock screen keeps count.", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -113,8 +162,11 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                 }
                 items(dayGoals, key = { "day-${it.id}" }) { goal ->
                     TodayRow(goal, day, colorsById.getValue(goal.id),
-                        onToggle = { vm.toggle(goal.id, day) }, onNote = { noteFor = goal.id to day },
-                        onEdit = { editor = goal; editorOpen = true })
+                        onToggle = { vm.checkIn(goal.id, day) }, onNote = { noteFor = goal.id to day },
+                        onEdit = { editor = goal; editorOpen = true },
+                        bubbleModifier = Modifier.onGloballyPositioned {
+                            bubbleCentres[goal.id] = it.positionInRoot() + Offset(it.size.width / 2f, it.size.height / 2f)
+                        })
                 }
             }
             item { SectionHeader("All goals") }
@@ -147,6 +199,11 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
             icon = { Icon(Icons.Rounded.Add, contentDescription = null) }, text = { Text("New goal") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
+        ParticleBurstLayer(burst, Modifier.matchParentSize())
+        ParticleBurstLayer(bigBurst, Modifier.matchParentSize())
+        Box(Modifier.align(Alignment.TopCenter)) {
+            AllDoneBanner(bannerText, bannerStreak, bannerVisible, onDismiss = { bannerVisible = false })
+        }
     }
 
     fun archiveGoal(goal: Goal) {
@@ -188,7 +245,10 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TodayRow(goal: Goal, day: LocalDate, color: Int, onToggle: () -> Unit, onNote: () -> Unit, onEdit: () -> Unit) {
+private fun TodayRow(
+    goal: Goal, day: LocalDate, color: Int, onToggle: () -> Unit, onNote: () -> Unit, onEdit: () -> Unit,
+    bubbleModifier: Modifier = Modifier,
+) {
     val done = day in goal.checkIns
     val note = goal.dayNotes[day]
     val dot = Color(color)
@@ -197,9 +257,9 @@ private fun TodayRow(goal: Goal, day: LocalDate, color: Int, onToggle: () -> Uni
             .combinedClickable(onClickLabel = "Toggle ${goal.title}", onLongClickLabel = "Edit ${goal.title}", onClick = onToggle, onLongClick = onEdit)
             .semantics { stateDescription = if (done) "Done" else "Not done" },
         shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(16.dp).clip(CircleShape).then(if (done) Modifier.background(dot) else Modifier.border(2.dp, dot, CircleShape)))
-            Spacer(Modifier.width(12.dp))
+        Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            CheckBubble(done, dot, onClick = onToggle, contentDescription = goal.title, modifier = bubbleModifier)
+            Spacer(Modifier.width(8.dp))
             GoalIconBadge(goal, color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
