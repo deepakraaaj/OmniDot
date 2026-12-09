@@ -142,7 +142,8 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     }
 
     Box(Modifier.fillMaxSize().padding(padding).onGloballyPositioned { boxBounds[0] = it.boundsInRoot() }) {
-        LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item(key = "top-spacer") { Spacer(Modifier.height(4.dp)) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StreakFlame(dayStreak, bounceKey = flameBounce)
