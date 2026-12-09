@@ -1,7 +1,6 @@
 package com.omnidot.ui.goals
 
 import android.app.DatePickerDialog
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,6 +22,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.omnidot.ui.theme.extras
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,6 +31,10 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import com.omnidot.ui.components.RaisedButton
+import com.omnidot.ui.components.RaisedCard
+import com.omnidot.ui.components.RaisedOutlineButton
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -78,16 +82,18 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GoalTier.entries.forEach { t ->
                     val selected = tier == t
-                    Surface(
-                        modifier = Modifier.weight(1f).clickable {
+                    RaisedCard(
+                        modifier = Modifier.weight(1f)
+                            .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(24.dp)) else Modifier),
+                        onClick = {
                             if (!iconTouched) icon = GoalIconKey.defaultFor(t)
                             tier = t
                         },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) t.color().copy(alpha = .18f) else MaterialTheme.colorScheme.surfaceVariant,
-                        border = if (selected) BorderStroke(2.dp, t.color()) else null,
+                        role = Role.RadioButton,
+                        semantics = { this.selected = selected },
+                        contentPadding = PaddingValues(12.dp),
                     ) {
-                        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             GoalIcon(GoalIconKey.defaultFor(t), t.color(), 28.dp)
                             TierShape(t, 14.dp, Modifier.padding(vertical = 6.dp))
                             Text(t.label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
@@ -164,35 +170,35 @@ fun GoalEditorSheet(initial: Goal?, goals: List<Goal>, onDismiss: () -> Unit, on
                     }
                 }
             }
-            OutlinedButton(onClick = { pick(start, null) { start = it; if (end?.isBefore(it) == true) end = it } }, modifier = Modifier.fillMaxWidth()) {
+            RaisedOutlineButton(onClick = { pick(start, null) { start = it; if (end?.isBefore(it) == true) end = it } }, modifier = Modifier.fillMaxWidth()) {
                 Text("Starts ${start.format(dateFormat)}")
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { pick(end ?: start.plusDays(29), start) { end = it } }, modifier = Modifier.weight(1f)) {
+                RaisedOutlineButton(onClick = { pick(end ?: start.plusDays(29), start) { end = it } }, modifier = Modifier.weight(1f)) {
                     Text(end?.let { "Ends ${it.format(dateFormat)}" } ?: "No end date")
                 }
                 if (end != null) TextButton(onClick = { end = null }) { Text("Clear") }
             }
-            Button(
+            RaisedButton(
                 onClick = {
                     onSave((initial ?: Goal(UUID.randomUUID().toString(), "", "", tier, start, null, emptySet()))
                         .copy(title = title.trim(), icon = icon.name, tier = tier, startDate = start, endDate = end, color = color,
                             note = note.trim().ifEmpty { null }))
                 },
                 enabled = title.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) { Text("Save goal") }
             if (initial != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    RaisedOutlineButton(
                         onClick = onArchive,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Archive goal" },
+                        modifier = Modifier.weight(1f),
                     ) { Text("Archive") }
-                    OutlinedButton(
+                    RaisedButton(
                         onClick = onDelete,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { contentDescription = "Delete goal" },
+                        color = MaterialTheme.extras.coral,
+                        edgeColor = androidx.compose.ui.graphics.lerp(MaterialTheme.extras.coral, Color.Black, 0.3f),
+                        modifier = Modifier.weight(1f),
                     ) { Text("Delete goal") }
                 }
             }

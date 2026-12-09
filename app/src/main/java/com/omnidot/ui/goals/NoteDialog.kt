@@ -6,7 +6,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.omnidot.ui.components.RaisedButton
+import com.omnidot.ui.components.RaisedOutlineButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,10 +34,10 @@ fun NoteDialog(title: String, subtitle: String, initial: String, onDismiss: () -
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        confirmButton = { RaisedButton(onClick = { onSave(text) }) { Text("Save") } },
         dismissButton = {
-            if (initial.isNotEmpty()) TextButton(onClick = { onSave("") }) { Text("Clear") }
-            else TextButton(onClick = onDismiss) { Text("Cancel") }
+            if (initial.isNotEmpty()) RaisedOutlineButton(onClick = { onSave("") }) { Text("Clear") }
+            else RaisedOutlineButton(onClick = onDismiss) { Text("Cancel") }
         },
     )
 }

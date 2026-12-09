@@ -20,6 +20,9 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.ui.unit.dp
 import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalDays
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
+import com.omnidot.ui.components.RaisedOutlineButton
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -38,6 +41,7 @@ fun GoalDetailSheet(
     onDelete: () -> Unit,
 ) {
     val today = LocalDate.now()
+    val view = LocalView.current
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     val (done, elapsed) = GoalDays.progress(goal, today)
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -81,7 +85,10 @@ fun GoalDetailSheet(
                                             enabled = enabled,
                                             onLongClickLabel = "Note for ${date.dayOfMonth}",
                                             onLongClick = { onNote(date) },
-                                        ) { onToggle(date) },
+                                        ) {
+                                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                            onToggle(date)
+                                        },
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text("${date.dayOfMonth}", style = MaterialTheme.typography.bodyMedium,
@@ -116,9 +123,9 @@ fun GoalDetailSheet(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
-                OutlinedButton(onClick = onArchive, modifier = Modifier.weight(1f)) { Text("Archive") }
-                OutlinedButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("Delete") }
+                RaisedOutlineButton(onClick = onEdit, modifier = Modifier.weight(1f)) { Text("Edit") }
+                RaisedOutlineButton(onClick = onArchive, modifier = Modifier.weight(1f)) { Text("Archive") }
+                RaisedOutlineButton(onClick = onDelete, modifier = Modifier.weight(1f)) { Text("Delete") }
             }
         }
     }

@@ -26,12 +26,24 @@ import com.omnidot.automation.HealthIssue
 import com.omnidot.automation.SoundSynthesizer
 import com.omnidot.automation.VoiceFeedbackManager
 import com.omnidot.automation.VoiceStyle
-import com.omnidot.ui.components.SectionHeader
-import com.omnidot.ui.components.SurfaceCard
+import com.omnidot.ui.components.RaisedButton
+import com.omnidot.ui.components.RaisedCard
+import com.omnidot.ui.components.RaisedChip
+import com.omnidot.ui.components.RaisedOutlineButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: OmniDotViewModel) {
     val context = LocalContext.current
@@ -51,14 +63,13 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("Settings", style = MaterialTheme.typography.headlineMedium)
 
-        SectionHeader("Voice")
-        SurfaceCard {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                VoiceStyle.entries.forEachIndexed { i, style ->
-                    SegmentedButton(prefs.voiceStyle == style, { vm.setVoiceStyle(style) }, SegmentedButtonDefaults.itemShape(i, VoiceStyle.entries.size)) { Text(style.label) }
+        SettingsCard("Voice", Icons.Rounded.RecordVoiceOver) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VoiceStyle.entries.forEach { style ->
+                    RaisedChip(prefs.voiceStyle == style, { vm.setVoiceStyle(style) }, style.label)
                 }
             }
-            TextButton(onClick = {
+            RaisedOutlineButton(modifier = Modifier.padding(vertical = 12.dp), onClick = {
                 scope.launch {
                     SoundSynthesizer.playSoftBell(); delay(700)
                     VoiceFeedbackManager.speak(context, "Take a breath. You're doing well.", prefs.voiceStyle.pitch, prefs.voiceStyle.rate, prefs.voiceStyle.volume)
@@ -67,8 +78,7 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
             Text("New speak steps use this style. More voices are coming.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
-        SectionHeader("Check-in reminder")
-        SurfaceCard {
+        SettingsCard("Check-in reminder", Icons.Rounded.NotificationsActive) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Ask me every evening", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(prefs.reminderEnabled, { on ->
@@ -77,14 +87,13 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
                 })
             }
             val h = prefs.reminderMinuteOfDay / 60; val m = prefs.reminderMinuteOfDay % 60
-            OutlinedButton(onClick = { TimePickerDialog(context, { _, hh, mm -> vm.setReminderTime(hh * 60 + mm) }, h, m, false).show() },
+            RaisedOutlineButton(onClick = { TimePickerDialog(context, { _, hh, mm -> vm.setReminderTime(hh * 60 + mm) }, h, m, false).show() },
                 enabled = prefs.reminderEnabled, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("At %02d:%02d".format(h, m))
             }
         }
 
-        SectionHeader("Permissions")
-        SurfaceCard {
+        SettingsCard("Permissions", Icons.Rounded.Shield) {
             PermissionRow("Notifications", probe.notificationsGranted) {
                 if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 else context.startActivity(HealthCheck.fixIntent(context, HealthIssue.NOTIFICATIONS_BLOCKED))
@@ -93,16 +102,15 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
             PermissionRow("Background usage", probe.backgroundAllowed) { context.startActivity(HealthCheck.fixIntent(context, HealthIssue.BACKGROUND_RESTRICTED)) }
         }
 
-        SectionHeader("Remote trigger")
-        SurfaceCard {
+        SettingsCard("Remote trigger", Icons.Rounded.Key) {
             Text("Tasker, ADB and links must include this key.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectionContainer { Text(key, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 8.dp)) }
-            Row {
-                TextButton(onClick = {
+            Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RaisedOutlineButton(onClick = {
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("OmniDot key", key))
                     scope.launch { snackbar.showSnackbar("Key copied") }
                 }) { Text("Copy") }
-                TextButton(onClick = vm::regenerateRemoteKey) { Text("New key") }
+                RaisedButton(onClick = vm::regenerateRemoteKey) { Text("New key") }
             }
             SelectionContainer {
                 Text(
@@ -112,8 +120,7 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
             }
         }
 
-        SectionHeader("About")
-        SurfaceCard {
+        SettingsCard("About", Icons.Rounded.Info) {
             val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             Text("OmniDot $version", style = MaterialTheme.typography.bodyLarge)
             Text("Local-first automations and goals. Apache License 2.0.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,5 +138,21 @@ private fun PermissionRow(title: String, granted: Boolean, onFix: () -> Unit) {
                 color = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!granted) TextButton(onClick = onFix) { Text("Fix") }
+    }
+}
+
+@Composable
+private fun SettingsCard(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    Spacer(Modifier.height(16.dp))
+    RaisedCard {
+        Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(10.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        content()
     }
 }
