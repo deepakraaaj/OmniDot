@@ -78,6 +78,12 @@ From the Duolingo ingredients, the owner chose: chunky tactile UI, celebrations,
   - Dark: background `#10151A`, surface `#1A2229`, raised edge `#0B0F13`. Light: background `#FFFFFF`,
     surface `#F4F7F8`, raised edge `#DDE3E6`.
   - Text contrast ≥ 4.5:1 on its background (check with a contrast tool before committing the palette).
+- **No emoji anywhere the user sees (owner's rule):** UI copy, banners, chips, notifications, built-in quotes and
+  the lock screen. Use vector icons instead: a custom flame `ImageVector` for streaks, Material rounded icons elsewhere.
+  The workflow card's "✓ Ran 2 min ago" / "✕ Failed" glyphs become a check / error icon beside plain text
+  (`WorkflowText.LastRun` keeps its `failed` flag; the glyph prefix is dropped and its tests updated). Lines the user
+  types themselves are drawn as typed. Legacy goal emoji stay as stored data only (already mapped to icons by
+  `GoalIconKey`).
 - **Shapes:** cards 24dp radius, buttons 16dp, chips fully round. Strokes are 2dp, and borders replace the flat tonal fills.
 
 ### 4.2 Components (`ui/components/`)
@@ -108,7 +114,7 @@ after the toggle is saved, so the UI does not guess.
   `Animatable` 0→1 over ~650ms, removed when it finishes), with a haptic (`HapticFeedbackConstants.CONFIRM` on API 30+,
   `VIRTUAL_KEY` below). If it raised the day streak, the header `StreakFlame` bounces.
 - **Big (last goal of the shown day done):** a full-width burst of ~60 particles from the top of the list,
-  and a banner card that slides in: "All done today 🔥 N-day streak" (for an earlier day: "Yesterday's all done" /
+  and a banner card that slides in: flame icon + "All done today · N-day streak" (for an earlier day: "Yesterday's all done" /
   "Mon, 1 Dec all done", then the streak). N is the streak after the tick, even when back-filling raised it by
   several days; the flame bounces once whenever `streakAfter > streakBefore`. It dismisses on tap or after 4s. Particle
   count is capped for performance.
@@ -120,7 +126,7 @@ after the toggle is saved, so the UI does not guess.
   neither count nor break the streak. This matches the existing "showed up" meaning. Unit tested.
 - **Goals header:** a large `StreakFlame` with "day streak", and under it "Today: 2 of 3 done" (from `GoalDays.dayFill`).
   It replaces the current "Goals" title and subtitle line. The `ProgressCard` stays below.
-- **Goal rows:** a `🔥 N` chip from the existing `GoalDays.currentStreak` when N ≥ 2.
+- **Goal rows:** a small chip (flame icon + N) from the existing `GoalDays.currentStreak` when N ≥ 2.
 - **Evening reminder:** when the day streak is ≥ 2 and today has nothing done, the title becomes
   "Keep your N-day streak going" (`CheckInNotifier`). The old title moves into the body: with one goal pending,
   the body is "Did you do {goal} today?" and Done / Not today stay; with several, the body is the goal list as now.
