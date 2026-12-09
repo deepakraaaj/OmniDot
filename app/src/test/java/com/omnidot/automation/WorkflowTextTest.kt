@@ -29,6 +29,7 @@ class WorkflowTextTest {
         assertEquals(WorkflowText.LastRun("Ran just now", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 20_000, lastRunStatus = "ok"), now))
         assertEquals(WorkflowText.LastRun("Ran 5 min ago", false), WorkflowText.lastRun(base.copy(lastRunTime = now - 300_000, lastRunStatus = "ok"), now))
         assertEquals(WorkflowText.LastRun("boom", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "Error: boom"), now))
+        assertEquals(WorkflowText.LastRun("x", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "Failed: x"), now))
         assertEquals(WorkflowText.LastRun("bad", true), WorkflowText.lastRun(base.copy(lastRunTime = now - 1, lastRunStatus = "✕ Failed: bad"), now))
     }
 

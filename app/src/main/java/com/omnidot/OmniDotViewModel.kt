@@ -70,9 +70,9 @@ class OmniDotViewModel(application: Application) : AndroidViewModel(application)
     fun testAutomation(rule: AutomationRule, onResult: ((String) -> Unit)? = null) = viewModelScope.launch {
         val result = AutomationEngine.execute(getApplication(), rule)
         val msg = if (result.isSuccess) {
-            "✓ Success: ${result.getOrNull()}"
+            "Success: ${result.getOrNull()}"
         } else {
-            "✕ Failed: ${result.exceptionOrNull()?.message}"
+            "Failed: ${result.exceptionOrNull()?.message}"
         }
         automationRepository.recordRun(rule.id, msg)
         onResult?.invoke(msg)
