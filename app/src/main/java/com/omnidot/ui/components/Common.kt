@@ -10,7 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -43,29 +44,31 @@ fun SurfaceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 @Composable
-fun PhonePreview(bitmap: ImageBitmap, modifier: Modifier = Modifier) {
+fun PhonePreview(bitmap: ImageBitmap, modifier: Modifier = Modifier, width: Dp = 112.dp) {
     val ratio = bitmap.width.toFloat() / bitmap.height
     val colors = MaterialTheme.colorScheme
-    val frame = RoundedCornerShape(36.dp)
-    Box(modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+    // Frame details scale with the width (designed at 200dp).
+    val k = width.value / 200f
+    val frame = RoundedCornerShape((36 * k).dp)
+    Box(modifier.width(width)) {
         Box(
-            Modifier.fillMaxWidth(0.55f).widthIn(max = 240.dp)
+            Modifier.fillMaxWidth()
                 .background(colors.surface, frame)
                 .border(2.dp, colors.outline, frame)
-                .padding(8.dp),
+                .padding((8 * k).dp),
         ) {
-            Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(28.dp))) {
+            Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape((28 * k).dp))) {
                 Image(bitmap, contentDescription = "Lock screen preview", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                 Text(
                     "10:09",
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 44.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = (44 * k).dp),
                     fontFamily = Nunito,
-                    fontSize = 32.sp,
+                    fontSize = (32 * k).sp,
                     fontWeight = FontWeight.Light,
                     color = androidx.compose.ui.graphics.Color.White,
                 )
             }
-            Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).size(6.dp).background(colors.outline, CircleShape))
+            Box(Modifier.align(Alignment.TopCenter).padding(top = (8 * k).dp).size((6 * k).dp).background(colors.outline, CircleShape))
         }
     }
 }

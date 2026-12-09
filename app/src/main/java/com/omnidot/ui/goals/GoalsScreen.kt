@@ -96,7 +96,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     val listState = rememberLazyListState()
     val lockscreenVisible by remember { derivedStateOf {
         val info = listState.layoutInfo
-        info.visibleItemsInfo.firstOrNull { it.key == "lockscreen" }?.let { it.offset < info.viewportEndOffset / 2 } == true
+        info.visibleItemsInfo.firstOrNull { it.key == "lockscreen-pinned" }?.let { it.offset < info.viewportEndOffset / 2 } == true
     } }
     val dayStreak = remember(goals, today) { GoalDays.dayStreak(goals, today) }
     val todayFill = remember(goals, today) { GoalDays.dayFill(today, goals, today) }
@@ -214,7 +214,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
                     }
                 }
             }
-            item(key = "lockscreen") { LockscreenSection(prefs, goals, status, vm) }
+            lockscreenItems(prefs, goals, status, vm)
         }
         AnimatedVisibility(
             !lockscreenVisible, Modifier.align(Alignment.BottomEnd),

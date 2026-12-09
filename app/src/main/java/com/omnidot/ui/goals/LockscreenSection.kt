@@ -1,7 +1,10 @@
 package com.omnidot.ui.goals
 
 import android.app.DatePickerDialog
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -63,33 +66,80 @@ import com.omnidot.ui.components.RaisedChip
 import com.omnidot.ui.components.RaisedOutlineButton
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
-    val context = LocalContext.current
-    var offset by remember(prefs.verticalOffset) { mutableFloatStateOf(prefs.verticalOffset) }
-    var scale by remember(prefs.matrixScale) { mutableFloatStateOf(prefs.matrixScale) }
-    var spacing by remember(prefs.dotSpacing) { mutableFloatStateOf(prefs.dotSpacing) }
-    var stretch by remember(prefs.heightStretch) { mutableFloatStateOf(prefs.heightStretch) }
-    val metrics = LocalContext.current.resources.displayMetrics
-    val previewHeight = (432f * maxOf(metrics.widthPixels, metrics.heightPixels) / minOf(metrics.widthPixels, metrics.heightPixels)).toInt()
-    // Render on a background thread so dragging the sliders stays smooth.
-    val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, offset, scale, spacing, stretch, previewHeight) {
-        value = withContext(Dispatchers.Default) {
-            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs.copy(verticalOffset = offset, matrixScale = scale, dotSpacing = spacing, heightStretch = stretch), goals).asImageBitmap()
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun LazyListScope.lockscreenItems(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
+    val isGoals = prefs.preset == MatrixPreset.GOALS
+    item(key = "lockscreen-header") { SectionHeader("Lock screen") }
+    stickyHeader(key = "lockscreen-pinned") { PinnedPreview(prefs, goals, status, vm) }
+    item(key = "lockscreen-look") { LookCard(prefs, isGoals, vm) }
+    item(key = "lockscreen-fit") { FitCard(prefs, isGoals, vm) }
+    item(key = "lockscreen-updates") {
+        GroupCard("Updates", Icons.Rounded.Update) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Update every midnight", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(prefs.automaticUpdates, vm::setAutomaticUpdates)
+            }
         }
     }
-    SectionHeader("Lock screen")
-    preview?.let { PhonePreview(it) }
-    Spacer(Modifier.height(16.dp))
-    val isGoals = prefs.preset == MatrixPreset.GOALS
+}
+
+@Composable
+private fun PinnedPreview(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
+    val metrics = LocalContext.current.resources.displayMetrics
+    val previewHeight = (432f * maxOf(metrics.widthPixels, metrics.heightPixels) / minOf(metrics.widthPixels, metrics.heightPixels)).toInt()
+    // Rendered off the main thread; the last bitmap stays on screen while the next one renders.
+    // Sliders save on release, so this re-renders per release, not per frame.
+    val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, previewHeight) {
+        value = withContext(Dispatchers.Default) {
+            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs, goals).asImageBitmap()
+        }
+    }
+    val divider = MaterialTheme.colorScheme.outline
+    Row(
+        Modifier
+            // The list has 16dp side padding; stretch the strip to the screen edges.
+            .layout { measurable, constraints ->
+                val extra = 32.dp.roundToPx()
+                val p = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+                layout(constraints.maxWidth, p.height) { p.place(-extra / 2, 0) }
+            }
+            .background(MaterialTheme.colorScheme.background)
+            .drawBehind { drawRect(divider, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx())) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        preview?.let { PhonePreview(it, width = 112.dp) } ?: Spacer(Modifier.width(112.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = androidx.compose.ui.Alignment.Start) {
+            Text(viewName(prefs.preset), style = MaterialTheme.typography.titleMedium)
+            val (statusText, statusColor) = when (status) {
+                ApplyStatus.Applied -> "Applied" to MaterialTheme.colorScheme.primary
+                ApplyStatus.Applying -> "Applying…" to MaterialTheme.colorScheme.onSurfaceVariant
+                is ApplyStatus.Error -> status.message to MaterialTheme.colorScheme.error
+                else -> null to Color.Unspecified
+            }
+            if (statusText != null) Text(statusText, style = MaterialTheme.typography.bodySmall, color = statusColor)
+            RaisedButton(onClick = { vm.apply() }, enabled = status !is ApplyStatus.Applying, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(top = 8.dp)) {
+                Text(if (status is ApplyStatus.Applying) "Applying…" else "Apply")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LookCard(prefs: OmniDotPreferences, isGoals: Boolean, vm: GoalsViewModel) {
+    val context = LocalContext.current
     GroupCard("Look", Icons.Rounded.Palette) {
-        if (isGoals) {
-            ShapePicker(prefs.vesselShape, prefs.profileVariant, vm::setVesselShape, vm::setProfileVariant)
-            Spacer(Modifier.height(8.dp))
+        AnimatedVisibility(isGoals) {
+            Column {
+                ShapePicker(prefs.vesselShape, prefs.profileVariant, vm::setVesselShape, vm::setProfileVariant)
+                Spacer(Modifier.height(8.dp))
+            }
         }
         ChipRow("Show", MatrixPreset.entries, prefs.preset, { presetLabel(it) }, vm::setPreset)
-        if (isGoals) ChipRow("Period", LockPeriod.entries, prefs.lockPeriod, { periodLabel(it) }, vm::setPeriod)
+        AnimatedVisibility(isGoals) {
+            Column { ChipRow("Period", LockPeriod.entries, prefs.lockPeriod, { periodLabel(it) }, vm::setPeriod) }
+        }
         if (prefs.preset == MatrixPreset.LIFE_IN_WEEKS) {
             RaisedOutlineButton(onClick = {
                 val d = prefs.birthDate
@@ -105,7 +155,14 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
             ColorChoice("Days ahead", FUTURE_COLORS, prefs.futureColor, vm::setFutureColor)
         }
     }
-    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun FitCard(prefs: OmniDotPreferences, isGoals: Boolean, vm: GoalsViewModel) {
+    var offset by remember(prefs.verticalOffset) { mutableFloatStateOf(prefs.verticalOffset) }
+    var scale by remember(prefs.matrixScale) { mutableFloatStateOf(prefs.matrixScale) }
+    var spacing by remember(prefs.dotSpacing) { mutableFloatStateOf(prefs.dotSpacing) }
+    var stretch by remember(prefs.heightStretch) { mutableFloatStateOf(prefs.heightStretch) }
     GroupCard("Fit", Icons.Rounded.Straighten) {
         RaisedSlider("Position", offset, { offset = it }, -.15f..0.15f, ::positionText, onValueChangeFinished = { vm.setOffset(offset) })
         RaisedSlider("Size", scale, { scale = it }, .6f..1.6f, ::percentText, onValueChangeFinished = { vm.setScale(scale) })
@@ -114,30 +171,18 @@ fun LockscreenSection(prefs: OmniDotPreferences, goals: List<Goal>, status: Appl
             RaisedSlider("Spacing", spacing, { spacing = it }, .1f..1.2f, ::percentText, onValueChangeFinished = { vm.setDotSpacing(spacing) })
         }
     }
-    Spacer(Modifier.height(12.dp))
-    GroupCard("Updates", Icons.Rounded.Update) {
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text("Update every midnight", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(prefs.automaticUpdates, vm::setAutomaticUpdates)
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    RaisedButton(onClick = { vm.apply() }, enabled = status !is ApplyStatus.Applying, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-        Text(if (status is ApplyStatus.Applying) "Applying…" else "Apply to lock screen")
-    }
-    when (status) {
-        ApplyStatus.Applied -> Text("Lock screen updated. It refreshes after each check-in.", style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
-        is ApplyStatus.Error -> Text(status.message, style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-        else -> Unit
-    }
+}
+
+private fun viewName(preset: MatrixPreset) = when (preset) {
+    MatrixPreset.GOALS -> "Goals"
+    MatrixPreset.YEAR_PROGRESS -> "Year dots"
+    MatrixPreset.LIFE_IN_WEEKS -> "Life dots"
 }
 
 private fun presetLabel(preset: MatrixPreset) = when (preset) {
     MatrixPreset.GOALS -> "Goals"
-    MatrixPreset.YEAR_PROGRESS -> "Year"
-    MatrixPreset.LIFE_IN_WEEKS -> "Life"
+    MatrixPreset.YEAR_PROGRESS -> "Year dots"
+    MatrixPreset.LIFE_IN_WEEKS -> "Life dots"
 }
 
 private fun periodLabel(period: LockPeriod) = when (period) {
