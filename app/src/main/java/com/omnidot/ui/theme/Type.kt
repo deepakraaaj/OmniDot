@@ -15,6 +15,7 @@ private fun nunito(weight: FontWeight) = Font(
 )
 
 val Nunito = FontFamily(
+    nunito(FontWeight.Light),
     nunito(FontWeight.Normal),
     nunito(FontWeight.SemiBold),
     nunito(FontWeight.Bold),

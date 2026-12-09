@@ -94,7 +94,10 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
         goals.withIndex().associate { (index, goal) -> goal.id to GoalPalette.colorOf(goal, index) }
     }
     val listState = rememberLazyListState()
-    val lockscreenVisible by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.any { it.key == "lockscreen" } } }
+    val lockscreenVisible by remember { derivedStateOf {
+        val info = listState.layoutInfo
+        info.visibleItemsInfo.firstOrNull { it.key == "lockscreen" }?.let { it.offset < info.viewportEndOffset / 2 } == true
+    } }
     val dayStreak = remember(goals, today) { GoalDays.dayStreak(goals, today) }
     val todayFill = remember(goals, today) { GoalDays.dayFill(today, goals, today) }
 
