@@ -155,12 +155,22 @@ class AdaptiveMatrixEngine {
         val availableWidth = width - margin * 2
         // Leave room under the grid for the "80d left" label when it sits below.
         val screenBottom = height * (if (labelBelow) .92f else .97f).let {
-            if (block > 0f) min(it, WordsBlock.SAFE_BOTTOM - block - if (labelBelow) .05f else 0f) else it
+            if (block > 0f) min(it, WordsBlock.SAFE_BOTTOM - block) else it
         }
         val availableHeight = (if (fillWidth) screenBottom else bottom) - top
-        val heightFit = availableHeight / (rows + (rows - 1) * gapRatio)
+        val rowsSpan = rows + (rows - 1) * gapRatio
+        val heightFit = if (block > 0f && fillWidth && labelBelow) {
+            // The label hangs under the grid by its real offset; its baseline and descent end above the words block too.
+            val text = labelTextSize(width)
+            min(
+                (availableHeight - text * LABEL_DESCENT) / (rowsSpan + LABEL_GAP),
+                (availableHeight - text * (LABEL_GAP + LABEL_DESCENT)) / rowsSpan,
+            )
+        } else {
+            availableHeight / rowsSpan
+        }
         val fitted = min(availableWidth / (columns + (columns - 1) * gapRatio), heightFit)
-        // A larger scale may not push the grid into the words block.
+        // A larger scale may not push the grid (or its label) into the words block.
         val cell = (fitted * settings.matrixScale).let { if (block > 0f) min(it, heightFit) else it }
         val gap = cell * gapRatio
         val gridWidth = columns * cell + (columns - 1) * gap
@@ -233,7 +243,7 @@ class AdaptiveMatrixEngine {
 
     /** "80d left · 78%" centred under the grid: the number in today's colour, the words white, the percent muted. */
     private fun drawLabelBelow(canvas: Canvas, size: Size, g: GridGeometry, state: MatrixState, settings: OmniDotPreferences) {
-        val textSize = max(14f, size.width * .028f)
+        val textSize = labelTextSize(size.width)
         val words = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             this.textSize = textSize
@@ -244,10 +254,15 @@ class AdaptiveMatrixEngine {
         val width = words.measureText(state.shortLabel) + rest.measureText(tail)
         val x = (size.width - width) / 2f
         val gridBottom = g.top + state.rows * g.cell + (state.rows - 1) * g.gap
-        val y = gridBottom + max(g.cell * 2.2f, textSize * 2.2f)
+        val y = gridBottom + labelBaselineOffset(size.width, g.cell)
         val end = drawNumberInTodayColor(canvas, state.shortLabel, x, y, words, settings)
         canvas.drawText(tail, end, y, rest)
     }
+
+    internal fun labelTextSize(width: Int): Float = max(14f, width * .028f)
+
+    /** How far below the grid's last row the label's baseline sits. */
+    internal fun labelBaselineOffset(width: Int, cell: Float): Float = max(cell * LABEL_GAP, labelTextSize(width) * LABEL_GAP)
 
     /** Draws [text] with its leading number ("80" in "80 DAYS LEFT") in today's colour; returns the end x. */
     private fun drawNumberInTodayColor(canvas: Canvas, text: String, x: Float, y: Float, paint: Paint, settings: OmniDotPreferences): Float {
@@ -497,6 +512,10 @@ class AdaptiveMatrixEngine {
         /** One wallpaper write at a time across the process: goal toggles, Apply, workers and receivers all set it. */
         private val writeLock = Mutex()
         private const val GAP_RATIO = .42f
+        private const val LABEL_GAP = 2.2f // label baseline below the grid, in cells or label heights, whichever is larger
+
+        /** Room kept under the label's baseline for its descenders, as a share of its text size. */
+        internal const val LABEL_DESCENT = .3f
         private const val BACKGROUND = 0xFF121417.toInt()
         private const val INACTIVE = -14_277_082 // #FF262626
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B

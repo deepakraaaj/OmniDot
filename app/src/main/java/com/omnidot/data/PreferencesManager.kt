@@ -17,6 +17,7 @@ import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
 import com.omnidot.lockwords.LockLine
 import com.omnidot.lockwords.LockLineCodec
+import com.omnidot.lockwords.Watermark
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
 import kotlinx.coroutines.flow.Flow
@@ -144,7 +145,7 @@ class PreferencesManager(private val context: Context) {
     suspend fun setReminderLastNotified(day: LocalDate) = edit { it[Keys.reminderLastNotified] = day.toEpochDay() }
     suspend fun setDailyLineEnabled(enabled: Boolean) = edit { it[Keys.dailyLineEnabled] = enabled }
     suspend fun setWatermarkEnabled(enabled: Boolean) = edit { it[Keys.watermarkEnabled] = enabled }
-    suspend fun setWatermarkText(text: String) = edit { it[Keys.watermarkText] = text.trim().replace(Regex("\\s+"), " ").take(20) }
+    suspend fun setWatermarkText(text: String) = edit { it[Keys.watermarkText] = Watermark.clean(text) }
     suspend fun setLockLines(lines: List<LockLine>) = edit { it[Keys.lockLines] = LockLineCodec.encode(lines) }
 
     suspend fun remoteKey(): String {

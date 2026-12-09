@@ -75,4 +75,18 @@ class LockLineCodecTest {
     fun `null gives empty list`() {
         assertEquals(emptyList<LockLine>(), LockLineCodec.decode(null))
     }
+
+    @Test
+    fun `watermark is trimmed, one line and cut to 20`() {
+        assertEquals("my name", Watermark.clean("  my\n\t name  "))
+        assertEquals("x".repeat(20), Watermark.clean("x".repeat(30)))
+        // A cut that lands just after a space leaves no trailing space.
+        assertEquals("x".repeat(19), Watermark.clean("x".repeat(19) + " yz"))
+    }
+
+    @Test
+    fun `watermark cut never splits an emoji at the boundary`() {
+        val raw = "x".repeat(19) + "\uD83D\uDE00" // the emoji's high surrogate is character 20
+        assertEquals("x".repeat(19), Watermark.clean(raw))
+    }
 }

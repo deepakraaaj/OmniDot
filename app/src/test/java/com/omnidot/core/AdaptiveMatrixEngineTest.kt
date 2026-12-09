@@ -190,6 +190,13 @@ class AdaptiveMatrixEngineTest {
 
     private fun gridBottom(g: AdaptiveMatrixEngine.GridGeometry, rows: Int) = g.top + rows * g.cell + (rows - 1) * g.gap
 
+    /** Bottom of a time matrix as drawn: the grid, or the label under it (baseline plus descent) when it sits below. */
+    private fun contentBottom(g: AdaptiveMatrixEngine.GridGeometry, rows: Int, label: LabelPosition, width: Int = 1080): Float {
+        val bottom = gridBottom(g, rows)
+        if (label != LabelPosition.BELOW) return bottom
+        return bottom + engine.labelBaselineOffset(width, g.cell) + engine.labelTextSize(width) * AdaptiveMatrixEngine.LABEL_DESCENT
+    }
+
     @Test
     fun `daily line is on by default and its words block reserves room only when on`() {
         assertTrue(OmniDotPreferences().dailyLineEnabled)
@@ -246,8 +253,7 @@ class AdaptiveMatrixEngineTest {
             val settings = OmniDotPreferences(preset = preset, labelPosition = label)
             val state = engine.fitToWidth(engine.stateFor(settings, LocalDate.of(2026, 10, 12)), 1080, h, settings)
             val g = engine.gridGeometry(1080, h, settings, state.columns, state.rows)
-            val labelRoom = if (label == LabelPosition.BELOW) .05f * h else 0f
-            assertTrue("$preset $label $h", gridBottom(g, state.rows) + labelRoom <= h * wordsLimit + .5f)
+            assertTrue("$preset $label $h", contentBottom(g, state.rows, label) <= h * wordsLimit + .5f)
         }
     }
 
@@ -266,11 +272,27 @@ class AdaptiveMatrixEngineTest {
                 val settings = OmniDotPreferences(preset = preset, labelPosition = label, verticalOffset = .15f, matrixScale = 1.6f)
                 val state = engine.fitToWidth(engine.stateFor(settings, today), 1080, h, settings)
                 val g = engine.gridGeometry(1080, h, settings, state.columns, state.rows)
-                val labelRoom = if (label == LabelPosition.BELOW) .05f * h else 0f
-                assertTrue("$preset $label $h", gridBottom(g, state.rows) + labelRoom <= limit)
+                assertTrue("$preset $label $h", contentBottom(g, state.rows, label) <= limit)
             }
             val walk = FootstepPath.layout(1080, h, 28, .15f, 1.6f, WordsBlock.HEIGHT)
             assertTrue("walk $h", walk.maxOf { it.cy + it.reach } + h * FootstepPath.COPY_ROOM <= limit)
         }
+    }
+
+    @Test
+    fun `the label under a time matrix ends above the words block at any spacing and height`() {
+        for (h in listOf(2400, 1920)) for (preset in listOf(MatrixPreset.YEAR_PROGRESS, MatrixPreset.LIFE_IN_WEEKS))
+            for (spacing in listOf(.1f, .3f)) for (stretch in listOf(.5f, 1f, 2f)) for (offset in listOf(-.15f, .15f)) {
+                val settings = OmniDotPreferences(
+                    preset = preset, labelPosition = LabelPosition.BELOW, dotSpacing = spacing,
+                    heightStretch = stretch, verticalOffset = offset, matrixScale = 1.6f,
+                )
+                val state = engine.fitToWidth(engine.stateFor(settings, LocalDate.of(2026, 10, 12)), 1080, h, settings)
+                val g = engine.gridGeometry(1080, h, settings, state.columns, state.rows)
+                val baseline = gridBottom(g, state.rows) + engine.labelBaselineOffset(1080, g.cell)
+                val case = "$preset $h spacing=$spacing stretch=$stretch offset=$offset"
+                assertTrue("$case baseline ${baseline / h}", baseline <= h * wordsLimit)
+                assertTrue("$case descent", contentBottom(g, state.rows, LabelPosition.BELOW) <= h * wordsLimit + .5f)
+            }
     }
 }
