@@ -15,6 +15,8 @@ import com.omnidot.core.DotShape
 import com.omnidot.core.LabelPosition
 import com.omnidot.core.LockPeriod
 import com.omnidot.core.MatrixPreset
+import com.omnidot.lockwords.LineFont
+import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LockLine
 import com.omnidot.lockwords.LockLineCodec
 import com.omnidot.lockwords.Watermark
@@ -59,6 +61,8 @@ data class OmniDotPreferences(
     val watermarkEnabled: Boolean = false,
     val watermarkText: String = "",
     val lockLines: List<LockLine> = emptyList(),
+    val lineFont: LineFont = LineFont.CLEAN,
+    val lineSize: LineSize = LineSize.M,
 )
 
 class PreferencesManager(private val context: Context) {
@@ -88,6 +92,8 @@ class PreferencesManager(private val context: Context) {
         val watermarkEnabled = booleanPreferencesKey("watermark_enabled")
         val watermarkText = stringPreferencesKey("watermark_text")
         val lockLines = stringPreferencesKey("lock_lines")
+        val lineFont = stringPreferencesKey("line_font")
+        val lineSize = stringPreferencesKey("line_size")
     }
 
     val preferences: Flow<OmniDotPreferences> = context.omniDotDataStore.data.map { values ->
@@ -118,6 +124,8 @@ class PreferencesManager(private val context: Context) {
             watermarkEnabled = values[Keys.watermarkEnabled] ?: defaults.watermarkEnabled,
             watermarkText = values[Keys.watermarkText] ?: defaults.watermarkText,
             lockLines = LockLineCodec.decode(values[Keys.lockLines]),
+            lineFont = LineFont.fromStored(values[Keys.lineFont]),
+            lineSize = LineSize.fromStored(values[Keys.lineSize]),
         )
     }
 
@@ -147,6 +155,8 @@ class PreferencesManager(private val context: Context) {
     suspend fun setWatermarkEnabled(enabled: Boolean) = edit { it[Keys.watermarkEnabled] = enabled }
     suspend fun setWatermarkText(text: String) = edit { it[Keys.watermarkText] = Watermark.clean(text) }
     suspend fun setLockLines(lines: List<LockLine>) = edit { it[Keys.lockLines] = LockLineCodec.encode(lines) }
+    suspend fun setLineFont(font: LineFont) = edit { it[Keys.lineFont] = font.name }
+    suspend fun setLineSize(size: LineSize) = edit { it[Keys.lineSize] = size.name }
 
     suspend fun remoteKey(): String {
         var key = ""
