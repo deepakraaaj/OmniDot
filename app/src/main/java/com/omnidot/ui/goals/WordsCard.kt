@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import com.omnidot.R
+import com.omnidot.ui.theme.Nunito
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -179,12 +180,8 @@ private fun WatermarkPositionControls(prefs: OmniDotPreferences, vm: GoalsViewMo
 @OptIn(ExperimentalTextApi::class)
 private fun chipFamily(font: WatermarkFont): FontFamily = when (font) {
     WatermarkFont.BOLD -> variable(R.font.inter, 900)
-    // The chip text asks for Bold, so register the 900 instance under Bold as well as Black; the theme's own Nunito Bold
-    // (wght 700) must not be the match, or the label comes out light.
-    WatermarkFont.ROUNDED -> FontFamily(
-        Font(R.font.nunito, FontWeight.Black, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
-        Font(R.font.nunito, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
-    )
+    // A second FontFamily over the theme's nunito.ttf rendered light on device; reuse the theme's family (the chip asks for Bold).
+    WatermarkFont.ROUNDED -> Nunito
     WatermarkFont.POSTER -> FontFamily(Font(R.font.bebas_neue))
     WatermarkFont.ELEGANT -> variable(R.font.playfair_display, 800)
     WatermarkFont.HANDWRITTEN -> variable(R.font.caveat, 700)
