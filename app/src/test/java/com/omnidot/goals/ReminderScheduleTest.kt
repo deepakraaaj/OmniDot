@@ -70,4 +70,12 @@ class ReminderScheduleTest {
         val now = ZonedDateTime.of(2026, 10, 12, 18, 0, 0, 0, zone)
         assertEquals(null, ReminderSchedule.streakAlertDelay(now, 21 * 60))
     }
+
+    @Test
+    fun `streak alert only fires on its target day`() {
+        val today = LocalDate.of(2026, 10, 12)
+        assertEquals(true, ReminderSchedule.isAlertDay(today.toEpochDay(), today))
+        assertEquals(false, ReminderSchedule.isAlertDay(today.toEpochDay(), today.plusDays(1)))
+        assertEquals(true, ReminderSchedule.isAlertDay(Long.MIN_VALUE, today))
+    }
 }

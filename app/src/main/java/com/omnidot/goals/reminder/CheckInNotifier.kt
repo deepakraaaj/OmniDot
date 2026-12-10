@@ -92,7 +92,8 @@ object CheckInNotifier {
     private fun summaryView(
         context: Context, layout: Int, text: ReminderText, progress: String, done: Int, total: Int, streakLine: String?,
     ): RemoteViews = RemoteViews(context.packageName, layout).apply {
-        setTextViewText(R.id.title, text.title)
+        // The collapsed layout has no title of its own (the notification header carries it).
+        if (layout == R.layout.notification_checkin_big) setTextViewText(R.id.title, text.title)
         setTextViewText(R.id.progress_text, progress)
         setProgressBar(R.id.progress, total.coerceAtLeast(1), done, false)
         setViewVisibility(R.id.streak, if (streakLine != null) View.VISIBLE else View.GONE)
@@ -114,7 +115,7 @@ object CheckInNotifier {
 
     private fun createChannels(context: Context, manager: NotificationManager) {
         manager.deleteNotificationChannel(OLD_CHANNEL_ID)
-        val chime = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.omnidot_chime}")
+        val chime = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/raw/omnidot_chime")
         val audio = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -133,10 +134,15 @@ object CheckInNotifier {
         )
     }
 
+    internal fun actionUri(notificationId: Int, goalId: String, epochDay: Long): String =
+        "omnidot://checkin/$notificationId/$goalId/$epochDay"
+
     private fun action(context: Context, action: String, goalId: String, day: LocalDate, code: Int, streakAlert: Boolean): PendingIntent =
         PendingIntent.getBroadcast(
             context, code,
             Intent(context, CheckInReceiver::class.java).setAction(action)
+                // Extras don't count toward PendingIntent identity; the data URI keeps the reminder's and the alert's buttons apart.
+                .setData(Uri.parse(actionUri(if (streakAlert) ALERT_NOTIFICATION_ID else NOTIFICATION_ID, goalId, day.toEpochDay())))
                 .putExtra(CheckInReceiver.EXTRA_GOAL_ID, goalId)
                 .putExtra(CheckInReceiver.EXTRA_EPOCH_DAY, day.toEpochDay())
                 .putExtra(CheckInReceiver.EXTRA_STREAK_ALERT, streakAlert),

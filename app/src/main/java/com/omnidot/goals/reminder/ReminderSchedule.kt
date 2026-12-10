@@ -23,6 +23,10 @@ object ReminderSchedule {
     fun pendingToday(goals: List<Goal>, today: LocalDate): List<Goal> =
         goals.filter { it.activeOn(today) && today !in it.checkIns }
 
+    /** The nudge only fires on the day it was scheduled for; [targetEpochDay] is absent (Long.MIN_VALUE) for old work. */
+    fun isAlertDay(targetEpochDay: Long, today: LocalDate): Boolean =
+        targetEpochDay == Long.MIN_VALUE || targetEpochDay == today.toEpochDay()
+
     fun shouldNotify(lastNotifiedEpochDay: Long?, today: LocalDate): Boolean =
         lastNotifiedEpochDay != today.toEpochDay()
 }

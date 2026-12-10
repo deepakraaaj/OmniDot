@@ -23,6 +23,8 @@ class CheckInReminderWorker(appContext: Context, params: WorkerParameters) : Cor
         // The reminder run reschedules both the next reminder and the streak nudge; the nudge run only posts.
         if (!streakAlert) schedule(applicationContext, settings.reminderMinuteOfDay)
         val today = LocalDate.now()
+        // A nudge deferred past midnight must not claim a streak "ends tonight" for the new day.
+        if (streakAlert && !ReminderSchedule.isAlertDay(inputData.getLong(KEY_TARGET_DAY, NO_TARGET_DAY), today)) return Result.success()
         // A run a few seconds early (clock adjustments) reschedules for later today; never alert twice.
         if (!streakAlert && !ReminderSchedule.shouldNotify(settings.reminderLastNotifiedDay, today)) return Result.success()
         val goals = GoalRepository(applicationContext).current()
@@ -46,6 +48,8 @@ class CheckInReminderWorker(appContext: Context, params: WorkerParameters) : Cor
         private const val UNIQUE_WORK = "omnidot_checkin_reminder"
         private const val UNIQUE_STREAK_WORK = "omnidot_streak_alert"
         private const val KEY_STREAK_ALERT = "streak_alert"
+        private const val KEY_TARGET_DAY = "target_epoch_day"
+        private const val NO_TARGET_DAY = Long.MIN_VALUE
 
         fun schedule(context: Context, minuteOfDay: Int, now: ZonedDateTime = ZonedDateTime.now()) {
             val workManager = WorkManager.getInstance(context)
@@ -60,7 +64,10 @@ class CheckInReminderWorker(appContext: Context, params: WorkerParameters) : Cor
             } else {
                 val alert = OneTimeWorkRequestBuilder<CheckInReminderWorker>()
                     .setInitialDelay(alertDelay.toMillis(), TimeUnit.MILLISECONDS)
-                    .setInputData(Data.Builder().putBoolean(KEY_STREAK_ALERT, true).build())
+                    .setInputData(
+                        Data.Builder().putBoolean(KEY_STREAK_ALERT, true)
+                            .putLong(KEY_TARGET_DAY, now.plus(alertDelay).toLocalDate().toEpochDay()).build(),
+                    )
                     .build()
                 workManager.enqueueUniqueWork(UNIQUE_STREAK_WORK, ExistingWorkPolicy.REPLACE, alert)
             }
