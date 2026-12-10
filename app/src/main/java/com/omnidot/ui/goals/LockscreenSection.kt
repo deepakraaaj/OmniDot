@@ -1,6 +1,7 @@
 package com.omnidot.ui.goals
 
 import android.app.DatePickerDialog
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyListScope
@@ -225,10 +226,10 @@ internal fun GroupCard(title: String, icon: ImageVector, content: @Composable Co
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun <T> ChipRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit) {
+internal fun <T> ChipRow(label: String, options: List<T>, selected: T, text: (T) -> String, onSelect: (T) -> Unit, fontFamily: (T) -> FontFamily? = { null }) {
     Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { RaisedChip(it == selected, { onSelect(it) }, text(it)) }
+        options.forEach { RaisedChip(it == selected, { onSelect(it) }, text(it), fontFamily = fontFamily(it)) }
     }
 }
 

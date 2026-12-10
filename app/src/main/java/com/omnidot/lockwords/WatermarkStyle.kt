@@ -6,7 +6,7 @@ import kotlin.math.sin
 
 enum class WatermarkFont(val label: String) {
     BOLD("Bold"), ROUNDED("Rounded"), POSTER("Poster"), ELEGANT("Elegant"), HANDWRITTEN("Handwritten"),
-    CLEAN("Clean"), CLASSIC("Classic"), MONO("Mono");
+    CLEAN("Modern"), CLASSIC("Serif"), MONO("Mono");
 
     companion object {
         fun fromStored(value: String?): WatermarkFont = entries.firstOrNull { it.name == value } ?: BOLD
@@ -28,6 +28,18 @@ enum class WatermarkColor(val label: String) {
     companion object {
         fun fromStored(value: String?): WatermarkColor = entries.firstOrNull { it.name == value } ?: WHITE
     }
+}
+
+/** Font variation settings for the watermark Paint, or null when the font has no variable axes we set. */
+fun variationFor(font: WatermarkFont): String? = when (font) {
+    WatermarkFont.BOLD -> "'wght' 900, 'opsz' 32"
+    WatermarkFont.ROUNDED -> "'wght' 900"
+    WatermarkFont.ELEGANT -> "'wght' 800"
+    WatermarkFont.HANDWRITTEN -> "'wght' 700"
+    WatermarkFont.CLEAN -> "'wght' 600, 'opsz' 32"
+    WatermarkFont.CLASSIC -> "'wght' 700, 'opsz' 72"
+    WatermarkFont.MONO -> "'wght' 800"
+    WatermarkFont.POSTER -> null
 }
 
 object WatermarkStyle {

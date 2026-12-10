@@ -8,37 +8,39 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Typefaces for the watermark, loaded once per process. A bundled font that fails to load (or a render with no
- * [Context], as in unit tests) falls back to sans-serif-black. Variable fonts get their weight from [variation],
+ * [Context], as in unit tests) falls back to sans-serif-black (sans-serif-medium for the daily line). Variable fonts get their axes from [variationFor],
  * which the caller sets on the Paint (Paint.setFontVariationSettings works from API 26).
  */
 object WatermarkTypefaces {
-    private val cache = ConcurrentHashMap<WatermarkFont, Typeface>()
+    private val cache = ConcurrentHashMap<Int, Typeface>()
 
     private fun fallback(): Typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
 
     fun get(context: Context?, font: WatermarkFont): Typeface = when (font) {
-        WatermarkFont.BOLD -> cache.getOrPut(font) { fallback() }
-        WatermarkFont.CLEAN -> cache.getOrPut(font) { Typeface.create("sans-serif-medium", Typeface.NORMAL) }
-        WatermarkFont.CLASSIC -> cache.getOrPut(font) { Typeface.create(Typeface.SERIF, Typeface.BOLD_ITALIC) }
-        WatermarkFont.MONO -> cache.getOrPut(font) { Typeface.create(Typeface.MONOSPACE, Typeface.BOLD) }
-        // Bundled fonts are cached only on success, so a missing Context never pins the fallback.
-        WatermarkFont.ROUNDED -> loaded(context, font, R.font.nunito)
-        WatermarkFont.POSTER -> loaded(context, font, R.font.bebas_neue)
-        WatermarkFont.ELEGANT -> loaded(context, font, R.font.playfair_display)
-        WatermarkFont.HANDWRITTEN -> loaded(context, font, R.font.caveat)
+        WatermarkFont.BOLD, WatermarkFont.CLEAN -> loaded(context, R.font.inter, fallback())
+        WatermarkFont.CLASSIC -> loaded(context, R.font.newsreader, fallback())
+        WatermarkFont.MONO -> loaded(context, R.font.jetbrains_mono, fallback())
+        WatermarkFont.ROUNDED -> loaded(context, R.font.nunito, fallback())
+        WatermarkFont.POSTER -> loaded(context, R.font.bebas_neue, fallback())
+        WatermarkFont.ELEGANT -> loaded(context, R.font.playfair_display, fallback())
+        WatermarkFont.HANDWRITTEN -> loaded(context, R.font.caveat, fallback())
     }
 
-    private fun loaded(context: Context?, font: WatermarkFont, res: Int): Typeface {
-        cache[font]?.let { return it }
-        val face = context?.let { runCatching { ResourcesCompat.getFont(it, res) }.getOrNull() } ?: return fallback()
-        return cache.getOrPut(font) { face }
-    }
+    /** The daily line's face; falls back to sans-serif-medium. */
+    fun get(context: Context?, font: LineFont): Typeface = loaded(
+        context,
+        when (font) {
+            LineFont.CLEAN -> R.font.inter
+            LineFont.CLASSIC -> R.font.newsreader
+            LineFont.MONO -> R.font.jetbrains_mono
+        },
+        Typeface.create("sans-serif-medium", Typeface.NORMAL),
+    )
 
-    /** Font variation settings for the Paint, or null when the font has no weight axis. */
-    fun variation(font: WatermarkFont): String? = when (font) {
-        WatermarkFont.ROUNDED -> "'wght' 900"
-        WatermarkFont.ELEGANT -> "'wght' 800"
-        WatermarkFont.HANDWRITTEN -> "'wght' 700"
-        else -> null
+    // Cached only on success, so a missing Context never pins the fallback.
+    private fun loaded(context: Context?, res: Int, fallback: Typeface): Typeface {
+        cache[res]?.let { return it }
+        val face = context?.let { runCatching { ResourcesCompat.getFont(it, res) }.getOrNull() } ?: return fallback
+        return cache.getOrPut(res) { face }
     }
 }

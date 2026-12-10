@@ -74,7 +74,7 @@ internal fun WordsCard(prefs: OmniDotPreferences, vm: GoalsViewModel, snackbar: 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            ChipRow("Style", LineFont.entries, prefs.lineFont, { it.label }, vm::setLineFont)
+            ChipRow("Style", LineFont.entries, prefs.lineFont, { it.label }, vm::setLineFont, fontFamily = ::lineChipFamily)
             ChipRow("Size", LineSize.entries, prefs.lineSize, { it.label }, vm::setLineSize)
             Spacer(Modifier.height(12.dp))
             if (prefs.lockLines.isEmpty()) {
@@ -178,14 +178,20 @@ private fun WatermarkPositionControls(prefs: OmniDotPreferences, vm: GoalsViewMo
 /** Each watermark chip is drawn in its own font, so the row doubles as a preview. */
 @OptIn(ExperimentalTextApi::class)
 private fun chipFamily(font: WatermarkFont): FontFamily = when (font) {
-    WatermarkFont.BOLD -> FontFamily.SansSerif
+    WatermarkFont.BOLD -> variable(R.font.inter, 900)
     WatermarkFont.ROUNDED -> variable(R.font.nunito, 900)
     WatermarkFont.POSTER -> FontFamily(Font(R.font.bebas_neue))
     WatermarkFont.ELEGANT -> variable(R.font.playfair_display, 800)
     WatermarkFont.HANDWRITTEN -> variable(R.font.caveat, 700)
-    WatermarkFont.CLEAN -> FontFamily.SansSerif
-    WatermarkFont.CLASSIC -> FontFamily.Serif
-    WatermarkFont.MONO -> FontFamily.Monospace
+    WatermarkFont.CLEAN -> variable(R.font.inter, 600)
+    WatermarkFont.CLASSIC -> variable(R.font.newsreader, 700)
+    WatermarkFont.MONO -> variable(R.font.jetbrains_mono, 800)
+}
+
+private fun lineChipFamily(font: LineFont): FontFamily = when (font) {
+    LineFont.CLEAN -> variable(R.font.inter, 500)
+    LineFont.CLASSIC -> variable(R.font.newsreader, 500)
+    LineFont.MONO -> variable(R.font.jetbrains_mono, 500)
 }
 
 @OptIn(ExperimentalTextApi::class)

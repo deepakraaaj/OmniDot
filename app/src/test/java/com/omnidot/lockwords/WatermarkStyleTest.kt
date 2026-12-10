@@ -82,4 +82,17 @@ class WatermarkStyleTest {
         assertEquals(400f * 0.9781476f + 100f * 0.2079117f, w, .01f)
         assertEquals(400f * 0.2079117f + 100f * 0.9781476f, h, .01f)
     }
+
+    @Test
+    fun `watermark labels and variations match the Apple-like trio`() {
+        assertEquals(listOf("Bold", "Rounded", "Poster", "Elegant", "Handwritten", "Modern", "Serif", "Mono"), WatermarkFont.entries.map { it.label })
+        assertEquals("'wght' 900, 'opsz' 32", variationFor(WatermarkFont.BOLD))
+        assertEquals("'wght' 600, 'opsz' 32", variationFor(WatermarkFont.CLEAN))
+        assertEquals("'wght' 700, 'opsz' 72", variationFor(WatermarkFont.CLASSIC))
+        assertEquals("'wght' 800", variationFor(WatermarkFont.MONO))
+        assertEquals("'wght' 900", variationFor(WatermarkFont.ROUNDED))
+        assertEquals("'wght' 800", variationFor(WatermarkFont.ELEGANT))
+        assertEquals("'wght' 700", variationFor(WatermarkFont.HANDWRITTEN))
+        assertEquals(null, variationFor(WatermarkFont.POSTER))
+    }
 }

@@ -37,7 +37,7 @@ The debug APK is written to `app/build/outputs/apk/debug/`.
 
 ## Fonts
 
-Nunito, Bebas Neue, Playfair Display and Caveat are bundled under the SIL Open Font License 1.1. Licence texts are in [licenses](licenses).
+Nunito, Bebas Neue, Playfair Display, Caveat, Inter, Newsreader and JetBrains Mono are bundled under the SIL Open Font License 1.1. Licence texts are in [licenses](licenses).
 
 ## License
 

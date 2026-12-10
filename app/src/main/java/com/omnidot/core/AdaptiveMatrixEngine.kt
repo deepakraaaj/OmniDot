@@ -33,6 +33,7 @@ import com.omnidot.lockwords.TextFit
 import com.omnidot.lockwords.WatermarkColor
 import com.omnidot.lockwords.WatermarkStyle
 import com.omnidot.lockwords.WatermarkTypefaces
+import com.omnidot.lockwords.variationFor
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselShape
@@ -141,7 +142,7 @@ class AdaptiveMatrixEngine {
             drawWatermark(canvas, size, settings, dotAreaTop(size, settings), contentBottom, context)
         }
         if (watermarkOn) canvas.restoreToCount(layer)
-        if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
+        if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today, context)
         return bitmap
     }
 
@@ -188,7 +189,7 @@ class AdaptiveMatrixEngine {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = watermarkColor(settings)
             typeface = WatermarkTypefaces.get(context, settings.watermarkFont)
-            WatermarkTypefaces.variation(settings.watermarkFont)?.let { setFontVariationSettings(it) }
+            variationFor(settings.watermarkFont)?.let { setFontVariationSettings(it) }
             textAlign = Paint.Align.CENTER
             xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
         }
@@ -231,18 +232,12 @@ class AdaptiveMatrixEngine {
     internal fun fitDailyLine(width: Int, scale: Float, room: Float, heightAt: (size: Float, maxLines: Int) -> Float): LineFit? =
         TextFit.dailyLine(heightAt, room, start = width * .032f * scale, min = width * .026f * scale)
 
-    private fun lineTypeface(font: LineFont) = when (font) {
-        LineFont.CLEAN -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        LineFont.CLASSIC -> android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.ITALIC)
-        LineFont.MONO -> android.graphics.Typeface.MONOSPACE
-    }
-
-    private fun drawDailyLine(canvas: Canvas, size: Size, settings: OmniDotPreferences, contentBottom: Float, today: LocalDate) {
+    private fun drawDailyLine(canvas: Canvas, size: Size, settings: OmniDotPreferences, contentBottom: Float, today: LocalDate, context: Context?) {
         val quote = DailyLine.pick(settings.lockLines, today) ?: return
         val top = wordsTop(contentBottom, size.height)
         val room = WordsBlock.SAFE_BOTTOM * size.height - top
         val textWidth = (size.width * (1f - 2 * .075f)).toInt()
-        val face = lineTypeface(settings.lineFont)
+        val face = WatermarkTypefaces.get(context, settings.lineFont)
         val by = quote.by?.let { "\u2014 $it" }
 
         fun layoutOf(text: String, paint: TextPaint, maxLines: Int, ellipsize: Boolean) =
@@ -255,6 +250,7 @@ class AdaptiveMatrixEngine {
         fun paintAt(textSize: Float, attribution: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (attribution) Color.argb((Color.alpha(MUTED_TEXT) * .7f).toInt(), Color.red(MUTED_TEXT), Color.green(MUTED_TEXT), Color.blue(MUTED_TEXT)) else MUTED_TEXT
             this.typeface = face
+            setFontVariationSettings(variationFor(settings.lineFont, attribution))
             this.textSize = if (attribution) textSize * .8f else textSize
         }
 
