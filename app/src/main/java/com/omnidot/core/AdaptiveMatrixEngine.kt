@@ -632,7 +632,7 @@ class AdaptiveMatrixEngine {
         /** Room kept under the label's baseline for its descenders, as a share of its text size. */
         internal const val LABEL_DESCENT = .3f
         private const val BACKGROUND = 0xFF121417.toInt()
-        private const val WATERMARK = 0x14FFFFFF // 8% white
+        private const val WATERMARK = 0x2EFFFFFF // 18% white, tuned on device
         private const val ATTRIBUTION_GAP = .4f // space above the attribution, in text sizes
         private const val INACTIVE = -14_277_082 // #FF262626
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B

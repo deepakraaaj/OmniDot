@@ -169,7 +169,7 @@ Deterministic per date: the same date always gives the same line.
 
 ### 5.3 Drawing (`AdaptiveMatrixEngine`)
 - **Watermark** (drawn right after the background, before everything else): `watermarkText` uppercased, in a bold
-  system sans (`sans-serif-black`), white at **~8% alpha** (tune on device so the dots stay clearly readable).
+  system sans (`sans-serif-black`), white at **~18% alpha, tuned on device** (the dots stay clearly readable).
   It's wrapped by word to at most 3 lines and sized so the block fills ~85% of the width, centred on the dot area.
 - **Daily line:** centred, muted (`MUTED_TEXT`), italic-free regular sans, ~0.034 × width text size, wrapped
   with `StaticLayout` to ≤ 3 lines, with attribution on its own smaller line when present. It's placed under the

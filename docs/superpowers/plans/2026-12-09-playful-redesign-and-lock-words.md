@@ -20,7 +20,7 @@
 - ≥48dp touch targets, content descriptions on icons, sentence-case copy, font scaling respected.
 - Palette (starting values): primary `#1FC7B2` / edge `#139C8B`; flame `#FF9F1C`; gold `#FFC83D`; missed coral `#FF6B5E`; tiers Small `#58D36B`, Medium `#4DA3FF`, Big `#FFB020`; dark bg `#10151A`, surface `#1A2229`, edge `#0B0F13`; light bg `#FFFFFF`, surface `#F4F7F8`, edge `#DDE3E6`. Text contrast ≥ 4.5:1.
 - Shapes: cards 24dp, buttons 16dp, chips fully round, 2dp strokes.
-- Daily line: text ≤ 90 chars; watermark ≤ 20 chars; watermark ~8% white alpha; daily line ends above `0.86 × height`, tuned on device; daily line on by default, watermark off.
+- Daily line: text ≤ 90 chars; watermark ≤ 20 chars; watermark ~18% white alpha, tuned on device; daily line ends above `0.86 × height`, tuned on device; daily line on by default, watermark off.
 - Built-in lines: ~100, ≤ 80 chars, original or public-domain only, attribution like "Seneca".
 - Device checks use the owner's phone over adb with the `releaseLocal` build, never the emulator, never debug for perf.
 - Commits: no Claude / AI attribution lines.
