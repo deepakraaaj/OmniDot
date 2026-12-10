@@ -250,3 +250,15 @@ Approved by the owner in conversation.
    - A monochrome layer for themed icons.
    - The owner approves it from a phone screenshot before release.
 6. **Later, as a separate spec:** workflow triggers (Rain, Midnight, calls/SMS/any-app notifications, Bluetooth/DND/airplane, places).
+
+### Addendum 2 (2026-12-10): customizable watermark
+
+Owner approved. The watermark keeps its text and gains these settings:
+- **Size:** S / M / L / Fill. M is the current fit.
+- **Opacity:** a slider from 6% to 40%. Default 18%.
+- **Font:** Bold (default) / Clean / Classic / Mono.
+- **Colour:** White (default) / Accent / Today's colour.
+- **Position:** Upper / Centre (default) / Lower. Position is always inside the dot area.
+- **Tilt:** an optional −12° tilt.
+
+The defaults reproduce the current look exactly. The controls live in the Words card under the Watermark switch and are shown only while the watermark is on.
