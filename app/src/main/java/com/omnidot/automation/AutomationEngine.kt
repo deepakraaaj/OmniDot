@@ -98,7 +98,7 @@ object AutomationEngine {
                     val resolvedUrl = resolveVariables(rule.url, context, rule)
                     val resolvedMessage = resolveVariables(rule.message, context, rule)
                     val discordJson = JSONObject().apply {
-                        put("content", "⚡ **OmniDot Trigger:** ${rule.trigger.label}\n$resolvedMessage")
+                        put("content", "**OmniDot Trigger:** ${rule.trigger.label}\n$resolvedMessage")
                         val embed = JSONObject().apply {
                             put("title", "OmniDot Automation Event")
                             put("description", resolvedMessage)
@@ -120,7 +120,7 @@ object AutomationEngine {
                     val resolvedUrl = resolveVariables(rule.url, context, rule)
                     val resolvedMessage = resolveVariables(rule.message, context, rule)
                     val slackJson = JSONObject().apply {
-                        put("text", "⚡ *OmniDot:* ${rule.trigger.label} → $resolvedMessage\n• Battery: ${getBatteryLevel(context)}%\n• HUD: ${rule.preset.title}")
+                        put("text", "*OmniDot:* ${rule.trigger.label} → $resolvedMessage\n• Battery: ${getBatteryLevel(context)}%\n• HUD: ${rule.preset.title}")
                     }.toString()
                     performHttpPost(resolvedUrl, slackJson, "application/json")
                 }
