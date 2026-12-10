@@ -329,4 +329,9 @@ class AdaptiveMatrixEngineTest {
             assertTrue(top + heightAt(fit!!.size, fit.maxLines) <= WordsBlock.SAFE_BOTTOM * height)
         }
     }
+
+    @Test
+    fun `default watermark style keeps the old colour`() {
+        assertEquals(0x2EFFFFFF, engine.watermarkColor(OmniDotPreferences()))
+    }
 }

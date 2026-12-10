@@ -20,6 +20,11 @@ import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LockLine
 import com.omnidot.lockwords.LockLineCodec
 import com.omnidot.lockwords.Watermark
+import com.omnidot.lockwords.WatermarkColor
+import com.omnidot.lockwords.WatermarkFont
+import com.omnidot.lockwords.WatermarkPlace
+import com.omnidot.lockwords.WatermarkSize
+import com.omnidot.lockwords.WatermarkStyle
 import com.omnidot.vessel.ProfileVariant
 import com.omnidot.vessel.VesselShape
 import kotlinx.coroutines.flow.Flow
@@ -60,6 +65,12 @@ data class OmniDotPreferences(
     val dailyLineEnabled: Boolean = true,
     val watermarkEnabled: Boolean = false,
     val watermarkText: String = "",
+    val watermarkFont: WatermarkFont = WatermarkFont.BOLD,
+    val watermarkSize: WatermarkSize = WatermarkSize.M,
+    val watermarkColor: WatermarkColor = WatermarkColor.WHITE,
+    val watermarkPlace: WatermarkPlace = WatermarkPlace.CENTRE,
+    val watermarkTilt: Boolean = false,
+    val watermarkOpacity: Float = WatermarkStyle.OPACITY_DEFAULT,
     val lockLines: List<LockLine> = emptyList(),
     val lineFont: LineFont = LineFont.CLEAN,
     val lineSize: LineSize = LineSize.M,
@@ -91,6 +102,12 @@ class PreferencesManager(private val context: Context) {
         val dailyLineEnabled = booleanPreferencesKey("daily_line_enabled")
         val watermarkEnabled = booleanPreferencesKey("watermark_enabled")
         val watermarkText = stringPreferencesKey("watermark_text")
+        val watermarkFont = stringPreferencesKey("watermark_font")
+        val watermarkSize = stringPreferencesKey("watermark_size")
+        val watermarkColor = stringPreferencesKey("watermark_color")
+        val watermarkPlace = stringPreferencesKey("watermark_place")
+        val watermarkTilt = booleanPreferencesKey("watermark_tilt")
+        val watermarkOpacity = floatPreferencesKey("watermark_opacity")
         val lockLines = stringPreferencesKey("lock_lines")
         val lineFont = stringPreferencesKey("line_font")
         val lineSize = stringPreferencesKey("line_size")
@@ -123,6 +140,12 @@ class PreferencesManager(private val context: Context) {
             dailyLineEnabled = values[Keys.dailyLineEnabled] ?: defaults.dailyLineEnabled,
             watermarkEnabled = values[Keys.watermarkEnabled] ?: defaults.watermarkEnabled,
             watermarkText = values[Keys.watermarkText] ?: defaults.watermarkText,
+            watermarkFont = WatermarkFont.fromStored(values[Keys.watermarkFont]),
+            watermarkSize = WatermarkSize.fromStored(values[Keys.watermarkSize]),
+            watermarkColor = WatermarkColor.fromStored(values[Keys.watermarkColor]),
+            watermarkPlace = WatermarkPlace.fromStored(values[Keys.watermarkPlace]),
+            watermarkTilt = values[Keys.watermarkTilt] ?: defaults.watermarkTilt,
+            watermarkOpacity = WatermarkStyle.clampOpacity(values[Keys.watermarkOpacity] ?: defaults.watermarkOpacity),
             lockLines = LockLineCodec.decode(values[Keys.lockLines]),
             lineFont = LineFont.fromStored(values[Keys.lineFont]),
             lineSize = LineSize.fromStored(values[Keys.lineSize]),
@@ -155,6 +178,12 @@ class PreferencesManager(private val context: Context) {
     suspend fun setWatermarkEnabled(enabled: Boolean) = edit { it[Keys.watermarkEnabled] = enabled }
     suspend fun setWatermarkText(text: String) = edit { it[Keys.watermarkText] = Watermark.clean(text) }
     suspend fun setLockLines(lines: List<LockLine>) = edit { it[Keys.lockLines] = LockLineCodec.encode(lines) }
+    suspend fun setWatermarkFont(font: WatermarkFont) = edit { it[Keys.watermarkFont] = font.name }
+    suspend fun setWatermarkSize(size: WatermarkSize) = edit { it[Keys.watermarkSize] = size.name }
+    suspend fun setWatermarkColor(color: WatermarkColor) = edit { it[Keys.watermarkColor] = color.name }
+    suspend fun setWatermarkPlace(place: WatermarkPlace) = edit { it[Keys.watermarkPlace] = place.name }
+    suspend fun setWatermarkTilt(tilt: Boolean) = edit { it[Keys.watermarkTilt] = tilt }
+    suspend fun setWatermarkOpacity(opacity: Float) = edit { it[Keys.watermarkOpacity] = WatermarkStyle.clampOpacity(opacity) }
     suspend fun setLineFont(font: LineFont) = edit { it[Keys.lineFont] = font.name }
     suspend fun setLineSize(size: LineSize) = edit { it[Keys.lineSize] = size.name }
 

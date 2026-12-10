@@ -18,6 +18,10 @@ import com.omnidot.goals.Goal
 import com.omnidot.goals.GoalRepository
 import com.omnidot.goals.reminder.CheckInReminderWorker
 import com.omnidot.lockwords.LineFont
+import com.omnidot.lockwords.WatermarkColor
+import com.omnidot.lockwords.WatermarkFont
+import com.omnidot.lockwords.WatermarkPlace
+import com.omnidot.lockwords.WatermarkSize
 import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LockLine
 import com.omnidot.vessel.ProfileVariant
@@ -108,6 +112,12 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setWatermarkEnabled(enabled: Boolean) = editWords { prefs.setWatermarkEnabled(enabled) }
     /** Saves only: the preview follows prefs; the lock wallpaper is rewritten by [refreshWords] on Done or focus loss. */
     fun setWatermarkText(text: String) = edit { prefs.setWatermarkText(text) }
+    fun setWatermarkFont(font: WatermarkFont) = editWords { prefs.setWatermarkFont(font) }
+    fun setWatermarkSize(size: WatermarkSize) = editWords { prefs.setWatermarkSize(size) }
+    fun setWatermarkColor(color: WatermarkColor) = editWords { prefs.setWatermarkColor(color) }
+    fun setWatermarkPlace(place: WatermarkPlace) = editWords { prefs.setWatermarkPlace(place) }
+    fun setWatermarkTilt(tilt: Boolean) = editWords { prefs.setWatermarkTilt(tilt) }
+    fun setWatermarkOpacity(opacity: Float) = editWords { prefs.setWatermarkOpacity(opacity) }
     fun refreshWords() = viewModelScope.launch { refresh() }
     fun setLineFont(font: LineFont) = editWords { prefs.setLineFont(font) }
     fun setLineSize(size: LineSize) = editWords { prefs.setLineSize(size) }

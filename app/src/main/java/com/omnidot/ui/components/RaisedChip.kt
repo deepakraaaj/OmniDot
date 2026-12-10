@@ -19,7 +19,7 @@ import com.omnidot.ui.theme.OmniDotTheme
 
 /** Fully round choice chip; replaces segmented buttons. */
 @Composable
-fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
+fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val stroke = if (selected) colors.primary else colors.outline
     RaisedSurface(
@@ -34,13 +34,19 @@ fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: 
         role = Role.RadioButton,
         onClick = onClick,
     ) {
-        Text(
-            label,
-            modifier = Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) colors.onSecondaryContainer else colors.onSurface,
-        )
+        Row(
+            Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke()
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (selected) colors.onSecondaryContainer else colors.onSurface,
+            )
+        }
     }
 }
 

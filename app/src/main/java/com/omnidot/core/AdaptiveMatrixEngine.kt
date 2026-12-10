@@ -30,6 +30,9 @@ import com.omnidot.lockwords.DailyLine
 import com.omnidot.lockwords.LineFit
 import com.omnidot.lockwords.LineFont
 import com.omnidot.lockwords.TextFit
+import com.omnidot.lockwords.WatermarkColor
+import com.omnidot.lockwords.WatermarkFont
+import com.omnidot.lockwords.WatermarkStyle
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselShape
@@ -43,8 +46,10 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class AdaptiveMatrixEngine {
     data class MatrixState(
@@ -133,7 +138,7 @@ class AdaptiveMatrixEngine {
         val contentBottom = if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
         else drawTimeMatrix(canvas, size, settings, today)
         if (watermarkOn) {
-            drawWatermark(canvas, size, settings, goals, (dotAreaTop(size, settings) + contentBottom) / 2f)
+            drawWatermark(canvas, size, settings, dotAreaTop(size, settings), contentBottom)
         }
         if (watermarkOn) canvas.restoreToCount(layer)
         if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
@@ -149,24 +154,50 @@ class AdaptiveMatrixEngine {
         return size.height * gridGeometry(size.width, size.height, settings, 1, 1, GAP_RATIO).adjustedTop
     }
 
-    private fun drawWatermark(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, centerY: Float) {
+    /** RGB from the chosen colour, alpha from the opacity (default white at 18% is 0x2EFFFFFF). */
+    internal fun watermarkColor(settings: OmniDotPreferences): Int {
+        val rgb = when (settings.watermarkColor) {
+            WatermarkColor.WHITE -> 0xFFFFFF
+            WatermarkColor.ACCENT -> settings.accentColor and 0xFFFFFF
+            WatermarkColor.TODAY -> settings.todayColor and 0xFFFFFF
+        }
+        val alpha = (WatermarkStyle.clampOpacity(settings.watermarkOpacity) * 255f).roundToInt()
+        return (alpha shl 24) or rgb
+    }
+
+    private fun watermarkTypeface(font: WatermarkFont) = when (font) {
+        WatermarkFont.BOLD -> android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+        WatermarkFont.CLEAN -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        WatermarkFont.CLASSIC -> android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC)
+        WatermarkFont.MONO -> android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
+    }
+
+    private fun drawWatermark(canvas: Canvas, size: Size, settings: OmniDotPreferences, dotTop: Float, contentBottom: Float) {
         val lines = TextFit.watermarkLines(settings.watermarkText)
         if (lines.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = WATERMARK
-            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+            color = watermarkColor(settings)
+            typeface = watermarkTypeface(settings.watermarkFont)
             textAlign = Paint.Align.CENTER
             xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
         }
+        val tilt = settings.watermarkTilt
+        // Rotated text is wider on screen by about 1/cos, so fit it a little narrower.
+        val fitWidth = size.width * settings.watermarkSize.width * if (tilt) cos(Math.toRadians(WatermarkStyle.TILT_DEGREES.toDouble())).toFloat() else 1f
         paint.textSize = TextFit.watermarkSize(
             widthAt = { s -> paint.textSize = s; lines.maxOf { paint.measureText(it) } },
-            targetWidth = size.width * .85f,
-            maxSize = size.width * .22f,
+            targetWidth = fitWidth,
+            maxSize = size.width * settings.watermarkSize.maxSize,
         )
         val cap = Rect().also { paint.getTextBounds("H", 0, 1, it) }.height().toFloat()
         val pitch = cap * 1.25f
+        val block = (lines.size - 1) * pitch + cap
+        val centerY = WatermarkStyle.placeY(dotTop, contentBottom, settings.watermarkPlace.fraction, block)
         val first = centerY - (lines.size - 1) * pitch / 2f + cap / 2f
+        val save = canvas.save()
+        if (tilt) canvas.rotate(WatermarkStyle.TILT_DEGREES, size.width / 2f, centerY)
         lines.forEachIndexed { i, line -> canvas.drawText(line, size.width / 2f, first + i * pitch, paint) }
+        canvas.restoreToCount(save)
     }
 
     /** Where the daily line starts, given the lowest y the view drew. */
@@ -633,8 +664,7 @@ class AdaptiveMatrixEngine {
         /** Room kept under the label's baseline for its descenders, as a share of its text size. */
         internal const val LABEL_DESCENT = .3f
         private const val BACKGROUND = 0xFF121417.toInt()
-        private const val WATERMARK = 0x2EFFFFFF // 18% white, tuned on device
-        private const val ATTRIBUTION_GAP = .4f // space above the attribution, in text sizes
+            private const val ATTRIBUTION_GAP = .4f // space above the attribution, in text sizes
         private const val INACTIVE = -14_277_082 // #FF262626
         private const val MUTED_TEXT = -6_579_301 // #FF9B9B9B
         private const val TODAY_VESSEL_WIDTH = .11f

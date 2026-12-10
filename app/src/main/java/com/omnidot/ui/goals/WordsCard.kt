@@ -19,6 +19,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import kotlin.math.roundToInt
 import com.omnidot.data.OmniDotPreferences
 import com.omnidot.lockwords.DailyLine
 import com.omnidot.lockwords.LineFont
@@ -26,6 +33,13 @@ import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LinePin
 import com.omnidot.lockwords.LockLine
 import com.omnidot.lockwords.Watermark
+import com.omnidot.lockwords.WatermarkColor
+import com.omnidot.lockwords.WatermarkFont
+import com.omnidot.lockwords.WatermarkPlace
+import com.omnidot.lockwords.WatermarkSize
+import com.omnidot.lockwords.WatermarkStyle
+import com.omnidot.ui.components.RaisedChip
+import com.omnidot.ui.components.RaisedSlider
 import com.omnidot.ui.components.RaisedOutlineButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,10 +85,41 @@ internal fun WordsCard(prefs: OmniDotPreferences, vm: GoalsViewModel, snackbar: 
         }
         Spacer(Modifier.height(8.dp))
         SwitchRow("Watermark", prefs.watermarkEnabled, vm::setWatermarkEnabled)
-        if (prefs.watermarkEnabled) WatermarkField(prefs.watermarkText, vm::setWatermarkText, vm::refreshWords)
+        if (prefs.watermarkEnabled) {
+            WatermarkField(prefs.watermarkText, vm::setWatermarkText, vm::refreshWords)
+            WatermarkStyleControls(prefs, vm)
+        }
     }
     if (adding) LineEditorSheet(null, onDismiss = { adding = false }, onSave = { vm.saveLine(it); adding = false })
     editing?.let { line -> LineEditorSheet(line, onDismiss = { editing = null }, onSave = { vm.saveLine(it); editing = null }) }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WatermarkStyleControls(prefs: OmniDotPreferences, vm: GoalsViewModel) {
+    ChipRow("Watermark size", WatermarkSize.entries, prefs.watermarkSize, { it.label }, vm::setWatermarkSize)
+    ChipRow("Watermark font", WatermarkFont.entries, prefs.watermarkFont, { it.label }, vm::setWatermarkFont)
+    Text("Watermark colour", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WatermarkColor.entries.forEach { option ->
+            val swatch = when (option) {
+                WatermarkColor.WHITE -> Color.White
+                WatermarkColor.ACCENT -> Color(prefs.accentColor)
+                WatermarkColor.TODAY -> Color(prefs.todayColor)
+            }
+            RaisedChip(option == prefs.watermarkColor, { vm.setWatermarkColor(option) }, option.label) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(swatch).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+            }
+        }
+    }
+    ChipRow("Watermark position", WatermarkPlace.entries, prefs.watermarkPlace, { it.label }, vm::setWatermarkPlace)
+    SwitchRow("Tilt", prefs.watermarkTilt, vm::setWatermarkTilt)
+    var opacity by remember(prefs.watermarkOpacity) { mutableFloatStateOf(prefs.watermarkOpacity) }
+    RaisedSlider(
+        "Opacity", opacity, { opacity = it }, WatermarkStyle.OPACITY_MIN..WatermarkStyle.OPACITY_MAX,
+        { "${(it * 100).roundToInt()}%" },
+        onValueChangeFinished = { vm.setWatermarkOpacity(opacity) },
+    )
 }
 
 @Composable
