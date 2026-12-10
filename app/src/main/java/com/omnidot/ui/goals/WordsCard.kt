@@ -179,7 +179,12 @@ private fun WatermarkPositionControls(prefs: OmniDotPreferences, vm: GoalsViewMo
 @OptIn(ExperimentalTextApi::class)
 private fun chipFamily(font: WatermarkFont): FontFamily = when (font) {
     WatermarkFont.BOLD -> variable(R.font.inter, 900)
-    WatermarkFont.ROUNDED -> variable(R.font.nunito, 900)
+    // The chip text asks for Bold, so register the 900 instance under Bold as well as Black; the theme's own Nunito Bold
+    // (wght 700) must not be the match, or the label comes out light.
+    WatermarkFont.ROUNDED -> FontFamily(
+        Font(R.font.nunito, FontWeight.Black, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
+        Font(R.font.nunito, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(900))),
+    )
     WatermarkFont.POSTER -> FontFamily(Font(R.font.bebas_neue))
     WatermarkFont.ELEGANT -> variable(R.font.playfair_display, 800)
     WatermarkFont.HANDWRITTEN -> variable(R.font.caveat, 700)
