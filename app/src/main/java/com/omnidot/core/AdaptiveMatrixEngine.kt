@@ -31,8 +31,8 @@ import com.omnidot.lockwords.LineFit
 import com.omnidot.lockwords.LineFont
 import com.omnidot.lockwords.TextFit
 import com.omnidot.lockwords.WatermarkColor
-import com.omnidot.lockwords.WatermarkFont
 import com.omnidot.lockwords.WatermarkStyle
+import com.omnidot.lockwords.WatermarkTypefaces
 import com.omnidot.vessel.VesselFrame
 import com.omnidot.vessel.VesselPainter
 import com.omnidot.vessel.VesselShape
@@ -126,6 +126,7 @@ class AdaptiveMatrixEngine {
         settings: OmniDotPreferences,
         goals: List<Goal> = emptyList(),
         today: LocalDate = LocalDate.now(),
+        context: Context? = null,
     ): Bitmap {
         require(size.width > 0 && size.height > 0) { "Bitmap dimensions must be positive" }
         val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
@@ -138,7 +139,7 @@ class AdaptiveMatrixEngine {
         val contentBottom = if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
         else drawTimeMatrix(canvas, size, settings, today)
         if (watermarkOn) {
-            drawWatermark(canvas, size, settings, dotAreaTop(size, settings), contentBottom)
+            drawWatermark(canvas, size, settings, dotAreaTop(size, settings), contentBottom, context)
         }
         if (watermarkOn) canvas.restoreToCount(layer)
         if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
@@ -165,19 +166,13 @@ class AdaptiveMatrixEngine {
         return (alpha shl 24) or rgb
     }
 
-    private fun watermarkTypeface(font: WatermarkFont) = when (font) {
-        WatermarkFont.BOLD -> android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
-        WatermarkFont.CLEAN -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-        WatermarkFont.CLASSIC -> android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC)
-        WatermarkFont.MONO -> android.graphics.Typeface.create(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD)
-    }
-
-    private fun drawWatermark(canvas: Canvas, size: Size, settings: OmniDotPreferences, dotTop: Float, contentBottom: Float) {
+    private fun drawWatermark(canvas: Canvas, size: Size, settings: OmniDotPreferences, dotTop: Float, contentBottom: Float, context: Context?) {
         val lines = TextFit.watermarkLines(settings.watermarkText)
         if (lines.isEmpty()) return
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = watermarkColor(settings)
-            typeface = watermarkTypeface(settings.watermarkFont)
+            typeface = WatermarkTypefaces.get(context, settings.watermarkFont)
+            WatermarkTypefaces.variation(settings.watermarkFont)?.let { setFontVariationSettings(it) }
             textAlign = Paint.Align.CENTER
             xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER)
         }
@@ -630,7 +625,7 @@ class AdaptiveMatrixEngine {
             // Encode fully before touching the system file. setBitmap streams PNG compression
             // straight into it, so an overlapping write or a process kill mid-encode leaves a
             // truncated PNG that the lock screen draws as the top rows over black.
-            val png = render(displaySize, settings, goals).let { bitmap ->
+            val png = render(displaySize, settings, goals, context = context).let { bitmap ->
                 try {
                     ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
                 } finally {

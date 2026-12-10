@@ -16,6 +16,14 @@ class WatermarkStyleTest {
     }
 
     @Test
+    fun `all eight fonts round-trip and the old values still map`() {
+        assertEquals(8, WatermarkFont.entries.size)
+        WatermarkFont.entries.forEach { assertEquals(it, WatermarkFont.fromStored(it.name)) }
+        listOf("BOLD", "CLEAN", "CLASSIC", "MONO").forEach { assertEquals(it, WatermarkFont.fromStored(it).name) }
+        assertEquals(WatermarkFont.BOLD, WatermarkFont.fromStored("Poster"))
+    }
+
+    @Test
     fun `opacity is clamped`() {
         assertEquals(.06f, WatermarkStyle.clampOpacity(0f), 0f)
         assertEquals(.40f, WatermarkStyle.clampOpacity(.9f), 0f)

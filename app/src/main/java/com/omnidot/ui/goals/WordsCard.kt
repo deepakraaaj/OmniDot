@@ -14,7 +14,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import com.omnidot.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -98,7 +104,12 @@ internal fun WordsCard(prefs: OmniDotPreferences, vm: GoalsViewModel, snackbar: 
 @Composable
 private fun WatermarkStyleControls(prefs: OmniDotPreferences, vm: GoalsViewModel) {
     ChipRow("Watermark size", WatermarkSize.entries, prefs.watermarkSize, { it.label }, vm::setWatermarkSize)
-    ChipRow("Watermark font", WatermarkFont.entries, prefs.watermarkFont, { it.label }, vm::setWatermarkFont)
+    Text("Watermark font", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        WatermarkFont.entries.forEach { option ->
+            RaisedChip(option == prefs.watermarkFont, { vm.setWatermarkFont(option) }, option.label, fontFamily = chipFamily(option))
+        }
+    }
     Text("Watermark colour", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WatermarkColor.entries.forEach { option ->
@@ -121,6 +132,23 @@ private fun WatermarkStyleControls(prefs: OmniDotPreferences, vm: GoalsViewModel
         onValueChangeFinished = { vm.setWatermarkOpacity(opacity) },
     )
 }
+
+/** Each watermark chip is drawn in its own font, so the row doubles as a preview. */
+@OptIn(ExperimentalTextApi::class)
+private fun chipFamily(font: WatermarkFont): FontFamily = when (font) {
+    WatermarkFont.BOLD -> FontFamily.SansSerif
+    WatermarkFont.ROUNDED -> variable(R.font.nunito, 900)
+    WatermarkFont.POSTER -> FontFamily(Font(R.font.bebas_neue))
+    WatermarkFont.ELEGANT -> variable(R.font.playfair_display, 800)
+    WatermarkFont.HANDWRITTEN -> variable(R.font.caveat, 700)
+    WatermarkFont.CLEAN -> FontFamily.SansSerif
+    WatermarkFont.CLASSIC -> FontFamily.Serif
+    WatermarkFont.MONO -> FontFamily.Monospace
+}
+
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int, weight: Int) =
+    FontFamily(Font(res, FontWeight(weight), variationSettings = FontVariation.Settings(FontVariation.weight(weight))))
 
 @Composable
 private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {

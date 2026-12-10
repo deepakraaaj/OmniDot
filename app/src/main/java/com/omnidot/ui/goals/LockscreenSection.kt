@@ -89,6 +89,7 @@ private val PreviewDispatcher = Dispatchers.Default.limitedParallelism(1)
 
 @Composable
 private fun PinnedPreview(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
+    val context = LocalContext.current.applicationContext
     val metrics = LocalContext.current.resources.displayMetrics
     val previewHeight = (432f * maxOf(metrics.widthPixels, metrics.heightPixels) / minOf(metrics.widthPixels, metrics.heightPixels)).toInt()
     // Rendered off the main thread; the last bitmap stays on screen while the next one renders.
@@ -96,7 +97,7 @@ private fun PinnedPreview(prefs: OmniDotPreferences, goals: List<Goal>, status: 
     val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, previewHeight) {
         // One render at a time: a render queued behind a running one is cancelled before it starts when the key changes.
         value = withContext(PreviewDispatcher) {
-            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs, goals).asImageBitmap()
+            AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs, goals, context = context).asImageBitmap()
         }
     }
     val divider = MaterialTheme.colorScheme.outline

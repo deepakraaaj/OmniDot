@@ -35,6 +35,10 @@ Requires the Android SDK 35. Gradle provisions JDK 17 automatically.
 
 The debug APK is written to `app/build/outputs/apk/debug/`.
 
+## Fonts
+
+Nunito, Bebas Neue, Playfair Display and Caveat are bundled under the SIL Open Font License 1.1. Licence texts are in [licenses](licenses).
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).

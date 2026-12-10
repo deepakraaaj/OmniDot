@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -19,7 +20,7 @@ import com.omnidot.ui.theme.OmniDotTheme
 
 /** Fully round choice chip; replaces segmented buttons. */
 @Composable
-fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, leading: (@Composable () -> Unit)? = null) {
+fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, fontFamily: FontFamily? = null, leading: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val stroke = if (selected) colors.primary else colors.outline
     RaisedSurface(
@@ -44,6 +45,7 @@ fun RaisedChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: 
                 label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
+                fontFamily = fontFamily,
                 color = if (selected) colors.onSecondaryContainer else colors.onSurface,
             )
         }

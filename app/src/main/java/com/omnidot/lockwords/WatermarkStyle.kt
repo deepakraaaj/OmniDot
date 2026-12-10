@@ -1,7 +1,8 @@
 package com.omnidot.lockwords
 
 enum class WatermarkFont(val label: String) {
-    BOLD("Bold"), CLEAN("Clean"), CLASSIC("Classic"), MONO("Mono");
+    BOLD("Bold"), ROUNDED("Rounded"), POSTER("Poster"), ELEGANT("Elegant"), HANDWRITTEN("Handwritten"),
+    CLEAN("Clean"), CLASSIC("Classic"), MONO("Mono");
 
     companion object {
         fun fromStored(value: String?): WatermarkFont = entries.firstOrNull { it.name == value } ?: BOLD
