@@ -84,6 +84,9 @@ fun LazyListScope.lockscreenItems(prefs: OmniDotPreferences, goals: List<Goal>, 
     }
 }
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val PreviewDispatcher = Dispatchers.Default.limitedParallelism(1)
+
 @Composable
 private fun PinnedPreview(prefs: OmniDotPreferences, goals: List<Goal>, status: ApplyStatus, vm: GoalsViewModel) {
     val metrics = LocalContext.current.resources.displayMetrics
@@ -91,7 +94,8 @@ private fun PinnedPreview(prefs: OmniDotPreferences, goals: List<Goal>, status: 
     // Rendered off the main thread; the last bitmap stays on screen while the next one renders.
     // Sliders save on release, so this re-renders per release, not per frame.
     val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, prefs, goals, previewHeight) {
-        value = withContext(Dispatchers.Default) {
+        // One render at a time: a render queued behind a running one is cancelled before it starts when the key changes.
+        value = withContext(PreviewDispatcher) {
             AdaptiveMatrixEngine().render(android.util.Size(432, previewHeight), prefs, goals).asImageBitmap()
         }
     }
