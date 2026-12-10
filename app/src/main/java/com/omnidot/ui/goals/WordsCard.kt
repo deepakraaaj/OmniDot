@@ -71,7 +71,7 @@ internal fun WordsCard(prefs: OmniDotPreferences, vm: GoalsViewModel, snackbar: 
         }
         Spacer(Modifier.height(8.dp))
         SwitchRow("Watermark", prefs.watermarkEnabled, vm::setWatermarkEnabled)
-        if (prefs.watermarkEnabled) WatermarkField(prefs.watermarkText, vm::setWatermarkText)
+        if (prefs.watermarkEnabled) WatermarkField(prefs.watermarkText, vm::setWatermarkText, vm::refreshWords)
     }
     if (adding) LineEditorSheet(null, onDismiss = { adding = false }, onSave = { vm.saveLine(it); adding = false })
     editing?.let { line -> LineEditorSheet(line, onDismiss = { editing = null }, onSave = { vm.saveLine(it); editing = null }) }
@@ -105,13 +105,18 @@ internal fun pinLabel(pin: LinePin): String = when (pin) {
     is LinePin.OnDate -> pin.date.format(dayMonth)
 }
 
-/** Saves on IME Done, on focus loss, and 600 ms after typing stops. */
+/** Saves 600 ms after typing stops; the wallpaper refreshes on IME Done or focus loss. */
 @Composable
-private fun WatermarkField(saved: String, onSave: (String) -> Unit) {
+private fun WatermarkField(saved: String, onSave: (String) -> Unit, onSettled: () -> Unit) {
     var text by remember { mutableStateOf(saved) }
     val focus = LocalFocusManager.current
     var hadFocus by remember { mutableStateOf(false) }
-    fun commit() { if (Watermark.clean(text) != saved) onSave(text) }
+    var unapplied by remember { mutableStateOf(false) }
+    // While typing only the pref is saved; the applied wallpaper refreshes once, when typing settles.
+    fun commit(settled: Boolean = false) {
+        if (Watermark.clean(text) != saved) { onSave(text); unapplied = true }
+        if (settled && unapplied) { unapplied = false; onSettled() }
+    }
     LaunchedEffect(saved) { if (!hadFocus) text = saved }
     LaunchedEffect(text) { delay(600); commit() }
     OutlinedTextField(
@@ -121,7 +126,7 @@ private fun WatermarkField(saved: String, onSave: (String) -> Unit) {
         supportingText = { Text("${text.length}/${Watermark.MAX}", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit(); focus.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().onFocusChanged { if (hadFocus && !it.isFocused) commit(); hadFocus = it.isFocused },
+        keyboardActions = KeyboardActions(onDone = { commit(true); focus.clearFocus() }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (hadFocus && !it.isFocused) commit(true); hadFocus = it.isFocused },
     )
 }

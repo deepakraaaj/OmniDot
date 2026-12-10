@@ -106,7 +106,9 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     private fun editWords(block: suspend () -> Unit) = edit { block(); refresh() }
     fun setDailyLineEnabled(enabled: Boolean) = editWords { prefs.setDailyLineEnabled(enabled) }
     fun setWatermarkEnabled(enabled: Boolean) = editWords { prefs.setWatermarkEnabled(enabled) }
-    fun setWatermarkText(text: String) = editWords { prefs.setWatermarkText(text) }
+    /** Saves only: the preview follows prefs; the lock wallpaper is rewritten by [refreshWords] on Done or focus loss. */
+    fun setWatermarkText(text: String) = edit { prefs.setWatermarkText(text) }
+    fun refreshWords() = viewModelScope.launch { refresh() }
     fun setLineFont(font: LineFont) = editWords { prefs.setLineFont(font) }
     fun setLineSize(size: LineSize) = editWords { prefs.setLineSize(size) }
     fun saveLine(line: LockLine) = editWords {

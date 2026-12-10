@@ -128,13 +128,14 @@ class AdaptiveMatrixEngine {
         canvas.drawColor(BACKGROUND)
         // The view is drawn in a transparent layer so the watermark can go behind its dots (DST_OVER) once
         // the dot area is known.
-        val layer = canvas.saveLayer(null, null)
+        val watermarkOn = settings.watermarkEnabled && settings.watermarkText.isNotBlank()
+        val layer = if (watermarkOn) canvas.saveLayer(null, null) else -1
         val contentBottom = if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
         else drawTimeMatrix(canvas, size, settings, today)
-        if (settings.watermarkEnabled && settings.watermarkText.isNotBlank()) {
+        if (watermarkOn) {
             drawWatermark(canvas, size, settings, goals, (dotAreaTop(size, settings) + contentBottom) / 2f)
         }
-        canvas.restoreToCount(layer)
+        if (watermarkOn) canvas.restoreToCount(layer)
         if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
         return bitmap
     }
