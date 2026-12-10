@@ -118,6 +118,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setWatermarkPlace(place: WatermarkPlace) = editWords { prefs.setWatermarkPlace(place) }
     fun setWatermarkTilt(tilt: Boolean) = editWords { prefs.setWatermarkTilt(tilt) }
     fun setWatermarkOpacity(opacity: Float) = editWords { prefs.setWatermarkOpacity(opacity) }
+    /** Saves, then refreshes the wallpaper in one coroutine so the refresh always sees the saved text. */
+    fun commitWatermarkText(text: String) = editWords { prefs.setWatermarkText(text) }
     fun refreshWords() = viewModelScope.launch { refresh() }
     fun setLineFont(font: LineFont) = editWords { prefs.setLineFont(font) }
     fun setLineSize(size: LineSize) = editWords { prefs.setLineSize(size) }

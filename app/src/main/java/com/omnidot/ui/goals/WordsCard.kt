@@ -86,7 +86,7 @@ internal fun WordsCard(prefs: OmniDotPreferences, vm: GoalsViewModel, snackbar: 
         Spacer(Modifier.height(8.dp))
         SwitchRow("Watermark", prefs.watermarkEnabled, vm::setWatermarkEnabled)
         if (prefs.watermarkEnabled) {
-            WatermarkField(prefs.watermarkText, vm::setWatermarkText, vm::refreshWords)
+            WatermarkField(prefs.watermarkText, vm::setWatermarkText, vm::commitWatermarkText)
             WatermarkStyleControls(prefs, vm)
         }
     }
@@ -152,15 +152,16 @@ internal fun pinLabel(pin: LinePin): String = when (pin) {
 
 /** Saves 600 ms after typing stops; the wallpaper refreshes on IME Done or focus loss. */
 @Composable
-private fun WatermarkField(saved: String, onSave: (String) -> Unit, onSettled: () -> Unit) {
+private fun WatermarkField(saved: String, onSave: (String) -> Unit, onCommit: (String) -> Unit) {
     var text by remember { mutableStateOf(saved) }
     val focus = LocalFocusManager.current
     var hadFocus by remember { mutableStateOf(false) }
     var unapplied by remember { mutableStateOf(false) }
     // While typing only the pref is saved; the applied wallpaper refreshes once, when typing settles.
     fun commit(settled: Boolean = false) {
-        if (Watermark.clean(text) != saved) { onSave(text); unapplied = true }
-        if (settled && unapplied) { unapplied = false; onSettled() }
+        val changed = Watermark.clean(text) != saved
+        if (settled && (changed || unapplied)) { unapplied = false; onCommit(text) }
+        else if (changed) { onSave(text); unapplied = true }
     }
     LaunchedEffect(saved) { if (!hadFocus) text = saved }
     LaunchedEffect(text) { delay(600); commit() }
