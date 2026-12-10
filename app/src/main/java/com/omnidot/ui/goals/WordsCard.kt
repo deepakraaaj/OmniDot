@@ -27,6 +27,7 @@ import com.omnidot.lockwords.LinePin
 import com.omnidot.lockwords.LockLine
 import com.omnidot.lockwords.Watermark
 import com.omnidot.ui.components.RaisedOutlineButton
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -104,16 +105,19 @@ internal fun pinLabel(pin: LinePin): String = when (pin) {
     is LinePin.OnDate -> pin.date.format(dayMonth)
 }
 
-/** Saves on IME Done and on focus loss, not per keystroke. */
+/** Saves on IME Done, on focus loss, and 600 ms after typing stops. */
 @Composable
 private fun WatermarkField(saved: String, onSave: (String) -> Unit) {
-    var text by remember(saved) { mutableStateOf(saved) }
+    var text by remember { mutableStateOf(saved) }
     val focus = LocalFocusManager.current
     var hadFocus by remember { mutableStateOf(false) }
     fun commit() { if (Watermark.clean(text) != saved) onSave(text) }
+    LaunchedEffect(saved) { if (!hadFocus) text = saved }
+    LaunchedEffect(text) { delay(600); commit() }
     OutlinedTextField(
         text, { text = it.take(Watermark.MAX) },
         label = { Text("Watermark text") },
+        placeholder = { Text("Type a word or two") },
         supportingText = { Text("${text.length}/${Watermark.MAX}", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
