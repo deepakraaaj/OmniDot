@@ -9,6 +9,10 @@ OmniDot is a calm, local-first Android app for small automations and daily goals
   shows one dot per day in the colour and shape of your biggest win.
 - **Lock screen views** — Goals, Year in dots, Life in weeks; refreshed after each check-in
   and at midnight once you've applied it.
+- **Playful redesign (1.3)** — a bolder, tactile look with a new app icon. Put words on your
+  lock screen: a daily line (your own or built-in, with font and size styles) and an optional
+  watermark behind the dots. The evening reminder is a rich check-in with its own chime, and a
+  streak alert nudges you late in the day when a streak would end tonight.
 
 ## Permissions
 

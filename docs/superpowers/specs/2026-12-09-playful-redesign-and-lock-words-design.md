@@ -175,14 +175,14 @@ Deterministic per date: the same date always gives the same line.
   with `StaticLayout` to ≤ 3 lines, with attribution on its own smaller line when present. It's placed under the
   lowest thing already drawn (the label below, today's vessel box, or the Walk copy) plus a gap. Each
   draw path returns its content bottom so this is exact, not guessed.
-- **Safe area:** the line must end above **0.90 × height**, clear of the gesture bar, lock screen shortcuts, and
+- **Safe area:** the line must end above **0.86 × height**, clear of the gesture bar, lock screen shortcuts, and
   fingerprint sensor. If it doesn't fit, shrink the text to a minimum of ~0.026 × width, then reduce to fewer lines with an ellipsis,
   then skip the line rather than overlap.
 - **Every view makes room (owner's decision):** when the daily line is on, the line always shows. Layouts reserve
-  a line block (≈ 3 lines + attribution + gap, about 5–6% of the height) ending at 0.90 × height:
-  - Year in dots / Life in weeks: the grid's bottom limit becomes `0.90h − block` (whether the label is above or below;
+  a line block (≈ 3 lines + attribution + gap, about 5–6% of the height) ending at 0.86 × height:
+  - Year in dots / Life in weeks: the grid's bottom limit becomes `0.86h − block` (whether the label is above or below;
     the label below sits above the block).
-  - Goals: the grid and today's vessel box shrink/move up so the vessel box ends above `0.90h − block`
+  - Goals: the grid and today's vessel box shrink/move up so the vessel box ends above `0.86h − block`
     (`TODAY_VESSEL_FLOOR` becomes dynamic).
   - Walk: the footstep band and its copy shift up / compress by the block height (`FootstepPath` gets a bottom limit).
   - With the line off, every layout is pixel-identical to today (guarded by existing and new geometry tests).
