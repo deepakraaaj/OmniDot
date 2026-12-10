@@ -31,6 +31,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.omnidot.data.OmniDotPreferences
@@ -139,8 +141,12 @@ private fun WatermarkPositionControls(prefs: OmniDotPreferences, vm: GoalsViewMo
     val goals by vm.goals.collectAsState()
     val custom = prefs.watermarkX != null && prefs.watermarkY != null
     // Until a position is set the sliders show where the watermark sits behind the dots, so the first touch doesn't jump.
-    val autoY = remember(prefs, goals) {
-        if (custom) .5f else AdaptiveMatrixEngine().watermarkAutoY(1080, 2400, prefs, goals)
+    // Rendered off the main thread, and only when a dot-moving setting changes (not the watermark's own fields).
+    val autoY by produceState(
+        initialValue = .5f, custom, prefs.preset, prefs.lockPeriod, prefs.vesselShape, prefs.verticalOffset,
+        prefs.matrixScale, prefs.dailyLineEnabled, prefs.dotSpacing, prefs.labelPosition, goals,
+    ) {
+        if (!custom) value = withContext(Dispatchers.Default) { AdaptiveMatrixEngine().watermarkAutoY(1080, 2400, prefs, goals) }
     }
     val savedX = prefs.watermarkX ?: .5f
     val savedY = prefs.watermarkY ?: autoY
