@@ -20,7 +20,6 @@ import com.omnidot.goals.reminder.CheckInReminderWorker
 import com.omnidot.lockwords.LineFont
 import com.omnidot.lockwords.WatermarkColor
 import com.omnidot.lockwords.WatermarkFont
-import com.omnidot.lockwords.WatermarkPlace
 import com.omnidot.lockwords.WatermarkSize
 import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LockLine
@@ -115,7 +114,8 @@ class GoalsViewModel(application: Application) : AndroidViewModel(application) {
     fun setWatermarkFont(font: WatermarkFont) = editWords { prefs.setWatermarkFont(font) }
     fun setWatermarkSize(size: WatermarkSize) = editWords { prefs.setWatermarkSize(size) }
     fun setWatermarkColor(color: WatermarkColor) = editWords { prefs.setWatermarkColor(color) }
-    fun setWatermarkPlace(place: WatermarkPlace) = editWords { prefs.setWatermarkPlace(place) }
+    fun setWatermarkPosition(x: Float, y: Float) = editWords { prefs.setWatermarkPosition(x, y) }
+    fun resetWatermarkPosition() = editWords { prefs.resetWatermarkPosition() }
     fun setWatermarkTilt(tilt: Boolean) = editWords { prefs.setWatermarkTilt(tilt) }
     fun setWatermarkOpacity(opacity: Float) = editWords { prefs.setWatermarkOpacity(opacity) }
     /** Saves, then refreshes the wallpaper in one coroutine so the refresh always sees the saved text. */

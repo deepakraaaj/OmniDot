@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import com.omnidot.data.OmniDotPreferences
 import com.omnidot.lockwords.DailyLine
@@ -38,10 +39,10 @@ import com.omnidot.lockwords.LineFont
 import com.omnidot.lockwords.LineSize
 import com.omnidot.lockwords.LinePin
 import com.omnidot.lockwords.LockLine
+import com.omnidot.core.AdaptiveMatrixEngine
 import com.omnidot.lockwords.Watermark
 import com.omnidot.lockwords.WatermarkColor
 import com.omnidot.lockwords.WatermarkFont
-import com.omnidot.lockwords.WatermarkPlace
 import com.omnidot.lockwords.WatermarkSize
 import com.omnidot.lockwords.WatermarkStyle
 import com.omnidot.ui.components.RaisedChip
@@ -123,7 +124,7 @@ private fun WatermarkStyleControls(prefs: OmniDotPreferences, vm: GoalsViewModel
             }
         }
     }
-    ChipRow("Watermark position", WatermarkPlace.entries, prefs.watermarkPlace, { it.label }, vm::setWatermarkPlace)
+    WatermarkPositionControls(prefs, vm)
     SwitchRow("Tilt", prefs.watermarkTilt, vm::setWatermarkTilt)
     var opacity by remember(prefs.watermarkOpacity) { mutableFloatStateOf(prefs.watermarkOpacity) }
     RaisedSlider(
@@ -131,6 +132,41 @@ private fun WatermarkStyleControls(prefs: OmniDotPreferences, vm: GoalsViewModel
         { "${(it * 100).roundToInt()}%" },
         onValueChangeFinished = { vm.setWatermarkOpacity(opacity) },
     )
+}
+
+@Composable
+private fun WatermarkPositionControls(prefs: OmniDotPreferences, vm: GoalsViewModel) {
+    val goals by vm.goals.collectAsState()
+    val custom = prefs.watermarkX != null && prefs.watermarkY != null
+    // Until a position is set the sliders show where the watermark sits behind the dots, so the first touch doesn't jump.
+    val autoY = remember(prefs, goals) {
+        if (custom) .5f else AdaptiveMatrixEngine().watermarkAutoY(1080, 2400, prefs, goals)
+    }
+    val savedX = prefs.watermarkX ?: .5f
+    val savedY = prefs.watermarkY ?: autoY
+    var x by remember(savedX) { mutableFloatStateOf(savedX) }
+    var y by remember(savedY) { mutableFloatStateOf(savedY) }
+    RaisedSlider(
+        "Horizontal", x, { x = it }, 0f..1f,
+        {
+            val pct = (it * 100).roundToInt()
+            when {
+                abs(it - .5f) <= .005f -> "Centre"
+                it < .5f -> "Left $pct%"
+                else -> "Right $pct%"
+            }
+        },
+        modifier = Modifier.padding(top = 12.dp),
+        onValueChangeFinished = { vm.setWatermarkPosition(x, y) },
+    )
+    RaisedSlider(
+        "Vertical", y, { y = it }, 0f..1f,
+        { if (it <= .5f) "Top ${(it * 100).roundToInt()}%" else "Bottom ${(it * 100).roundToInt()}%" },
+        onValueChangeFinished = { vm.setWatermarkPosition(x, y) },
+    )
+    if (custom) {
+        TextButton(onClick = vm::resetWatermarkPosition, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reset to dots") }
+    }
 }
 
 /** Each watermark chip is drawn in its own font, so the row doubles as a preview. */

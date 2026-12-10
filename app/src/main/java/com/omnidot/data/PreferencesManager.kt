@@ -22,7 +22,6 @@ import com.omnidot.lockwords.LockLineCodec
 import com.omnidot.lockwords.Watermark
 import com.omnidot.lockwords.WatermarkColor
 import com.omnidot.lockwords.WatermarkFont
-import com.omnidot.lockwords.WatermarkPlace
 import com.omnidot.lockwords.WatermarkSize
 import com.omnidot.lockwords.WatermarkStyle
 import com.omnidot.vessel.ProfileVariant
@@ -68,9 +67,11 @@ data class OmniDotPreferences(
     val watermarkFont: WatermarkFont = WatermarkFont.BOLD,
     val watermarkSize: WatermarkSize = WatermarkSize.M,
     val watermarkColor: WatermarkColor = WatermarkColor.WHITE,
-    val watermarkPlace: WatermarkPlace = WatermarkPlace.CENTRE,
     val watermarkTilt: Boolean = false,
     val watermarkOpacity: Float = WatermarkStyle.OPACITY_DEFAULT,
+    /** Centre of the watermark as a fraction of the screen; null means behind the dots. */
+    val watermarkX: Float? = null,
+    val watermarkY: Float? = null,
     val lockLines: List<LockLine> = emptyList(),
     val lineFont: LineFont = LineFont.CLEAN,
     val lineSize: LineSize = LineSize.M,
@@ -105,9 +106,10 @@ class PreferencesManager(private val context: Context) {
         val watermarkFont = stringPreferencesKey("watermark_font")
         val watermarkSize = stringPreferencesKey("watermark_size")
         val watermarkColor = stringPreferencesKey("watermark_color")
-        val watermarkPlace = stringPreferencesKey("watermark_place")
         val watermarkTilt = booleanPreferencesKey("watermark_tilt")
         val watermarkOpacity = floatPreferencesKey("watermark_opacity")
+        val watermarkX = floatPreferencesKey("watermark_x")
+        val watermarkY = floatPreferencesKey("watermark_y")
         val lockLines = stringPreferencesKey("lock_lines")
         val lineFont = stringPreferencesKey("line_font")
         val lineSize = stringPreferencesKey("line_size")
@@ -143,9 +145,10 @@ class PreferencesManager(private val context: Context) {
             watermarkFont = WatermarkFont.fromStored(values[Keys.watermarkFont]),
             watermarkSize = WatermarkSize.fromStored(values[Keys.watermarkSize]),
             watermarkColor = WatermarkColor.fromStored(values[Keys.watermarkColor]),
-            watermarkPlace = WatermarkPlace.fromStored(values[Keys.watermarkPlace]),
             watermarkTilt = values[Keys.watermarkTilt] ?: defaults.watermarkTilt,
             watermarkOpacity = WatermarkStyle.clampOpacity(values[Keys.watermarkOpacity] ?: defaults.watermarkOpacity),
+            watermarkX = values[Keys.watermarkX],
+            watermarkY = values[Keys.watermarkY],
             lockLines = LockLineCodec.decode(values[Keys.lockLines]),
             lineFont = LineFont.fromStored(values[Keys.lineFont]),
             lineSize = LineSize.fromStored(values[Keys.lineSize]),
@@ -181,7 +184,8 @@ class PreferencesManager(private val context: Context) {
     suspend fun setWatermarkFont(font: WatermarkFont) = edit { it[Keys.watermarkFont] = font.name }
     suspend fun setWatermarkSize(size: WatermarkSize) = edit { it[Keys.watermarkSize] = size.name }
     suspend fun setWatermarkColor(color: WatermarkColor) = edit { it[Keys.watermarkColor] = color.name }
-    suspend fun setWatermarkPlace(place: WatermarkPlace) = edit { it[Keys.watermarkPlace] = place.name }
+    suspend fun setWatermarkPosition(x: Float, y: Float) = edit { writeWatermarkPosition(it, x, y) }
+    suspend fun resetWatermarkPosition() = edit { clearWatermarkPosition(it) }
     suspend fun setWatermarkTilt(tilt: Boolean) = edit { it[Keys.watermarkTilt] = tilt }
     suspend fun setWatermarkOpacity(opacity: Float) = edit { it[Keys.watermarkOpacity] = WatermarkStyle.clampOpacity(opacity) }
     suspend fun setLineFont(font: LineFont) = edit { it[Keys.lineFont] = font.name }
@@ -204,4 +208,14 @@ class PreferencesManager(private val context: Context) {
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         context.omniDotDataStore.edit { block(it) }
     }
+}
+
+internal fun writeWatermarkPosition(values: MutablePreferences, x: Float, y: Float) {
+    values[floatPreferencesKey("watermark_x")] = x.coerceIn(0f, 1f)
+    values[floatPreferencesKey("watermark_y")] = y.coerceIn(0f, 1f)
+}
+
+internal fun clearWatermarkPosition(values: MutablePreferences) {
+    values.remove(floatPreferencesKey("watermark_x"))
+    values.remove(floatPreferencesKey("watermark_y"))
 }

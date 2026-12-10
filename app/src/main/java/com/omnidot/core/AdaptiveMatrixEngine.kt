@@ -136,14 +136,30 @@ class AdaptiveMatrixEngine {
         // the dot area is known.
         val watermarkOn = settings.watermarkEnabled && settings.watermarkText.isNotBlank()
         val layer = if (watermarkOn) canvas.saveLayer(null, null) else -1
-        val contentBottom = if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
-        else drawTimeMatrix(canvas, size, settings, today)
+        val contentBottom = drawContent(canvas, size, settings, goals, today)
         if (watermarkOn) {
             drawWatermark(canvas, size, settings, dotAreaTop(size, settings), contentBottom, context)
         }
         if (watermarkOn) canvas.restoreToCount(layer)
         if (settings.dailyLineEnabled) drawDailyLine(canvas, size, settings, contentBottom, today)
         return bitmap
+    }
+
+    private fun drawContent(canvas: Canvas, size: Size, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate): Float =
+        if (settings.preset == MatrixPreset.GOALS) drawGoals(canvas, size, settings, goals, today)
+        else drawTimeMatrix(canvas, size, settings, today)
+
+    /**
+     * Where the watermark sits when it is behind the dots, as a fraction of the height, so the position slider can
+     * start there. Measured on a small bitmap with the same aspect ratio (the layout is proportional), so approximate.
+     */
+    fun watermarkAutoY(width: Int, height: Int, settings: OmniDotPreferences, goals: List<Goal>, today: LocalDate = LocalDate.now()): Float {
+        val scale = 270f / width
+        val size = Size(270, (height * scale).roundToInt().coerceAtLeast(1))
+        val bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val bottom = drawContent(Canvas(bitmap), size, settings, goals, today)
+        bitmap.recycle()
+        return ((dotAreaTop(size, settings) + bottom) / 2f / size.height).coerceIn(0f, 1f)
     }
 
     /** Where the dot area starts: the walk's first print, else the grid top. */
@@ -187,11 +203,24 @@ class AdaptiveMatrixEngine {
         val cap = Rect().also { paint.getTextBounds("H", 0, 1, it) }.height().toFloat()
         val pitch = cap * 1.25f
         val block = (lines.size - 1) * pitch + cap
-        val centerY = WatermarkStyle.placeY(dotTop, contentBottom, settings.watermarkPlace.fraction, block)
+        val x = settings.watermarkX
+        val y = settings.watermarkY
+        val centerX: Float
+        val centerY: Float
+        if (x != null && y != null) {
+            val blockW = lines.maxOf { paint.measureText(it) }
+            val (boxW, boxH) = if (tilt) WatermarkStyle.tiltedBox(blockW, block) else blockW to block
+            val centre = WatermarkStyle.placeCentre(x, y, boxW, boxH, size.width, size.height, size.width * .04f)
+            centerX = centre.first
+            centerY = centre.second
+        } else {
+            centerX = size.width / 2f
+            centerY = WatermarkStyle.placeY(dotTop, contentBottom, .5f, block)
+        }
         val first = centerY - (lines.size - 1) * pitch / 2f + cap / 2f
         val save = canvas.save()
-        if (tilt) canvas.rotate(WatermarkStyle.TILT_DEGREES, size.width / 2f, centerY)
-        lines.forEachIndexed { i, line -> canvas.drawText(line, size.width / 2f, first + i * pitch, paint) }
+        if (tilt) canvas.rotate(WatermarkStyle.TILT_DEGREES, centerX, centerY)
+        lines.forEachIndexed { i, line -> canvas.drawText(line, centerX, first + i * pitch, paint) }
         canvas.restoreToCount(save)
     }
 

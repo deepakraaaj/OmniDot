@@ -1,5 +1,9 @@
 package com.omnidot.lockwords
 
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
 enum class WatermarkFont(val label: String) {
     BOLD("Bold"), ROUNDED("Rounded"), POSTER("Poster"), ELEGANT("Elegant"), HANDWRITTEN("Handwritten"),
     CLEAN("Clean"), CLASSIC("Classic"), MONO("Mono");
@@ -26,14 +30,6 @@ enum class WatermarkColor(val label: String) {
     }
 }
 
-enum class WatermarkPlace(val label: String, val fraction: Float) {
-    UPPER("Upper", .25f), CENTRE("Centre", .5f), LOWER("Lower", .75f);
-
-    companion object {
-        fun fromStored(value: String?): WatermarkPlace = entries.firstOrNull { it.name == value } ?: CENTRE
-    }
-}
-
 object WatermarkStyle {
     const val OPACITY_MIN = .06f
     const val OPACITY_MAX = .40f
@@ -50,5 +46,26 @@ object WatermarkStyle {
         val range = bottom - top
         if (blockHeight >= range) return top + range / 2f
         return (top + range * fraction).coerceIn(top + blockHeight / 2f, bottom - blockHeight / 2f)
+    }
+
+    /** Bounding box of a [w] x [h] block turned by [TILT_DEGREES]. */
+    fun tiltedBox(w: Float, h: Float): Pair<Float, Float> {
+        val r = Math.toRadians(TILT_DEGREES.toDouble())
+        val c = abs(cos(r)).toFloat()
+        val s = abs(sin(r)).toFloat()
+        return (w * c + h * s) to (w * s + h * c)
+    }
+
+    /**
+     * Pixel centre for a block of [blockW] x [blockH] wanted at fraction [x], [y] of the screen, kept wholly inside
+     * [margin] of the edges. A block larger than the space is centred on that axis.
+     */
+    fun placeCentre(x: Float, y: Float, blockW: Float, blockH: Float, width: Int, height: Int, margin: Float): Pair<Float, Float> =
+        axis(x, blockW, width, margin) to axis(y, blockH, height, margin)
+
+    private fun axis(fraction: Float, block: Float, extent: Int, margin: Float): Float {
+        val low = margin + block / 2f
+        val high = extent - margin - block / 2f
+        return if (low > high) extent / 2f else (fraction * extent).coerceIn(low, high)
     }
 }
