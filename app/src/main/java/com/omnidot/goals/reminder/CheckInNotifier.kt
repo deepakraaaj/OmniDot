@@ -29,7 +29,7 @@ object CheckInNotifier {
     private const val ACCENT = 0xFF1FC7B2.toInt()
     private const val MAX_ACTIONS = 3
     private const val MAX_ROWS = 5
-    private const val ACTION_TITLE_CHARS = 18
+    private const val ACTION_TITLE_CHARS = 14
 
     /**
      * Posts today's check-in notification for [goals] (every goal, so colours and the "n of m" count match the app).
@@ -79,7 +79,7 @@ object CheckInNotifier {
 
         pending.take(MAX_ACTIONS).forEachIndexed { i, goal ->
             val label = if (goal.title.length > ACTION_TITLE_CHARS) goal.title.take(ACTION_TITLE_CHARS) + "…" else goal.title
-            builder.addAction(0, "Done: $label", action(context, CheckInReceiver.ACTION_DONE, goal.id, today, 10 + i, streakAlert))
+            builder.addAction(0, label, action(context, CheckInReceiver.ACTION_DONE, goal.id, today, 10 + i, streakAlert))
         }
         if (pending.size == 1) {
             builder.addAction(0, "Not today", action(context, CheckInReceiver.ACTION_SKIP, pending.single().id, today, 2, streakAlert))
