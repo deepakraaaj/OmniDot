@@ -52,4 +52,22 @@ class ReminderScheduleTest {
         assertEquals(true, ReminderSchedule.shouldNotify(today.minusDays(1).toEpochDay(), today))
         assertEquals(false, ReminderSchedule.shouldNotify(today.toEpochDay(), today))
     }
+
+    @Test
+    fun `streak nudge is two hours after the reminder`() {
+        val now = ZonedDateTime.of(2026, 10, 12, 18, 0, 0, 0, zone)
+        assertEquals(Duration.ofHours(3), ReminderSchedule.streakAlertDelay(now, 19 * 60))
+    }
+
+    @Test
+    fun `streak nudge rolls to tomorrow once its time has passed`() {
+        val now = ZonedDateTime.of(2026, 10, 12, 21, 30, 0, 0, zone)
+        assertEquals(Duration.ofMinutes(23 * 60 + 30), ReminderSchedule.streakAlertDelay(now, 19 * 60))
+    }
+
+    @Test
+    fun `no streak nudge when it would be after 22 30`() {
+        val now = ZonedDateTime.of(2026, 10, 12, 18, 0, 0, 0, zone)
+        assertEquals(null, ReminderSchedule.streakAlertDelay(now, 21 * 60))
+    }
 }

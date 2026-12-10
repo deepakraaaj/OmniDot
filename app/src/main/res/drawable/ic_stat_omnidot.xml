@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: a 3x3 dot grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,4a2,2 0 1,0 0.001,0zM12,4a2,2 0 1,0 0.001,0zM18,4a2,2 0 1,0 0.001,0zM6,10a2,2 0 1,0 0.001,0zM12,10a2,2 0 1,0 0.001,0zM18,10a2,2 0 1,0 0.001,0zM6,16a2,2 0 1,0 0.001,0zM12,16a2,2 0 1,0 0.001,0zM18,16a2,2 0 1,0 0.001,0z" />
+</vector>

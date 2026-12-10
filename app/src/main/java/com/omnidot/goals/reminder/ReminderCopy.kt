@@ -14,4 +14,6 @@ object ReminderCopy {
         return if (single != null) ReminderText(single, null)
         else ReminderText("${pending.size} goals to check in", list)
     }
+
+    fun streakAlert(streak: Int) = ReminderText("Your $streak-day streak ends tonight", "One check-in keeps it going.")
 }

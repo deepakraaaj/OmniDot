@@ -2,6 +2,7 @@ package com.omnidot.goals.reminder
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -18,32 +19,57 @@ class CheckInReminderWorker(appContext: Context, params: WorkerParameters) : Cor
         val preferences = PreferencesManager(applicationContext)
         val settings = preferences.current()
         if (!settings.reminderEnabled) return Result.success()
-        schedule(applicationContext, settings.reminderMinuteOfDay)
+        val streakAlert = inputData.getBoolean(KEY_STREAK_ALERT, false)
+        // The reminder run reschedules both the next reminder and the streak nudge; the nudge run only posts.
+        if (!streakAlert) schedule(applicationContext, settings.reminderMinuteOfDay)
         val today = LocalDate.now()
         // A run a few seconds early (clock adjustments) reschedules for later today; never alert twice.
-        if (!ReminderSchedule.shouldNotify(settings.reminderLastNotifiedDay, today)) return Result.success()
+        if (!streakAlert && !ReminderSchedule.shouldNotify(settings.reminderLastNotifiedDay, today)) return Result.success()
         val goals = GoalRepository(applicationContext).current()
         val pending = ReminderSchedule.pendingToday(goals, today)
         if (pending.isNotEmpty()) {
             val streak = GoalDays.dayStreak(goals, today)
             val anyDoneToday = goals.any { it.activeOn(today) && today in it.checkIns }
-            CheckInNotifier.show(applicationContext, pending, today, streak, anyDoneToday)
-            preferences.setReminderLastNotified(today)
+            if (streakAlert) {
+                if (StreakRisk.shouldNudge(streak, anyDoneToday, settings.reminderEnabled)) {
+                    CheckInNotifier.show(applicationContext, goals, today, streak, anyDoneToday, streakAlert = true)
+                }
+            } else {
+                CheckInNotifier.show(applicationContext, goals, today, streak, anyDoneToday)
+                preferences.setReminderLastNotified(today)
+            }
         }
         return Result.success()
     }
 
     companion object {
         private const val UNIQUE_WORK = "omnidot_checkin_reminder"
+        private const val UNIQUE_STREAK_WORK = "omnidot_streak_alert"
+        private const val KEY_STREAK_ALERT = "streak_alert"
 
         fun schedule(context: Context, minuteOfDay: Int, now: ZonedDateTime = ZonedDateTime.now()) {
+            val workManager = WorkManager.getInstance(context)
             val delay = ReminderSchedule.delayUntilNext(now, minuteOfDay)
             val request = OneTimeWorkRequestBuilder<CheckInReminderWorker>()
                 .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
+            workManager.enqueueUniqueWork(UNIQUE_WORK, ExistingWorkPolicy.REPLACE, request)
+            val alertDelay = ReminderSchedule.streakAlertDelay(now, minuteOfDay)
+            if (alertDelay == null) {
+                workManager.cancelUniqueWork(UNIQUE_STREAK_WORK)
+            } else {
+                val alert = OneTimeWorkRequestBuilder<CheckInReminderWorker>()
+                    .setInitialDelay(alertDelay.toMillis(), TimeUnit.MILLISECONDS)
+                    .setInputData(Data.Builder().putBoolean(KEY_STREAK_ALERT, true).build())
+                    .build()
+                workManager.enqueueUniqueWork(UNIQUE_STREAK_WORK, ExistingWorkPolicy.REPLACE, alert)
+            }
         }
 
-        fun cancel(context: Context) = WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
+        fun cancel(context: Context) {
+            val workManager = WorkManager.getInstance(context)
+            workManager.cancelUniqueWork(UNIQUE_WORK)
+            workManager.cancelUniqueWork(UNIQUE_STREAK_WORK)
+        }
     }
 }
