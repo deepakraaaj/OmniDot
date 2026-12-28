@@ -73,6 +73,11 @@ impl Store {
         self.change(|state| state.goals = Arc::new(f(state.goals.to_vec())));
     }
 
+    /// Goes up with every change.
+    pub fn version(&self) -> u64 {
+        self.shared.state.lock().unwrap().version
+    }
+
     pub fn settings(&self) -> Settings {
         self.shared.state.lock().unwrap().settings.clone()
     }

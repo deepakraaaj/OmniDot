@@ -4,6 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use chrono::NaiveDate;
 
+pub const TITLE_MAX: usize = 60;
+pub const NOTE_MAX: usize = 280;
 pub const DAY_NOTE_MAX: usize = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -64,7 +66,7 @@ impl Goal {
 }
 
 /// The start of `text`, at most `max` UTF-16 units long: the phone counts length that way.
-fn take_utf16(text: &str, max: usize) -> &str {
+pub fn take_utf16(text: &str, max: usize) -> &str {
     let mut units = 0;
     for (i, c) in text.char_indices() {
         units += c.len_utf16();
@@ -98,14 +100,6 @@ pub fn merge_edit(list: Vec<Goal>, mut edited: Goal) -> Vec<Goal> {
         edited.day_notes = stored.day_notes.clone();
     }
     upsert(list, edited)
-}
-
-/// Moves the start of each goal in `ids` back to `date`; goals already started by then are left alone.
-pub fn start_from(mut list: Vec<Goal>, ids: &BTreeSet<String>, date: NaiveDate) -> Vec<Goal> {
-    for goal in list.iter_mut().filter(|g| ids.contains(&g.id)) {
-        goal.start = goal.start.min(date);
-    }
-    list
 }
 
 pub fn set_day_note(list: Vec<Goal>, id: &str, date: NaiveDate, text: &str, today: NaiveDate) -> Vec<Goal> {
@@ -218,14 +212,5 @@ pub mod tests {
         assert_eq!(note(&"\u{1F331}".repeat(400)).day_notes[&today].chars().count(), 250);
         assert_eq!(set_day_note(vec![note("Rainy")], "a", today, "   ", today), vec![goal("a")]);
         assert_eq!(set_day_note(vec![goal("a")], "a", day("2026-10-13"), "later", today), vec![goal("a")]);
-    }
-
-    #[test]
-    fn start_from_only_moves_starts_back() {
-        let late = Goal { start: day(TODAY), ..goal("late") };
-        let ids = ["late".to_owned(), "a".to_owned()].into();
-        let moved = start_from(vec![late, goal("a")], &ids, day("2026-10-11"));
-        assert_eq!(moved[0].start, day("2026-10-11"));
-        assert_eq!(moved[1].start, day("2026-10-01"));
     }
 }

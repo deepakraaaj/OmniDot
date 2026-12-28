@@ -1,36 +1,79 @@
+use std::sync::Arc;
+
 use chrono::NaiveDate;
 use eframe::egui::{
-    self, emath::easing::cubic_out, epaint::Shadow, lerp, pos2, vec2, Align2, Color32, CornerRadius, CursorIcon, Id,
-    Painter, Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetType,
+    self,
+    containers::scroll_area::{DragScroll, ScrollSource},
+    emath::easing::cubic_out,
+    epaint::Shadow,
+    lerp, pos2,
+    text::{LayoutJob, TextWrapping},
+    vec2, Align2, Color32, CornerRadius, CursorIcon, Galley, Id, Painter, Pos2, Rect, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType,
 };
 
-use super::theme::{self, Palette};
+use super::{
+    icons,
+    theme::{self, Palette},
+};
 use crate::copy::Row;
 
 const CARD_WIDTH: f32 = 320.0;
 /// Room around the card for its shadow.
-const MARGIN: f32 = 32.0;
+pub const MARGIN: f32 = 32.0;
 const HEADER: f32 = 89.0;
 const ROW: f32 = 44.0;
 const BOTTOM: f32 = 14.0;
-const TICK_SECONDS: f32 = 0.24;
+/// More rows than this scroll.
+const MAX_ROWS: usize = 12;
+/// The question about starting at login.
+const QUESTION: f32 = 56.0;
+pub const TICK_SECONDS: f32 = 0.24;
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    Toggle(String),
+    Toggle { id: String, date: NaiveDate },
+    NewGoal,
+    OpenGoals,
+    OpenSettings,
+    StartAtLogin(bool),
     Pin(bool),
     Hide,
     /// Sent on every frame of a drag; true on the first.
     Drag(bool),
+    DragEnd,
 }
 
-pub fn window_size(rows: usize) -> Vec2 {
-    vec2(CARD_WIDTH, HEADER + rows as f32 * ROW + BOTTOM) + Vec2::splat(2.0 * MARGIN)
+pub struct View<'a> {
+    pub rows: &'a [Row],
+    /// Shown when there are no rows.
+    pub empty: &'a str,
+    pub today: NaiveDate,
+    pub pinned: bool,
+    pub ask_login: bool,
+    pub reduced_motion: bool,
+}
+
+pub fn window_size(rows: usize, ask_login: bool) -> Vec2 {
+    let question = if ask_login { QUESTION } else { 0.0 };
+    vec2(CARD_WIDTH, HEADER + rows.clamp(1, MAX_ROWS) as f32 * ROW + BOTTOM + question) + Vec2::splat(2.0 * MARGIN)
+}
+
+/// Moves a saved position so that the whole card is on one of `screens`. All in screen pixels.
+pub fn clamp_position(position: Pos2, size: Vec2, margin: f32, screens: &[Rect]) -> Pos2 {
+    let card = Rect::from_min_size(position, size).shrink(margin);
+    if screens.iter().any(|s| s.contains_rect(card)) {
+        return position;
+    }
+    let distance = |s: &Rect| s.distance_sq_to_pos(card.center());
+    let Some(screen) = screens.iter().min_by(|a, b| distance(a).total_cmp(&distance(b))) else { return position };
+    let last = (screen.max - card.size()).max(screen.min);
+    card.min.clamp(screen.min, last) - Vec2::splat(margin)
 }
 
 fn subtitle(today: NaiveDate, rows: &[Row]) -> String {
     let date = today.format("%-d %B");
     match rows.iter().filter(|r| !r.done).count() {
+        _ if rows.is_empty() => date.to_string(),
         0 => format!("{date}, all done"),
         left => format!("{date}, {left} left"),
     }
@@ -53,17 +96,20 @@ fn partial_line(points: &[Pos2], t: f32) -> Vec<Pos2> {
     out
 }
 
-pub fn show(ui: &mut Ui, rows: &[Row], today: NaiveDate, pinned: bool, reduced_motion: bool) -> Vec<Action> {
+pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
+    let View { rows, today, pinned, reduced_motion, .. } = *view;
     let mut actions = Vec::new();
     let colors = theme::palette(ui.ctx());
     let card = ui.max_rect().shrink(MARGIN);
     let radius = CornerRadius::same(20);
-    let seconds = if reduced_motion { 0.0 } else { TICK_SECONDS };
 
     // Added first, so rows and buttons on top of it win the pointer.
     let handle = ui.interact(card, Id::new("card"), Sense::click_and_drag());
     if handle.dragged() {
         actions.push(Action::Drag(handle.drag_started()));
+    }
+    if handle.drag_stopped() {
+        actions.push(Action::DragEnd);
     }
 
     let painter = ui.painter().clone();
@@ -75,75 +121,114 @@ pub fn show(ui: &mut Ui, rows: &[Row], today: NaiveDate, pinned: bool, reduced_m
     painter.text(text, Align2::LEFT_TOP, today.format("%A"), theme::heading(), colors.text);
     painter.text(text + vec2(0.0, 31.0), Align2::LEFT_TOP, subtitle(today, rows), theme::body(13.0), colors.muted);
 
-    let button = |x: f32| Rect::from_center_size(pos2(card.right() - x, card.top() + 34.0), Vec2::splat(28.0));
-    let pin = ui.interact(button(62.0), Id::new("pin"), Sense::click());
-    let hide = ui.interact(button(32.0), Id::new("hide"), Sense::click());
-    pin.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, pinned, "Pin on top"));
-    hide.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, "Hide"));
-    let wanted = ui.rect_contains_pointer(card) || pin.has_focus() || hide.has_focus();
+    let buttons = [
+        (92.0, icons::PLUS, "New goal", false, Action::NewGoal),
+        (62.0, icons::PIN, "Pin on top", pinned, Action::Pin(!pinned)),
+        (32.0, icons::CLOSE, "Hide", false, Action::Hide),
+    ]
+    .map(|(x, icon, name, on, action)| {
+        let rect = Rect::from_center_size(pos2(card.right() - x, card.top() + 34.0), Vec2::splat(28.0));
+        let response = ui.interact(rect, Id::new(name), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, name));
+        (response, icon, on, action)
+    });
+    let wanted = ui.rect_contains_pointer(card) || buttons.iter().any(|b| b.0.has_focus());
     let shown = ui.ctx().animate_bool_with_time(Id::new("controls"), wanted, if reduced_motion { 0.0 } else { 0.16 });
-    if shown > 0.0 {
-        let mut faded = painter.clone();
-        faded.multiply_opacity(shown);
-        paint_button(&faded, &pin, colors, pinned, &[&[(-2.5, -5.5), (2.5, -5.5)],
-            &[(-1.8, -5.5), (-1.8, -1.5), (-4.0, 1.5), (4.0, 1.5), (1.8, -1.5), (1.8, -5.5)], &[(0.0, 1.5), (0.0, 5.5)]]);
-        paint_button(&faded, &hide, colors, false, &[&[(-4.0, -4.0), (4.0, 4.0)], &[(4.0, -4.0), (-4.0, 4.0)]]);
-    }
-    if pin.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        actions.push(Action::Pin(!pinned));
-    }
-    if hide.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-        actions.push(Action::Hide);
-    }
-
-    for (i, row) in rows.iter().enumerate() {
-        let min = pos2(card.left() + 12.0, card.top() + HEADER + i as f32 * ROW);
-        let rect = Rect::from_min_size(min, vec2(card.width() - 24.0, ROW));
-        let response = ui.interact(rect, Id::new(("row", &row.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, row.done, &row.title));
-        let t = ui.ctx().animate_bool_with_time_and_easing(response.id, row.done, seconds, cubic_out);
-        paint_row(&painter, &response, row, t, colors);
-        if response.clicked() {
-            actions.push(Action::Toggle(row.id.clone()));
+    let mut faded = painter.clone();
+    faded.multiply_opacity(shown);
+    for (response, icon, on, action) in buttons {
+        icons::paint(&faded, &response, colors, on, icon);
+        if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+            actions.push(action);
         }
     }
+
+    let bottom = card.bottom() - BOTTOM - if view.ask_login { QUESTION } else { 0.0 };
+    let area = Rect::from_min_max(pos2(card.left() + 12.0, card.top() + HEADER), pos2(card.right() - 12.0, bottom));
+    if rows.is_empty() {
+        let response = ui.interact(area, Id::new("empty"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, view.empty));
+        icons::paint_state(&painter, &response, colors, 11);
+        painter.text(area.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, view.empty, theme::body(15.0), colors.muted);
+        if response.clicked() {
+            actions.push(Action::NewGoal);
+        }
+    }
+    let wheel_only = ScrollSource { drag: DragScroll::Never, ..ScrollSource::ALL };
+    ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let scroll = ScrollArea::vertical().id_salt("rows").auto_shrink(false).scroll_source(wheel_only);
+        scroll.show(ui, |ui| {
+            for row in rows {
+                let (_, rect) = ui.allocate_space(vec2(area.width(), ROW));
+                if let Some(action) = show_row(ui, rect, row, view, colors) {
+                    actions.push(action);
+                }
+            }
+        });
+    });
+
+    if view.ask_login {
+        let y = bottom + QUESTION / 2.0 + 4.0;
+        painter.hline(card.x_range().shrink(24.0), bottom + 6.0, Stroke::new(1.0, colors.line));
+        painter.text(pos2(card.left() + 24.0, y), Align2::LEFT_CENTER, "Start when you log in?", theme::body(13.0), colors.muted);
+        for (x, name, yes) in [(92.0, "No", false), (44.0, "Yes", true)] {
+            let rect = Rect::from_center_size(pos2(card.right() - x, y), vec2(44.0, 30.0));
+            let response = ui.interact(rect, Id::new(("login", yes)), Sense::click());
+            response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, name));
+            icons::paint_state(&painter, &response, colors, 8);
+            let color = if yes { colors.accent } else { colors.text };
+            painter.text(rect.center(), Align2::CENTER_CENTER, name, theme::body(14.0), color);
+            if response.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                actions.push(Action::StartAtLogin(yes));
+            }
+        }
+    }
+
+    handle.context_menu(|ui| {
+        for (name, action) in [("New goal", Action::NewGoal), ("Open goals", Action::OpenGoals), ("Settings", Action::OpenSettings)] {
+            if ui.add(egui::Button::new(name).frame_when_inactive(false).min_size(vec2(140.0, 32.0))).clicked() {
+                actions.push(action);
+                ui.close();
+            }
+        }
+    });
     actions
 }
 
-fn paint_focus(painter: &Painter, response: &Response, colors: &Palette, radius: u8) {
-    if response.hovered() {
-        painter.rect_filled(response.rect, CornerRadius::same(radius), colors.hover);
+fn show_row(ui: &mut Ui, rect: Rect, row: &Row, view: &View, colors: &Palette) -> Option<Action> {
+    let response = ui.interact(rect, Id::new(("row", &row.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, row.done, &row.title));
+    if response.gained_focus() {
+        response.scroll_to_me(None);
     }
-    if response.has_focus() {
-        let stroke = Stroke::new(2.0, colors.accent);
-        painter.rect_stroke(response.rect, CornerRadius::same(radius), stroke, StrokeKind::Inside);
+    let seconds = if view.reduced_motion { 0.0 } else { TICK_SECONDS };
+    let t = ui.ctx().animate_bool_with_time_and_easing(response.id, row.done, seconds, cubic_out);
+    if ui.is_rect_visible(rect) {
+        icons::paint_state(ui.painter(), &response, colors, 11);
+        paint_tick(ui.painter(), pos2(rect.left() + 22.0, rect.center().y), t, colors);
+        let title = one_line(ui.painter(), &row.title, 15.0, colors.text.lerp_to_gamma(colors.muted, t), rect.width() - 58.0);
+        let at = pos2(rect.left() + 46.0, rect.center().y - title.size().y / 2.0);
+        ui.painter().galley(at, title, colors.text);
     }
+    response.clicked().then(|| Action::Toggle { id: row.id.clone(), date: view.today })
 }
 
-fn paint_button(painter: &Painter, response: &Response, colors: &Palette, on: bool, lines: &[&[(f32, f32)]]) {
-    paint_focus(painter, response, colors, 8);
-    let color = if on { colors.accent } else if response.hovered() { colors.text } else { colors.muted };
-    for line in lines {
-        let points = line.iter().map(|&(x, y)| response.rect.center() + vec2(x, y)).collect();
-        painter.add(Shape::line(points, Stroke::new(1.5, color)));
-    }
+/// Text on one line, shortened with an ellipsis when it is wider than `width`.
+pub fn one_line(painter: &Painter, text: &str, size: f32, color: Color32, width: f32) -> Arc<Galley> {
+    let mut job = LayoutJob::simple_singleline(text.into(), theme::body(size), color);
+    job.wrap = TextWrapping::truncate_at_width(width);
+    painter.layout_job(job)
 }
 
-fn paint_row(painter: &Painter, response: &Response, row: &Row, t: f32, colors: &Palette) {
-    paint_focus(painter, response, colors, 11);
-    let rect = response.rect;
-    let center = pos2(rect.left() + 22.0, rect.center().y);
+/// The round tick, `t` of the way (0 to 1) to being done.
+pub fn paint_tick(painter: &Painter, center: Pos2, t: f32, colors: &Palette) {
     let mix = |a: Color32, b: Color32| a.lerp_to_gamma(b, t);
     painter.circle(center, 9.5, mix(Color32::TRANSPARENT, colors.accent), Stroke::new(1.5, mix(colors.ring, colors.accent)));
     if t > 0.0 {
         let check = [vec2(-3.4, 0.3), vec2(-1.1, 2.6), vec2(3.4, -2.4)].map(|v| center + v);
         painter.add(Shape::line(partial_line(&check, t), Stroke::new(lerp(1.0..=1.9, t), colors.on_accent)));
     }
-    let mut job = egui::text::LayoutJob::simple_singleline(row.title.clone(), theme::body(15.0), mix(colors.text, colors.muted));
-    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - 46.0 - 12.0);
-    let galley = painter.layout_job(job);
-    let at = pos2(rect.left() + 46.0, rect.center().y - galley.size().y / 2.0);
-    painter.galley(at, galley, colors.text);
 }
 
 #[cfg(test)]
@@ -162,8 +247,24 @@ mod tests {
     }
 
     #[test]
-    fn window_height_follows_the_list() {
-        assert_eq!(window_size(5).y - window_size(4).y, ROW);
+    fn window_height_follows_the_list_up_to_twelve_rows() {
+        let height = |rows| window_size(rows, false).y;
+        assert_eq!(height(5) - height(4), ROW);
+        assert_eq!(height(0), height(1));
+        assert_eq!(height(12), height(40));
+    }
+
+    #[test]
+    fn position_off_screen_is_pulled_back() {
+        let size = window_size(4, false);
+        let screen = |x: f32| Rect::from_min_size(pos2(x, 0.0), vec2(1920.0, 1200.0));
+        let clamp = |x, y, screens: &[Rect]| clamp_position(pos2(x, y), size, MARGIN, screens);
+        let pulled = clamp(2500.0, 100.0, &[screen(0.0)]);
+        assert_eq!(pulled, pos2(1920.0 - size.x + MARGIN, 100.0));
+        assert_eq!(clamp(-900.0, 5000.0, &[screen(0.0)]), pos2(-MARGIN, 1200.0 - size.y + MARGIN));
+        assert_eq!(clamp(2500.0, 100.0, &[screen(0.0), screen(1920.0)]), pos2(2500.0, 100.0));
+        assert_eq!(clamp(-MARGIN, -MARGIN, &[screen(0.0)]), pos2(-MARGIN, -MARGIN), "the card may touch the edge");
+        assert_eq!(clamp(7.0, 7.0, &[]), pos2(7.0, 7.0));
     }
 
     #[test]
@@ -173,41 +274,115 @@ mod tests {
         assert_eq!(partial_line(&l, 1.0), l.to_vec());
     }
 
-    /// Presses at `from`, moves to `to` and releases there; returns everything the widget asked for.
-    fn press(rows: &[Row], from: Pos2, to: Pos2) -> Vec<Action> {
-        let ctx = egui::Context::default();
-        theme::install(&ctx, true);
-        let day = NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
-        let button = |pos, pressed| egui::Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: Default::default(),
-        };
-        let mut actions = Vec::new();
-        for events in [
-            vec![],
-            vec![egui::Event::PointerMoved(from)],
-            vec![button(from, true)],
-            vec![egui::Event::PointerMoved(to)],
-            vec![button(to, false)],
-        ] {
-            let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, window_size(rows.len())));
-            let input = egui::RawInput { events, screen_rect, ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| actions.extend(show(ui, rows, day, false, true)));
+    const DAY_1: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+    const DAY_2: NaiveDate = NaiveDate::from_ymd_opt(2026, 12, 29).unwrap();
+
+    struct Harness {
+        ctx: egui::Context,
+        rows: Vec<Row>,
+        today: NaiveDate,
+        ask_login: bool,
+    }
+
+    impl Harness {
+        fn new(rows: Vec<Row>) -> Self {
+            let ctx = egui::Context::default();
+            theme::install(&ctx, true);
+            let harness = Self { ctx, rows, today: DAY_1, ask_login: false };
+            harness.frame(vec![]);
+            harness
         }
-        actions
+
+        fn frame(&self, events: Vec<egui::Event>) -> Vec<Action> {
+            let size = window_size(self.rows.len(), self.ask_login);
+            let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, size));
+            let input = egui::RawInput { events, screen_rect, ..Default::default() };
+            let Self { ref rows, today, ask_login, .. } = *self;
+            let view = View { rows, empty: "Add a goal", today, pinned: false, ask_login, reduced_motion: true };
+            let mut actions = Vec::new();
+            let _ = self.ctx.run_ui(input, |ui| actions.extend(show(ui, &view)));
+            actions
+        }
+
+        fn button(&self, pos: Pos2, pressed: bool) -> Vec<Action> {
+            let button = egui::PointerButton::Primary;
+            self.frame(vec![egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() }])
+        }
+
+        /// Presses at `from`, moves to `to` and releases there; returns everything the widget asked for.
+        fn press(&self, from: Pos2, to: Pos2) -> Vec<Action> {
+            let moved = |p| self.frame(vec![egui::Event::PointerMoved(p)]);
+            [moved(from), self.button(from, true), moved(to), self.button(to, false)].into_iter().flatten().collect()
+        }
+    }
+
+    fn at(x: f32, y: f32) -> Pos2 {
+        pos2(MARGIN + x, MARGIN + y)
     }
 
     #[test]
     fn clicks_land_on_what_is_under_the_pointer() {
-        let rows = rows(&[true, false, false]);
-        let at = |x: f32, y: f32| pos2(MARGIN + x, MARGIN + y);
-        let click = |p| press(&rows, p, p);
-        assert_eq!(click(at(290.0, HEADER + 1.5 * ROW)), vec![Action::Toggle("1".into())]);
-        assert_eq!(click(at(258.0, 34.0)), vec![Action::Pin(true)]);
-        assert_eq!(click(at(288.0, 34.0)), vec![Action::Hide]);
-        assert_eq!(click(at(60.0, 40.0)), vec![]);
-        assert_eq!(press(&rows, at(60.0, 40.0), at(90.0, 60.0)), vec![Action::Drag(true)]);
+        let mut h = Harness::new(rows(&[true, false, false]));
+        let click = |h: &Harness, p| h.press(p, p);
+        assert_eq!(click(&h, at(290.0, HEADER + 1.5 * ROW)), [Action::Toggle { id: "1".into(), date: DAY_1 }]);
+        assert_eq!(click(&h, at(228.0, 34.0)), [Action::NewGoal]);
+        assert_eq!(click(&h, at(258.0, 34.0)), [Action::Pin(true)]);
+        assert_eq!(click(&h, at(288.0, 34.0)), [Action::Hide]);
+        assert_eq!(click(&h, at(60.0, 40.0)), []);
+        h.ask_login = true;
+        h.frame(vec![]);
+        let y = HEADER + 3.0 * ROW + 32.0;
+        assert_eq!(click(&h, at(276.0, y)), [Action::StartAtLogin(true)]);
+        assert_eq!(click(&h, at(228.0, y)), [Action::StartAtLogin(false)]);
+        let empty = Harness::new(vec![]);
+        assert_eq!(click(&empty, at(100.0, HEADER + 20.0)), [Action::NewGoal]);
+    }
+
+    #[test]
+    fn the_card_drags_from_the_header_and_from_a_row() {
+        let h = Harness::new(rows(&[true, false]));
+        for from in [at(60.0, 40.0), at(60.0, HEADER + 20.0)] {
+            assert_eq!(h.press(from, from + vec2(30.0, 20.0)), [Action::Drag(true), Action::DragEnd]);
+        }
+    }
+
+    #[test]
+    fn click_after_midnight_uses_new_day() {
+        let mut h = Harness::new(rows(&[false]));
+        let row = at(60.0, HEADER + 20.0);
+        h.button(row, true);
+        h.today = DAY_2;
+        assert_eq!(h.button(row, false), [Action::Toggle { id: "0".into(), date: DAY_2 }]);
+    }
+
+    #[test]
+    fn remote_change_keeps_scroll() {
+        let mut h = Harness::new(rows(&[false; 30]));
+        h.frame(vec![egui::Event::PointerMoved(at(60.0, HEADER + 60.0))]);
+        h.frame(vec![egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -4.0 * ROW),
+            phase: egui::TouchPhase::Move,
+            modifiers: Default::default(),
+        }]);
+        for _ in 0..60 {
+            h.frame(vec![]);
+        }
+        let first_row = |h: &Harness| match &h.press(at(60.0, HEADER + 22.0), at(60.0, HEADER + 22.0))[..] {
+            [Action::Toggle { id, .. }] => id.parse::<usize>().unwrap(),
+            other => panic!("{other:?}"),
+        };
+        let before = first_row(&h);
+        assert!(before > 0, "scrolled");
+        h.rows[20].done = true;
+        h.rows[2].title = "Changed on the phone".into();
+        assert_eq!(first_row(&h), before);
+    }
+
+    #[test]
+    fn long_title_is_shortened() {
+        let h = Harness::new(vec![]);
+        let title = one_line(&h.ctx.debug_painter(), &"Read twenty pages ".repeat(5), 15.0, Color32::WHITE, 200.0);
+        assert!(title.size().x <= 200.0 && title.elided && title.rows.len() == 1);
     }
 }

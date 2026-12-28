@@ -15,6 +15,13 @@ pub enum Layer {
     Pinned,
 }
 
+/// The system settings the windows follow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub dark: bool,
+    pub reduced_motion: bool,
+}
+
 /// What a second launch can ask the running copy to do.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(u8)]
@@ -23,11 +30,13 @@ pub enum Command {
     Hide,
     Pin,
     Unpin,
+    /// Opens the goals window.
+    Goals,
 }
 
 impl Command {
     fn from_byte(b: u8) -> Option<Self> {
-        [Self::Show, Self::Hide, Self::Pin, Self::Unpin].into_iter().find(|c| *c as u8 == b)
+        [Self::Show, Self::Hide, Self::Pin, Self::Unpin, Self::Goals].into_iter().find(|c| *c as u8 == b)
     }
 }
 
@@ -120,15 +129,19 @@ pub use other::*;
 mod linux {
     use std::{
         error::Error,
+        fs,
+        io::{self, BufRead, BufReader},
+        path::Path,
         process,
         sync::{Arc, Mutex},
+        thread,
     };
 
-    use eframe::egui;
+    use eframe::egui::{self, pos2, vec2, Rect};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use x11rb::{
         connection::Connection,
-        protocol::randr::ConnectionExt as _,
+        protocol::randr::{ConnectionExt as _, MonitorInfo},
         protocol::xproto::{
             AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt as _, EventMask, PropMode,
             UnmapNotifyEvent, UNMAP_NOTIFY_EVENT,
@@ -137,7 +150,10 @@ mod linux {
         wrapper::ConnectionExt as _,
     };
 
-    use super::Layer;
+    use super::{Layer, Look};
+    use crate::ui::widget::{clamp_position, MARGIN};
+
+    const INTERFACE: &str = "org.gnome.desktop.interface";
 
     x11rb::atom_manager! {
         Atoms: AtomsCookie {
@@ -177,7 +193,7 @@ mod linux {
     type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
     impl Window {
-        pub fn new(cc: &eframe::CreationContext<'_>) -> Result<Self> {
+        pub fn new(cc: &eframe::CreationContext<'_>, saved: Option<(i32, i32)>, layer: Layer) -> Result<Self> {
             let id = match cc.window_handle()?.as_raw() {
                 RawWindowHandle::Xlib(h) => h.window as u32,
                 RawWindowHandle::Xcb(h) => h.window.get(),
@@ -186,14 +202,14 @@ mod linux {
             let (conn, screen) = x11rb::connect(None)?;
             let root = conn.setup().roots[screen].root;
             let atoms = Atoms::new(&conn)?.reply()?;
-            let state = Mutex::new(State { layer: Layer::Desktop, hidden_at: None, grip: (0, 0) });
+            let state = Mutex::new(State { layer, hidden_at: None, grip: (0, 0) });
             let window = Self { inner: Arc::new(Inner { conn, root, id, atoms, state }) };
             // GNOME hides everything except docks when it shows the desktop. A dock kept below acts as a widget.
             let dock = [atoms._NET_WM_WINDOW_TYPE_DOCK];
             let inner = &window.inner;
             inner.conn.change_property32(PropMode::REPLACE, id, atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM, &dock)?;
-            inner.write_states(Layer::Desktop)?;
-            inner.move_to_corner()?;
+            inner.write_states(layer)?;
+            inner.move_to(inner.place(saved, cc.egui_ctx.pixels_per_point())?)?;
             Ok(window)
         }
 
@@ -215,6 +231,15 @@ mod linux {
             report(self.inner.follow_pointer(&mut state.grip, start));
             // The pointer stays still relative to the window, so nothing else would ask for the next frame.
             ctx.request_repaint();
+        }
+
+        pub fn move_to(&self, _ctx: &egui::Context, position: (i32, i32)) {
+            report(self.inner.move_to(position));
+        }
+
+        /// The window's corner in screen pixels.
+        pub fn position(&self, _ctx: &egui::Context) -> Option<(i32, i32)> {
+            self.inner.position().ok()
         }
 
         pub fn hide(&self, _ctx: &egui::Context) {
@@ -290,14 +315,23 @@ mod linux {
             self.move_to((x - grip.0, y - grip.1))
         }
 
-        /// The top right of the main screen, clear of the top bar.
-        fn move_to_corner(&self) -> Result<()> {
-            let width = i32::from(self.conn.get_geometry(self.id)?.reply()?.width);
+        /// Where to open: the saved position if it is still on a screen, or the top right below the top bar.
+        fn place(&self, saved: Option<(i32, i32)>, scale: f32) -> Result<(i32, i32)> {
+            let size = self.conn.get_geometry(self.id)?.reply()?;
+            let size = vec2(size.width.into(), size.height.into());
             let monitors = self.conn.randr_get_monitors(self.root, true)?.reply()?.monitors;
-            match monitors.iter().find(|m| m.primary).or(monitors.first()) {
-                Some(m) => self.move_to((i32::from(m.x) + i32::from(m.width) - width, i32::from(m.y) + 32)),
-                None => Ok(()),
-            }
+            let screen = |m: &MonitorInfo| {
+                Rect::from_min_size(pos2(m.x.into(), m.y.into()), vec2(m.width.into(), m.height.into()))
+            };
+            let screens: Vec<Rect> = monitors.iter().map(screen).collect();
+            let main = monitors.iter().find(|m| m.primary).or(monitors.first()).map(screen);
+            let position = match (saved, main) {
+                (Some((x, y)), _) => pos2(x as f32, y as f32),
+                (None, Some(main)) => main.right_top() + vec2(-size.x, 32.0 * scale),
+                (None, None) => return Ok((0, 0)),
+            };
+            let position = clamp_position(position, size, MARGIN * scale, &screens);
+            Ok((position.x.round() as i32, position.y.round() as i32))
         }
 
         fn withdraw(&self) -> Result<(i32, i32)> {
@@ -326,34 +360,105 @@ mod linux {
     }
 
     fn gnome_setting(key: &str) -> Option<String> {
-        let output = process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", key]).output().ok()?;
+        let output = process::Command::new("gsettings").args(["get", INTERFACE, key]).output().ok()?;
         Some(String::from_utf8_lossy(&output.stdout).trim().trim_matches('\'').to_owned())
     }
 
-    pub fn prefers_dark() -> bool {
-        gnome_setting("color-scheme").as_deref() == Some("prefer-dark")
+    fn read_look() -> Look {
+        Look {
+            dark: gnome_setting("color-scheme").as_deref() == Some("prefer-dark"),
+            reduced_motion: gnome_setting("enable-animations").as_deref() == Some("false"),
+        }
     }
 
-    pub fn reduced_motion() -> bool {
-        gnome_setting("enable-animations").as_deref() == Some("false")
+    /// The system's look now; `changed` runs on a background thread whenever it changes.
+    pub fn watch_look(changed: impl Fn(Look) + Send + 'static) -> Look {
+        let monitor = process::Command::new("gsettings").args(["monitor", INTERFACE]).stdout(process::Stdio::piped()).spawn();
+        let look = read_look();
+        if let Ok(mut monitor) = monitor {
+            thread::spawn(move || {
+                let lines = BufReader::new(monitor.stdout.take().expect("piped")).lines();
+                for line in lines.map_while(io::Result::ok) {
+                    if line.starts_with("color-scheme") || line.starts_with("enable-animations") {
+                        changed(read_look());
+                    }
+                }
+                let _ = monitor.wait();
+            });
+        }
+        look
+    }
+
+    pub fn set_start_at_login(on: bool) -> io::Result<()> {
+        let base = directories::BaseDirs::new().ok_or(io::ErrorKind::NotFound)?;
+        write_autostart(&base.config_dir().join("autostart/omnidot.desktop"), &std::env::current_exe()?, on)
+    }
+
+    fn write_autostart(file: &Path, program: &Path, on: bool) -> io::Result<()> {
+        if !on {
+            return match fs::remove_file(file) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+                _ => Ok(()),
+            };
+        }
+        let program = program.to_str().ok_or(io::ErrorKind::InvalidInput)?;
+        // Desktop Entry Specification: quote the program, escape these inside quotes, then escape backslashes again.
+        let mut quoted = String::new();
+        for c in program.chars() {
+            match c {
+                '"' | '`' | '$' | '\\' => quoted.extend(['\\', '\\', c]),
+                '%' => quoted.push_str("%%"),
+                _ => quoted.push(c),
+            }
+        }
+        fs::create_dir_all(file.parent().expect("a file has a folder"))?;
+        fs::write(file, format!("[Desktop Entry]\nType=Application\nName=OmniDot\nExec=\"{quoted}\"\nX-GNOME-Autostart-enabled=true\n"))
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn autostart_handles_spaces_and_is_removed_again() {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("autostart/omnidot.desktop");
+            write_autostart(&file, Path::new("/home/me/Learning Projects/100%/omnidot"), true).unwrap();
+            let text = fs::read_to_string(&file).unwrap();
+            assert!(text.contains("\nExec=\"/home/me/Learning Projects/100%%/omnidot\"\n"), "{text}");
+            write_autostart(&file, Path::new("/x"), false).unwrap();
+            assert!(!file.exists());
+            write_autostart(&file, Path::new("/x"), false).unwrap();
+        }
     }
 }
 
 /// Windows. Written to the same interface but not yet run on a Windows computer.
 #[cfg(not(target_os = "linux"))]
 mod other {
-    use std::sync::{Arc, Mutex};
+    use std::{
+        io, process,
+        sync::{Arc, Mutex},
+    };
 
     use eframe::egui::{self, ViewportCommand, WindowLevel};
 
-    use super::Layer;
+    use super::{Layer, Look};
 
     #[derive(Clone)]
     pub struct Window(Arc<Mutex<Layer>>);
 
     impl Window {
-        pub fn new(_cc: &eframe::CreationContext<'_>) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-            Ok(Self(Arc::new(Mutex::new(Layer::Desktop))))
+        pub fn new(
+            cc: &eframe::CreationContext<'_>,
+            saved: Option<(i32, i32)>,
+            layer: Layer,
+        ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+            if let Some((x, y)) = saved {
+                let position = egui::pos2(x as f32, y as f32) / cc.egui_ctx.pixels_per_point();
+                cc.egui_ctx.send_viewport_cmd(ViewportCommand::OuterPosition(position));
+            }
+            Ok(Self(Arc::new(Mutex::new(layer))))
         }
 
         pub fn layer(&self) -> Layer {
@@ -374,6 +479,16 @@ mod other {
             }
         }
 
+        pub fn move_to(&self, ctx: &egui::Context, (x, y): (i32, i32)) {
+            let position = egui::pos2(x as f32, y as f32) / ctx.pixels_per_point();
+            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(position));
+        }
+
+        pub fn position(&self, ctx: &egui::Context) -> Option<(i32, i32)> {
+            let corner = ctx.input(|i| i.viewport().outer_rect)?.min * ctx.pixels_per_point();
+            Some((corner.x.round() as i32, corner.y.round() as i32))
+        }
+
         pub fn hide(&self, ctx: &egui::Context) {
             ctx.send_viewport_cmd(ViewportCommand::Visible(false));
         }
@@ -383,12 +498,20 @@ mod other {
         }
     }
 
-    pub fn prefers_dark() -> bool {
-        true
+    pub fn watch_look(_changed: impl Fn(Look) + Send + 'static) -> Look {
+        Look { dark: true, reduced_motion: false }
     }
 
-    pub fn reduced_motion() -> bool {
-        false
+    pub fn set_start_at_login(on: bool) -> io::Result<()> {
+        const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+        let mut command = process::Command::new("reg");
+        if on {
+            let program = format!("\"{}\"", std::env::current_exe()?.display());
+            command.args(["add", KEY, "/v", "OmniDot", "/t", "REG_SZ", "/f", "/d", &program]);
+        } else {
+            command.args(["delete", KEY, "/v", "OmniDot", "/f"]);
+        }
+        command.status()?.success().then_some(()).ok_or_else(|| io::Error::other("Windows refused the change"))
     }
 }
 

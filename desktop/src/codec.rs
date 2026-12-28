@@ -5,13 +5,10 @@ use std::collections::BTreeMap;
 use chrono::NaiveDate;
 use serde_json::{json, Map, Value};
 
-use crate::goal::{Goal, Tier};
-
-const ICONS: &[&str] = &[
-    "RUN", "WALK", "HIKE", "BIKE", "SWIM", "GYM", "YOGA", "MEDITATE", "SLEEP", "WATER", "FOOD", "COFFEE", "BOOK",
-    "STUDY", "WRITE", "CODE", "MUSIC", "ART", "SAVE_MONEY", "WORK", "CALL", "FAMILY", "HEART", "SMILE", "CLEAN",
-    "PLANT", "SUN", "MOON", "TARGET", "STAR", "TROPHY", "MOUNTAIN", "WAVES", "TIME", "CALENDAR", "HEALTH",
-];
+use crate::{
+    copy,
+    goal::{Goal, Tier},
+};
 
 pub fn encode(goals: &[Goal]) -> String {
     Value::Array(goals.iter().map(encode_one).collect()).to_string()
@@ -63,6 +60,15 @@ pub fn decode(raw: &str) -> Vec<Goal> {
     items.iter().filter_map(decode_one).collect()
 }
 
+/// What the phone stores for a goal that has none.
+pub fn default_emoji(tier: Tier) -> &'static str {
+    match tier {
+        Tier::Small => "\u{1F331}",
+        Tier::Medium => "\u{1F30A}",
+        Tier::Big => "\u{26F0}\u{FE0F}",
+    }
+}
+
 fn date(text: &str) -> Option<NaiveDate> {
     // chrono also accepts forms such as 2026-1-2, which the phone rejects.
     text.parse::<NaiveDate>().ok().filter(|d| d.to_string() == text)
@@ -75,15 +81,15 @@ fn dated<T>(value: &Value, read: impl Fn(&Value) -> Option<T>) -> BTreeMap<Naive
 
 fn decode_one(item: &Value) -> Option<Goal> {
     let text = |key: &str| item[key].as_str().filter(|s| !s.trim().is_empty());
-    let (tier, emoji) = match item["tier"].as_str() {
-        Some("MEDIUM") => (Tier::Medium, "\u{1F30A}"),
-        Some("BIG") => (Tier::Big, "\u{26F0}\u{FE0F}"),
-        _ => (Tier::Small, "\u{1F331}"),
+    let tier = match item["tier"].as_str() {
+        Some("MEDIUM") => Tier::Medium,
+        Some("BIG") => Tier::Big,
+        _ => Tier::Small,
     };
     Some(Goal {
         id: text("id")?.into(),
         title: text("title").unwrap_or("Goal").into(),
-        emoji: text("emoji").unwrap_or(emoji).into(),
+        emoji: text("emoji").unwrap_or(default_emoji(tier)).into(),
         tier,
         start: date(text("start")?)?,
         end: match text("end") {
@@ -94,7 +100,7 @@ fn decode_one(item: &Value) -> Option<Goal> {
         archived: item["archived"].as_bool().unwrap_or(false),
         color: item["color"].as_i64().and_then(|c| c.try_into().ok()),
         check_in_at: dated(&item["checkInAt"], Value::as_i64),
-        icon: text("icon").filter(|i| ICONS.contains(i)).map(Into::into),
+        icon: text("icon").filter(|i| copy::ICONS.iter().any(|(key, _)| key == i)).map(Into::into),
         note: text("note").map(Into::into),
         day_notes: dated(&item["dayNotes"], |v| v.as_str().filter(|s| !s.trim().is_empty()).map(Into::into)),
     })
