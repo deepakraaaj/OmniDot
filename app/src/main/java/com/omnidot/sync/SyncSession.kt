@@ -2,6 +2,7 @@ package com.omnidot.sync
 
 import android.content.Context
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import com.omnidot.core.WallpaperRefresher
 import com.omnidot.goals.GoalRepository
@@ -25,6 +26,17 @@ private class PhoneGoals(private val context: Context) : SyncedGoals {
     override suspend fun state(): SyncState = repository.syncState()
 
     override suspend fun merge(other: SyncState): SyncState {
+        // Over Bluetooth this can arrive while the phone sleeps.
+        val awake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "omnidot:sync")
+        awake.acquire(10_000)
+        try {
+            return mergeAwake(other)
+        } finally {
+            if (awake.isHeld) awake.release()
+        }
+    }
+
+    private suspend fun mergeAwake(other: SyncState): SyncState {
         val result = repository.mergeRemote(other)
         if (result.changed) {
             WidgetRefresher.refresh(context)
@@ -58,8 +70,9 @@ object SyncSession {
         val client = syncClient(context)
         running = true
         try {
+            launch { while (true) { Nearby.connect(context); delay(30_000) } }
             store.computers.map { list -> list.map { it.id } }.distinctUntilChanged().collectLatest { ids ->
-                coroutineScope { ids.forEach { id -> launch { keepConnected(id, store, client) } } }
+                coroutineScope { ids.forEach { id -> launch { keepConnected(context, id, store, client) } } }
             }
         } finally {
             running = false
@@ -68,7 +81,7 @@ object SyncSession {
         }
     }
 
-    private suspend fun keepConnected(id: String, store: ComputerStore, client: SyncClient) {
+    private suspend fun keepConnected(context: Context, id: String, store: ComputerStore, client: SyncClient) {
         var failures = 0
         while (true) {
             val computer = store.computers.value.firstOrNull { it.id == id } ?: return
@@ -81,7 +94,10 @@ object SyncSession {
             } finally {
                 online.update { ids -> ids - id }
             }
-            if (result == SyncResult.Forgotten) return store.remove(id)
+            if (result == SyncResult.Forgotten) {
+                store.remove(id)
+                return Nearby.turnOff(context, computer)
+            }
             delay(retryMs[minOf(failures++, retryMs.lastIndex)])
         }
     }

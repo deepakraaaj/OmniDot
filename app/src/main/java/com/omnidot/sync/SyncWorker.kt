@@ -20,7 +20,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
         store.computers.value.forEach { computer ->
             when (val result = client.syncOnce(computer)) {
                 is SyncResult.Synced -> store.update(result.computer)
-                SyncResult.Forgotten -> store.remove(computer.id)
+                SyncResult.Forgotten -> { store.remove(computer.id); Nearby.turnOff(applicationContext, computer) }
                 else -> Unit
             }
         }
@@ -38,6 +38,7 @@ class SyncWorker(context: Context, parameters: WorkerParameters) : CoroutineWork
             if (ComputerStore.get(context).computers.value.isEmpty()) return
             val work = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(wifi).build()
             WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, work)
+            Nearby.enqueueNow(context)
         }
 
         fun ensurePeriodic(context: Context) {

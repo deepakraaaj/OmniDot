@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -76,7 +77,8 @@ class ConnectionTest {
             output.writeInt(body.size); output.write(body)
         }
         fun send(state: SyncState) = send(JSONObject().put("type", "state").put("state", SyncCodec.toJson(state)))
-        fun hello(version: Int = 1): JSONObject = receive().also { send(JSONObject().put("type", "hello").put("v", version)) }
+        fun hello(version: Int = 1, more: JSONObject.() -> Unit = {}): JSONObject =
+            receive().also { send(JSONObject().put("type", "hello").put("v", version).apply(more)) }
         fun state(): SyncState = SyncCodec.fromJson(receive().getJSONObject("state"))!!
     }
 
@@ -148,6 +150,47 @@ class ConnectionTest {
         peer.send(JSONObject().put("type", "forget"))
         assertEquals(SyncResult.Forgotten, result.await())
         assertEquals(2, syncs.get())
+    }
+
+    /** Any connection that is not the network, as Bluetooth is. */
+    private inner class OtherWire : Wire {
+        private val socket = Socket()
+        override fun connect() = socket.connect(InetSocketAddress("127.0.0.1", server.localPort))
+        override val input get() = socket.getInputStream()
+        override val output get() = socket.getOutputStream()
+        override fun close() = socket.close()
+    }
+
+    @Test
+    fun `another wire works the same, confirms what arrived and learns the Bluetooth address`() = test {
+        val memory = Memory(stateOf("phone"))
+        val seen = MutableSharedFlow<Computer>(replay = 1)
+        val away = computer.copy(addresses = emptyList(), port = 1)
+        val job = launch(Dispatchers.IO) { client(memory).stay(away, MutableSharedFlow(), OtherWire()) { seen.tryEmit(it) } }
+        val peer = Peer(server.accept(), computer)
+        peer.hello { put("confirm", true).put("bluetooth", "0A:1B:2C:3D:4E:5F") }
+        assertEquals(stateOf("phone"), peer.state())
+        peer.send(JSONObject().put("type", "state").put("state", SyncCodec.toJson(stateOf("computer"))).put("n", 7))
+        assertEquals(stateOf("phone", "computer"), peer.state())
+        peer.receive().let { assertEquals("got" to 7L, it.getString("type") to it.getLong("n")) }
+        assertEquals("0A:1B:2C:3D:4E:5F", seen.first().bluetooth)
+        withTimeout(2_000) { job.cancelAndJoin() }
+        server.close()
+        assertEquals(SyncResult.Unreachable, client(memory).stay(away, MutableSharedFlow(), OtherWire()) {})
+    }
+
+    @Test
+    fun `asking to pair over Bluetooth`() = test {
+        for (ready in listOf(true, false)) {
+            val answer = async(Dispatchers.IO) { client(Memory(stateOf())).askToPair(computer) }
+            val peer = Peer(server.accept(), computer)
+            peer.hello()
+            assertEquals("bluetooth", peer.receive().getString("type"))
+            peer.send(JSONObject().put("type", "bluetooth").put("ready", ready))
+            assertEquals(ready, answer.await())
+        }
+        server.close()
+        assertNull(client(Memory(stateOf())).askToPair(computer))
     }
 
     @Test

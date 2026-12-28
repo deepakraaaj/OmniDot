@@ -2265,12 +2265,14 @@ dependencies = [
  "eframe",
  "getrandom 0.3.4",
  "if-addrs",
+ "libc",
  "qrcode",
  "raw-window-handle",
  "serde",
  "serde_json",
  "tempfile",
  "x11rb",
+ "zbus",
 ]
 
 [[package]]

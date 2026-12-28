@@ -19,8 +19,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
 raw-window-handle = "0.6"
 x11rb = { version = "0.13", features = ["randr"] }
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
 tempfile = "3"

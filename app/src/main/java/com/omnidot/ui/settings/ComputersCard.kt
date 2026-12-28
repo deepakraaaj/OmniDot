@@ -1,7 +1,14 @@
 package com.omnidot.ui.settings
 
+import android.Manifest
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -31,6 +39,7 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.omnidot.sync.Computer
 import com.omnidot.sync.ComputerStore
+import com.omnidot.sync.Nearby
 import com.omnidot.sync.PairCode
 import com.omnidot.sync.SyncResult
 import com.omnidot.sync.SyncSession
@@ -38,6 +47,7 @@ import com.omnidot.sync.SyncWorker
 import com.omnidot.sync.syncClient
 import com.omnidot.ui.components.RaisedButton
 import com.omnidot.ui.components.RaisedOutlineButton
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -48,12 +58,17 @@ private const val UNREACHABLE = "Could not reach the computer. Check that both a
 
 @Composable
 fun ComputersCard(snackbar: SnackbarHostState) {
-    val context = LocalContext.current.applicationContext
+    val activity = LocalContext.current
+    val context = activity.applicationContext
     val scope = rememberCoroutineScope()
     val store by produceState<ComputerStore?>(null) { value = withContext(Dispatchers.IO) { ComputerStore.get(context) } }
     // Not `store?.computers?.collectAsState()`: a composable behind `?.` took the place of the next one once the store had loaded, and crashed.
     val computers by produceState(emptyList<Computer>(), store) { store?.computers?.collect { value = it } }
     val connected by SyncSession.connected.collectAsState()
+    val nearby by Nearby.connected.collectAsState()
+    /** Counts up when Bluetooth sync was turned on or off. */
+    var switched by remember { mutableIntStateOf(0) }
+    val question = remember { arrayOfNulls<CompletableDeferred<Boolean>>(1) }
     var pasting by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -89,8 +104,53 @@ fun ComputersCard(snackbar: SnackbarHostState) {
     fun forget(computer: Computer) = scope.launch(Dispatchers.IO) {
         // Removed first, so this phone lets go even when the computer is off.
         store?.remove(computer.id)
+        Nearby.turnOff(context, computer)
         if (store?.computers?.value.isNullOrEmpty()) SyncWorker.cancelAll(context)
         syncClient(context).forget(computer)
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { question[0]?.complete(it) }
+    val window = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { question[0]?.complete(it.resultCode == Activity.RESULT_OK) }
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { question[0]?.complete(it.resultCode == Activity.RESULT_OK) }
+
+    suspend fun ask(show: () -> Unit): Boolean {
+        val answer = CompletableDeferred<Boolean>().also { question[0] = it }
+        show()
+        return answer.await()
+    }
+
+    /** Null when it is on or the person stopped it, otherwise what to do about it. */
+    suspend fun turnOnNearby(computer: Computer, address: String): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        if (!Nearby.allowed(context) && !ask { permission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) return "Allow nearby devices for OmniDot in the phone's settings, then try again."
+        if (Nearby.adapter(context)?.isEnabled != true && !ask { window.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }) return "Turn on Bluetooth, then try again."
+        if (!Nearby.paired(context, address)) {
+            when (withContext(Dispatchers.IO) { syncClient(context).askToPair(computer) }) {
+                null -> return "Could not reach the computer. This first step needs both on the same Wi-Fi."
+                false -> return "Turn on Bluetooth on the computer, then try again."
+                true -> Unit
+            }
+        }
+        if (!Nearby.chosen(context, address)) {
+            val sender = Nearby.choose(activity, address) ?: return "The computer was not found. Bring the phone closer and try again."
+            if (!ask { chooser.launch(IntentSenderRequest.Builder(sender).build()) }) return null
+        }
+        if (!Nearby.paired(context, address) && !Nearby.pair(context, address)) return "Bluetooth pairing was not finished. Try again, and accept it on both."
+        Nearby.turnOn(context, address)
+        return null
+    }
+
+    fun switchNearby(computer: Computer, address: String, on: Boolean) {
+        problem = null
+        pairing = true
+        scope.launch {
+            try {
+                if (on) problem = turnOnNearby(computer, address) else withContext(Dispatchers.IO) { Nearby.turnOff(context, computer) }
+            } finally {
+                pairing = false
+                switched++
+            }
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,10 +162,25 @@ fun ComputersCard(snackbar: SnackbarHostState) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(computer.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(if (computer.id in connected) "Connected" else syncedText(computer.lastSync, now),
+                    Text(if (computer.id in connected) "Connected" else if (computer.id in nearby) "Connected over Bluetooth" else syncedText(computer.lastSync, now),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { forget(computer) }) { Text("Forget") }
+            }
+            val address = computer.bluetooth
+            if (address != null && Nearby.supported) {
+                val on = remember(switched, computer.id, address) { Nearby.isOn(context, computer) }
+                if (on) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Also syncs over Bluetooth when it is near", Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { switchNearby(computer, address, on = false) }, enabled = !pairing) { Text("Turn off") }
+                    }
+                } else {
+                    RaisedOutlineButton(onClick = { switchNearby(computer, address, on = true) }, enabled = !pairing, modifier = Modifier.fillMaxWidth()) {
+                        Text("Sync nearby with Bluetooth")
+                    }
+                }
             }
         }
         problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
