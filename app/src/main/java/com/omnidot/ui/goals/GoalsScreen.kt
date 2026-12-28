@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.omnidot.goals.Goal
@@ -58,6 +59,10 @@ import com.omnidot.ui.components.StreakFlame
 import com.omnidot.ui.components.rememberBurstState
 import com.omnidot.ui.components.rememberReducedMotion
 import com.omnidot.ui.theme.extras
+import com.omnidot.ui.update.UpdateCard
+import com.omnidot.ui.update.UpdateSheet
+import com.omnidot.ui.update.WhatsNewSheet
+import com.omnidot.update.Updates
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -88,6 +93,13 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     val dayGoals = remember(active, day, todays) { if (day == today) todays else active.filter { it.activeOn(day) } }
     val notStarted = remember(active, day) { active.filter { day.isBefore(it.startDate) } }
     val context = LocalContext.current
+    val update by Updates.state.collectAsStateWithLifecycle()
+    var updateOpen by remember { mutableStateOf(false) }
+    var newsOpen by remember { mutableStateOf(Updates.justUpdated(context)) }
+    LifecycleResumeEffect(Unit) {
+        val looking = scope.launch { Updates.look() }
+        onPauseOrDispose { looking.cancel() }
+    }
     var noteFor by remember { mutableStateOf<Pair<String, LocalDate>?>(null) }
     val archived = remember(goals) { goals.filter { it.archived } }
     val colorsById = remember(goals) {
@@ -144,6 +156,7 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
     Box(Modifier.fillMaxSize().padding(padding).onGloballyPositioned { boxBounds[0] = it.boundsInRoot() }) {
         LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "top-spacer") { Spacer(Modifier.height(4.dp)) }
+            if (update.version != null) item(key = "update") { UpdateCard(update) { updateOpen = true } }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     StreakFlame(dayStreak, bounceKey = flameBounce)
@@ -243,6 +256,8 @@ fun GoalsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: GoalsVi
         }
     }
 
+    if (updateOpen) UpdateSheet { updateOpen = false }
+    if (newsOpen) WhatsNewSheet { Updates.markSeen(context); newsOpen = false }
     if (editorOpen) GoalEditorSheet(
         editor, goals, onDismiss = { editorOpen = false },
         onArchive = { editorOpen = false; editor?.let { archiveGoal(it) } },

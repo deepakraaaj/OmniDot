@@ -30,6 +30,7 @@ import com.omnidot.ui.components.RaisedButton
 import com.omnidot.ui.components.RaisedCard
 import com.omnidot.ui.components.RaisedChip
 import com.omnidot.ui.components.RaisedOutlineButton
+import com.omnidot.ui.update.VersionActions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -127,6 +128,7 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
             val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
             Text("OmniDot $version", style = MaterialTheme.typography.bodyLarge)
             Text("Local-first automations and goals. Apache License 2.0.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            VersionActions()
         }
         Spacer(Modifier.height(24.dp))
     }
