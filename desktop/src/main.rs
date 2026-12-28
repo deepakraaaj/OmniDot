@@ -296,8 +296,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let window = platform::Window::new(cc, settings.x.zip(settings.y), layer)?;
             watch_day(ctx.clone());
             if !bench {
-                let ctx = ctx.clone();
+                let (ctx, window, windows) = (ctx.clone(), window.clone(), shared.clone());
                 let server = Server::start(shared.store.clone(), &net_dir, move || {
+                    // A hidden window draws nothing, so it could not open the page that asks about the number.
+                    if windows.net.get().is_some_and(|net| net.status().number.is_some()) {
+                        window.show(&ctx);
+                    }
                     ctx.request_repaint_of(ViewportId::ROOT);
                     ctx.request_repaint_of(goals::viewport());
                 });

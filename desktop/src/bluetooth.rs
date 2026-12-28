@@ -74,9 +74,8 @@ mod linux {
         io,
         mem::size_of,
         os::fd::{AsRawFd, FromRawFd, OwnedFd},
-        sync::atomic::{AtomicBool, Ordering::SeqCst},
         thread,
-        time::Duration,
+        time::{Duration, Instant},
     };
 
     use zbus::{
@@ -211,7 +210,8 @@ mod linux {
     }
 
     pub fn let_phone_pair(ask: Ask) -> bool {
-        static OPEN: AtomicBool = AtomicBool::new(false);
+        /// When pairing ends, while it is allowed.
+        static OPEN: Mutex<Option<Instant>> = Mutex::new(None);
         const PATH: &str = "/com/omnidot/agent";
         let start = || -> zbus::Result<(Connection, Proxy<'static>, [bool; 2])> {
             let bus = Connection::system()?;
@@ -229,13 +229,35 @@ mod linux {
             adapter.set_property("Discoverable", true)?;
             Ok((bus, adapter, before))
         };
-        if OPEN.swap(true, SeqCst) {
-            return true;
+        // A new try gets the full time again. Switched off and on, because the Bluetooth service ends this by itself too.
+        let extend = || -> zbus::Result<bool> {
+            let adapter = adapter(&Connection::system()?)?;
+            if !adapter.get_property::<bool>("Powered")? {
+                return Ok(false);
+            }
+            adapter.set_property("Pairable", true)?;
+            adapter.set_property("Discoverable", false)?;
+            adapter.set_property("Discoverable", true)?;
+            Ok(true)
+        };
+        let mut open = OPEN.lock().unwrap();
+        if open.is_some() {
+            let ready = extend().unwrap_or(false);
+            if ready {
+                *open = Some(Instant::now() + PAIRING);
+            }
+            return ready;
         }
         match start() {
             Ok((bus, adapter, [discoverable, pairable])) => {
+                *open = Some(Instant::now() + PAIRING);
                 thread::spawn(move || {
-                    thread::sleep(PAIRING);
+                    let mut open = OPEN.lock().unwrap();
+                    while let Some(left) = open.and_then(|end| end.checked_duration_since(Instant::now())) {
+                        drop(open);
+                        thread::sleep(left);
+                        open = OPEN.lock().unwrap();
+                    }
                     let _ = adapter.set_property("Discoverable", discoverable);
                     let _ = adapter.set_property("Pairable", pairable);
                     if let Ok(agent) = bus.object_server().interface::<_, Agent>(PATH) {
@@ -243,13 +265,12 @@ mod linux {
                     }
                     // Closing the connection also removes the agent.
                     let _ = bus.close();
-                    OPEN.store(false, SeqCst);
+                    *open = None;
                 });
                 true
             }
             Err(e) => {
                 eprintln!("omnidot-desktop: Bluetooth: {e}");
-                OPEN.store(false, SeqCst);
                 false
             }
         }

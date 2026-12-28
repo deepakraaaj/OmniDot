@@ -35,6 +35,7 @@ import com.omnidot.ui.workflows.WorkflowEditor
 import com.omnidot.ui.workflows.WorkflowsScreen
 import com.omnidot.ui.theme.OmniDotTheme
 import com.omnidot.update.UpdateWorker
+import com.omnidot.update.Updates
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -51,6 +52,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleDeepLink(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { SyncSession.run(applicationContext) } }
         UpdateWorker.ensurePeriodic(applicationContext)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { Updates.showQuestions(this@MainActivity) } }
         val initialTab = when (intent?.getStringExtra(EXTRA_OPEN_TAB)) {
             "workflows" -> AppTab.WORKFLOWS
             "settings" -> AppTab.SETTINGS

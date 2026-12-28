@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.time.LocalDate
 
 private val Context.goalDataStore by preferencesDataStore(name = "omnidot_goals")
@@ -67,7 +68,7 @@ class GoalRepository(private val context: Context) {
         var result = Merged(SyncState(), false)
         context.goalDataStore.edit { values ->
             // An unreadable blob waits for the next local change to be set aside.
-            if (GoalCodec.isCorrupt(values[key].orEmpty())) error("The stored goals cannot be read")
+            if (GoalCodec.isCorrupt(values[key].orEmpty())) throw IOException("The stored goals cannot be read")
             val before = stored(values)
             val merged = SyncMerge.merge(before, other)
             if (merged != before) write(values, merged)

@@ -52,6 +52,17 @@ class SyncTest {
     }
 
     @Test
+    fun `undoing a delete keeps what arrived meanwhile`() {
+        val start = SyncState(listOf(goal("a")))
+        val deleted = SyncRecorder.record(start, emptyList(), 50)
+        val ticked = GoalListOps.setDayNote(GoalListOps.toggle(start.goals, "a", today, today, 40), "a", today, "Hi", today)
+        val computer = SyncRecorder.record(start, ticked, 40)
+        val restored = SyncRecorder.record(SyncMerge.merge(deleted, computer), start.goals, 60)
+        assertEquals(computer.goals, restored.goals)
+        assertTrue(restored.stampsOf("a").unticks.isEmpty())
+    }
+
+    @Test
     fun `clock moved back still wins`() {
         val ticked = SyncRecorder.record(SyncState(listOf(goal("a"))), GoalListOps.toggle(listOf(goal("a")), "a", today, today, 1000), 1000)
         val unticked = SyncRecorder.record(ticked, GoalListOps.toggle(ticked.goals, "a", today, today, 500), 500)

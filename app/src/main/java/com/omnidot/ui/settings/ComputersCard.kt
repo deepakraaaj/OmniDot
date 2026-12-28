@@ -48,7 +48,10 @@ import com.omnidot.sync.syncClient
 import com.omnidot.ui.components.RaisedButton
 import com.omnidot.ui.components.RaisedOutlineButton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -57,6 +60,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val UNREACHABLE = "Could not reach the computer. Check that both are on the same Wi-Fi, that it is not a guest or " +
     "office network, and that the computer's firewall allows port 47816."
+
+/** Pairing and forgetting finish even when the screen goes away: the computer has already done its half. */
+private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @Composable
 fun ComputersCard(snackbar: SnackbarHostState) {
@@ -86,14 +92,17 @@ fun ComputersCard(snackbar: SnackbarHostState) {
         problem = null
         pairing = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { syncClient(context).syncOnce(computer) }
+            val result = background.async {
+                syncClient(context).syncOnce(computer).also {
+                    if (it is SyncResult.Synced) {
+                        ComputerStore.get(context).add(it.computer)
+                        SyncWorker.ensurePeriodic(context)
+                    }
+                }
+            }.await()
             pairing = false
             when (result) {
-                is SyncResult.Synced -> {
-                    withContext(Dispatchers.IO) { store?.add(result.computer) }
-                    SyncWorker.ensurePeriodic(context)
-                    snackbar.showSnackbar("Connected to ${computer.name}")
-                }
+                is SyncResult.Synced -> snackbar.showSnackbar("Connected to ${computer.name}")
                 is SyncResult.UpdateNeeded -> problem = if (result.onPhone) "Update OmniDot on your phone." else "Update OmniDot on your computer."
                 SyncResult.Unreachable -> problem = UNREACHABLE
                 SyncResult.Refused, SyncResult.Forgotten -> problem = "The computer did not accept this code. Show a new one and try again."
@@ -103,7 +112,7 @@ fun ComputersCard(snackbar: SnackbarHostState) {
 
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result -> result.contents?.let(::pair) }
 
-    fun forget(computer: Computer) = scope.launch(Dispatchers.IO) {
+    fun forget(computer: Computer) = background.launch {
         // Removed first, so this phone lets go even when the computer is off.
         store?.remove(computer.id)
         Nearby.turnOff(context, computer)

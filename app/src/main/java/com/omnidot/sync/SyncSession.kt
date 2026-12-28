@@ -8,6 +8,7 @@ import com.omnidot.core.WallpaperRefresher
 import com.omnidot.goals.GoalRepository
 import com.omnidot.widget.WidgetRefresher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,8 @@ private class PhoneGoals(private val context: Context) : SyncedGoals {
         val awake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "omnidot:sync")
         awake.acquire(10_000)
         try {
-            return mergeAwake(other)
+            // Never only half: a later sync would find nothing new and leave the widgets as they were.
+            return withContext(NonCancellable) { mergeAwake(other) }
         } finally {
             if (awake.isHeld) awake.release()
         }

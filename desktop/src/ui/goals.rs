@@ -29,8 +29,8 @@ pub fn viewport() -> ViewportId {
 pub enum Page {
     List,
     Editor(Box<Draft>),
-    /// One goal's month. The note is kept here while it is typed.
-    Days { id: String, month: NaiveDate, day: NaiveDate, note: String },
+    /// One goal's month. The note is kept here while it is typed; `stored` tells when the phone has changed it.
+    Days { id: String, month: NaiveDate, day: NaiveDate, note: String, stored: String },
     Settings,
 }
 
@@ -124,7 +124,7 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
                 match std::mem::replace(&mut state.page, Page::List) {
                     Page::List => list(ui, state, store, today, time),
                     Page::Editor(draft) => edit(ui, state, store, draft, time),
-                    Page::Days { id, month, day, note } => one_goal(ui, state, store, today, time, (id, month, day, note)),
+                    Page::Days { id, month, day, note, stored } => one_goal(ui, state, store, today, time, (id, month, day, note, stored)),
                     Page::Settings => settings(ui, state, store, net),
                 }
             });
@@ -249,7 +249,12 @@ fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, tod
 }
 
 pub fn open_days(goal: &Goal, month: NaiveDate, day: NaiveDate) -> Page {
-    Page::Days { id: goal.id.clone(), month, day, note: goal.day_notes.get(&day).cloned().unwrap_or_default() }
+    let note = stored_note(goal, day);
+    Page::Days { id: goal.id.clone(), month, day, stored: note.clone(), note }
+}
+
+fn stored_note(goal: &Goal, day: NaiveDate) -> String {
+    goal.day_notes.get(&day).cloned().unwrap_or_default()
 }
 
 fn edit(ui: &mut Ui, state: &mut GoalsState, store: &Store, mut draft: Box<Draft>, time: f64) {
@@ -265,14 +270,18 @@ fn edit(ui: &mut Ui, state: &mut GoalsState, store: &Store, mut draft: Box<Draft
     }
 }
 
-type DaysPage = (String, NaiveDate, NaiveDate, String);
+type DaysPage = (String, NaiveDate, NaiveDate, String, String);
 
 fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate, time: f64, page: DaysPage) {
-    let (id, mut month, day, mut note) = page;
+    let (id, mut month, day, mut note, mut stored) = page;
     let colors = theme::palette(ui.ctx());
     let goals = store.goals();
     // Gone when the phone deleted it.
     let Some(goal) = goals.iter().find(|g| g.id == id) else { return };
+    let latest = stored_note(goal, day);
+    if latest != stored {
+        (note, stored) = (latest.clone(), latest);
+    }
     if title_with_back(ui, &goal.title) {
         return;
     }
@@ -303,6 +312,7 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
         if field.changed() {
             note.truncate(goal::take_utf16(&note, goal::DAY_NOTE_MAX).len());
             store.update(|list| goal::set_day_note(list, &id, day, &note, today));
+            stored = store.goals().iter().find(|g| g.id == id).map(|g| stored_note(g, day)).unwrap_or_default();
         }
     }
     ui.add_space(12.0);
@@ -326,7 +336,7 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
     if !leave {
         state.page = match picked {
             Some(day) => open_days(goal, month, day),
-            None => Page::Days { id, month, day, note },
+            None => Page::Days { id, month, day, note, stored },
         };
     }
 }
@@ -554,5 +564,25 @@ mod tests {
         let input = egui::RawInput { events: vec![egui::Event::Text("Rainy".into())], screen_rect, ..Default::default() };
         let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, today));
         assert_eq!(store.goals()[0].day_notes[&today], "Rainy");
+    }
+
+    #[test]
+    fn a_note_from_the_phone_replaces_the_one_on_screen() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, true);
+        let (_dir, store) = store(vec![goal("a")]);
+        let today = day(TODAY);
+        let mut state = GoalsState { page: open_days(&goal("a"), today, today), focus_note: true, ..Default::default() };
+        frame(&ctx, &mut state, &store, 0.0, None);
+        let mut write = |text: &str| {
+            let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 680.0)));
+            let input = egui::RawInput { events: vec![egui::Event::Text(text.into())], screen_rect, ..Default::default() };
+            let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, today));
+            store.goals()[0].day_notes[&today].clone()
+        };
+        write("Rainy ");
+        assert_eq!(write("day"), "Rainy day", "the space is not lost while typing");
+        store.update(|list| goal::set_day_note(list, "a", today, "From the phone", today));
+        assert_eq!(write("!"), "From the !phone", "typed where the cursor was");
     }
 }

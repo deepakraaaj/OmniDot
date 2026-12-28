@@ -44,11 +44,13 @@ object SyncRecorder {
             stamps[goal.id] = s.copy(deleted = maxOf(now, s.edited + 1, (s.deleted ?: 0) + 1))
             trash[goal.id] = goal
         }
-        val goals = after.map { goal ->
-            var s = before.stampsOf(goal.id)
-            val old = before.find(goal.id)
-            val restored = trash.remove(goal.id) != null
-            if (restored || old == null || details(old) != details(goal)) {
+        val goals = after.map { changed ->
+            var s = before.stampsOf(changed.id)
+            val old = before.find(changed.id)
+            val restored = trash.remove(changed.id)
+            // The other device may have added to a deleted goal since.
+            val goal = restored?.let { changed.copy(checkIns = it.checkIns, checkInAt = it.checkInAt, dayNotes = it.dayNotes) } ?: changed
+            if (restored != null || old == null || details(old) != details(goal)) {
                 s = s.copy(edited = maxOf(now, s.edited + 1, (s.deleted ?: 0) + 1))
             }
             val oldTicks = old?.checkIns.orEmpty()
