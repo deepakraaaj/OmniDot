@@ -1,0 +1,83 @@
+{
+  "phone": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "A",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": false,
+        "dayNotes": {
+          "2026-10-10": "b"
+        }
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 0,
+        "unticks": {},
+        "notes": {
+          "2026-10-10": 5
+        }
+      }
+    }
+  },
+  "other": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "A",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": false,
+        "dayNotes": {
+          "2026-10-10": "é"
+        }
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 0,
+        "unticks": {},
+        "notes": {
+          "2026-10-10": 5
+        }
+      }
+    }
+  },
+  "expect": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "A",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": false,
+        "dayNotes": {
+          "2026-10-10": "é"
+        }
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 0,
+        "unticks": {},
+        "notes": {
+          "2026-10-10": 5
+        }
+      }
+    }
+  }
+}

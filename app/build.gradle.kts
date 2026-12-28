@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.rhino)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.core.remoteviews)
+    implementation(libs.zxing.android.embedded)
 
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)

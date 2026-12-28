@@ -73,6 +73,8 @@
 
 ### Task 2: Goal rules and storage
 
+> Built 2026-12-28. The rules only the day shape used were left out on the desktop. `fixtures/days` now covers rows, empty text, progress and streaks.
+
 **Files:** Create `desktop/src/{goal,days,copy,codec,store}.rs`, `fixtures/days/*.json`, `app/src/test/java/com/omnidot/fixtures/DaysFixtureTest.kt`.
 
 **Interfaces:**
@@ -93,21 +95,25 @@ The owner dropped the day shape from the desktop on 2026-12-28. Later task numbe
 
 ### Task 4: The checklist widget
 
+> Built 2026-12-28. The app drags the window itself, on its own thread. `desktop/packaging/install-local.sh` installs it for one user.
+
 **Files:** Create `desktop/src/ui/{theme,icons,widget}.rs`; modify `main.rs`, `platform.rs`.
 
 **Interfaces:**
 - Consumes: Tasks 1 and 2.
 - Produces: `Model { goals, today, last_sync: Option<Instant> }`; `widget::show(ui, &mut WidgetState, &Model) -> Vec<Action>`; `Action { Toggle { id, date }, OpenGoals, Hide, Pin(bool) }`; `platform::set_start_at_login(bool) -> io::Result<()>`; `widget::clamp_position(pos, size, screens: &[Rect]) -> Pos2`.
 
-- [ ] **Step 1:** Write tests: `click_after_midnight_uses_new_day` (clock passed in; model built on day 1, click handled on day 2 toggles day 2), `position_off_screen_is_pulled_back` (saved x 2500 with one 1920 x 1200 screen gives a fully visible window), `remote_change_keeps_scroll`, `long_title_is_shortened`. Run; expected FAIL.
-- [ ] **Step 2:** Implement the theme (light and dark from the system), icons and layout from the spec. The window height follows the list up to 12 rows, then the list scrolls. "Open goals" and the last sync time are in the right-click menu. Empty states use `copy::empty_state`. Task 1 already has the theme and layout; still to add: following a light or dark change while running. Letters Inter does not have, such as Tamil or Hindi, are out of scope for now (owner, 2026-12-28).
-- [ ] **Step 3:** A tick draws itself in over 0.24 s with no bounce, and changes from outside use the same animation. The whole row is clickable, reachable by keyboard and named for screen readers.
-- [ ] **Step 4:** Refresh the day at midnight and on wake: a background thread compares the date every 30 s and only then wakes the window.
-- [ ] **Step 5:** Save position after a drag ends, not during it. First run asks "Start OmniDot when you log in?". Linux uses `~/.config/autostart/omnidot.desktop`; Windows uses the current user's Run key. Declining writes nothing.
-- [ ] **Step 6:** Run tests; expected PASS. Add `--bench` with the phases of the throwaway test. Run it three times on the quiet computer and record every run. Late ticks were borderline in the test window (1.01%), so check whether uploading only on change and skipping hidden rows brings them down.
-- [ ] **Step 7:** Install it for the owner to try, with a screenshot. Commit `feat(desktop): checklist widget`.
+- [x] **Step 1:** Write tests: `click_after_midnight_uses_new_day` (clock passed in; model built on day 1, click handled on day 2 toggles day 2), `position_off_screen_is_pulled_back` (saved x 2500 with one 1920 x 1200 screen gives a fully visible window), `remote_change_keeps_scroll`, `long_title_is_shortened`. Run; expected FAIL.
+- [x] **Step 2:** Implement the theme (light and dark from the system), icons and layout from the spec. The window height follows the list up to 12 rows, then the list scrolls. "Open goals" and the last sync time are in the right-click menu. Empty states use `copy::empty_state`. Task 1 already has the theme and layout; still to add: following a light or dark change while running. Letters Inter does not have, such as Tamil or Hindi, are out of scope for now (owner, 2026-12-28).
+- [x] **Step 3:** A tick draws itself in over 0.24 s with no bounce, and changes from outside use the same animation. The whole row is clickable, reachable by keyboard and named for screen readers.
+- [x] **Step 4:** Refresh the day at midnight and on wake: a background thread compares the date every 30 s and only then wakes the window.
+- [x] **Step 5:** Save position after a drag ends, not during it. First run asks "Start OmniDot when you log in?". Linux uses `~/.config/autostart/omnidot.desktop`; Windows uses the current user's Run key. Declining writes nothing.
+- [x] **Step 6:** Run tests; expected PASS. Add `--bench` with the phases of the throwaway test. Run it three times on the quiet computer and record every run. Late ticks were borderline in the test window (1.01%), so check whether uploading only on change and skipping hidden rows brings them down.
+- [x] **Step 7:** Install it for the owner to try, with a screenshot. Commit `feat(desktop): checklist widget`.
 
 ### Task 5: The goals window
+
+> Built 2026-12-28. Icons are chosen by name, because the pictures are only on the phone. A day is picked in the month view, then ticked or given a note below it.
 
 **Files:** Create `desktop/src/ui/{goals,editor,settings}.rs`.
 
@@ -115,17 +121,19 @@ The owner dropped the day shape from the desktop on 2026-12-28. Later task numbe
 - Consumes: `Store`, `Action`. Until this task the app uses sample goals in a `preview` folder; this task removes them and opens the real one.
 - Produces: `goals::show(ctx, &mut GoalsState, &Model)`; `editor::Draft::from(goal: Option<&Goal>)`, `Draft::build(&self) -> Result<Goal, FieldError>`.
 
-- [ ] **Step 1:** Write tests: a title is trimmed, required and at most 60 characters; note at most 280 and day note at most 500; the end date cannot precede the start; editing keeps ticks made since the editor opened; undoing a delete restores ticks and notes; future days cannot be ticked. Run; expected FAIL.
-- [ ] **Step 2:** Implement the list, editor (title, note, size, icon, colour, dates), month view with ticks and day notes, archive, restore, and delete with a 6 s undo. Field names and copy follow `GoalEditorSheet`, `GoalDetailSheet` and `GoalsScreen`.
-- [ ] **Step 3:** Settings: start at login, and an empty "Phone" section that Task 8 fills.
-- [ ] **Step 4:** Run tests; expected PASS. Run `--bench` with this window open too: two windows must not halve the frame rate.
-- [ ] **Step 5:** Show the owner. Commit `feat(desktop): goals window`.
+- [x] **Step 1:** Write tests: a title is trimmed, required and at most 60 characters; note at most 280 and day note at most 500; the end date cannot precede the start; editing keeps ticks made since the editor opened; undoing a delete restores ticks and notes; future days cannot be ticked. Run; expected FAIL.
+- [x] **Step 2:** Implement the list, editor (title, note, size, icon, colour, dates), month view with ticks and day notes, archive, restore, and delete with a 6 s undo. Field names and copy follow `GoalEditorSheet`, `GoalDetailSheet` and `GoalsScreen`.
+- [x] **Step 3:** Settings: start at login, and an empty "Phone" section that Task 8 fills.
+- [x] **Step 4:** Run tests; expected PASS. Run `--bench` with this window open too: two windows must not halve the frame rate.
+- [x] **Step 5:** Show the owner. Commit `feat(desktop): goals window`.
 
 ---
 
 # Part 2: Wi-Fi sync
 
 ### Task 6: Change times and merging, on both sides
+
+> Built 2026-12-28. Changes from the text below: the Rust code is one file, `sync.rs`; `trash` is kept by goal id; equal details are compared as the fields joined by a zero character, because the two JSON writers escape differently.
 
 **Files:** Create `app/.../sync/{SyncMeta,SyncRecorder,SyncMerge,SyncCodec}.kt`, `desktop/src/sync/{state,merge}.rs`, `fixtures/merge/*.json`, `MergeFixtureTest.kt`, `SyncRecorderTest.kt`; modify `goals/GoalRepository.kt`, `desktop/src/store.rs`.
 
@@ -152,14 +160,16 @@ object SyncCodec { fun encode(s: SyncState): String; fun decode(raw: String): Sy
 - Order: the phone's goals in their order, then goals only the other side has, in its order.
 - JSON: `{"v":1,"goals":[...],"trash":[...],"stamps":{"<id>":{"edited":0,"deleted":0,"unticks":{},"notes":{}}}}`, with goals as `GoalCodec` writes them. Reject the whole state if any goal or time cannot be read.
 
-- [ ] **Step 1:** Write merge fixtures `{ "phone", "other", "expect" }`: tick against older untick; untick against older tick; delete against older edit; edit against older delete; undone delete keeps ticks; note removed against older note; both sides ticked different days; first pairing of old data without times; each tie rule; order of goals.
-- [ ] **Step 2:** Write `SyncRecorderTest`: every `GoalListOps` change sets only its own time; an unchanged list sets none; `clock moved back still wins` (tick at 1000, untick with now = 500 gives untick time 1001). Mirror it in Rust. Run both suites; expected FAIL.
-- [ ] **Step 3:** Implement recorder, merge and codec in both languages. Add a seeded random test on each side: 1,000 sets of three states where any merge order gives the same goals, times and trash (ignoring list order), and merging twice changes nothing. Run; expected PASS.
-- [ ] **Step 4:** In `GoalRepository.update`, record times and store them under a new key `goals_sync` in the same `edit` block, so goals and times cannot separate. Emit `localChanges` after a local write only, never after `mergeRemote`. Do the same in `Store`.
+- [x] **Step 1:** Write merge fixtures `{ "phone", "other", "expect" }`: tick against older untick; untick against older tick; delete against older edit; edit against older delete; undone delete keeps ticks; note removed against older note; both sides ticked different days; first pairing of old data without times; each tie rule; order of goals.
+- [x] **Step 2:** Write `SyncRecorderTest`: every `GoalListOps` change sets only its own time; an unchanged list sets none; `clock moved back still wins` (tick at 1000, untick with now = 500 gives untick time 1001). Mirror it in Rust. Run both suites; expected FAIL.
+- [x] **Step 3:** Implement recorder, merge and codec in both languages. Add a seeded random test on each side: 1,000 sets of three states where any merge order gives the same goals, times and trash (ignoring list order), and merging twice changes nothing. Run; expected PASS.
+- [x] **Step 4:** In `GoalRepository.update`, record times and store them under a new key `goals_sync` in the same `edit` block, so goals and times cannot separate. Emit `localChanges` after a local write only, never after `mergeRemote`. Do the same in `Store`.
 - [ ] **Step 5:** Run all Android tests; expected PASS. Export the owner's goals first, install `releaseLocal`, and confirm that goals, ticks, notes and widgets are unchanged.
-- [ ] **Step 6:** Commit `feat(sync): change times and one set of merge rules`.
+- [x] **Step 6:** Commit `feat(sync): change times and one set of merge rules`.
 
 ### Task 7: Encrypted messages and the computer's listener
+
+> Built 2026-12-28. Changes: `net.rs` is one file; `hello` also carries the phone's own id, so a photographed code cannot connect a second phone; the windows read `Server::status()` instead of events.
 
 **Files:** Create `desktop/src/net/{frame,pairing,server}.rs`, `app/.../sync/{Frames,PairCode}.kt`, `fixtures/frames/*.json`, `FramesFixtureTest.kt`.
 
@@ -174,13 +184,15 @@ object SyncCodec { fun encode(s: SyncState): String; fun decode(raw: String): Sy
 - Discovery: the phone broadcasts a sealed `{"type":"where"}` to those UDP ports; only the computer holding that key answers, with a sealed `{"type":"here","port":0}`.
 - Pairing text: `omnidot-pair://v1?id=<base64url>&k=<base64url>&n=<percent-encoded>&p=<port>&a=<comma-separated IPv4>`. Leave out loopback, container and virtual adapters, such as this computer's `docker0` and `br-*`.
 
-- [ ] **Step 1:** Write frame fixtures with fixed key, nonce, plaintext and expected bytes in hex, produced by a third tool (Python `cryptography`), plus rejects: changed byte, wrong direction, wrong key. Both suites run them; expected FAIL.
-- [ ] **Step 2:** Implement frames and pairing text on both sides. Round-trip names with spaces, `&` and non-Latin letters. Run; expected PASS.
-- [ ] **Step 3:** Write server tests on loopback: a valid sync merges and replies; `truncated_frame_changes_nothing` (cut the connection mid-frame, goals unchanged, next sync works); an oversized length closes at once without allocating it; an unknown id gets no reply; a code used after 5 minutes is refused; a used code cannot pair a second phone; a silent connection closes after 10 s, or after 40 s without a ping once paired; `v: 2` gives `UpdateNeeded`.
-- [ ] **Step 4:** Implement the server on its own threads, with at most 8 connections. The key is stored in a user-only file. On a local change it sends its state over the open connection. `forget()` deletes the key and tells a connected phone.
-- [ ] **Step 5:** Run; expected PASS. Commit `feat(sync): encrypted connection and computer listener`.
+- [x] **Step 1:** Write frame fixtures with fixed key, nonce, plaintext and expected bytes in hex, produced by a third tool (Python `cryptography`), plus rejects: changed byte, wrong direction, wrong key. Both suites run them; expected FAIL.
+- [x] **Step 2:** Implement frames and pairing text on both sides. Round-trip names with spaces, `&` and non-Latin letters. Run; expected PASS.
+- [x] **Step 3:** Write server tests on loopback: a valid sync merges and replies; `truncated_frame_changes_nothing` (cut the connection mid-frame, goals unchanged, next sync works); an oversized length closes at once without allocating it; an unknown id gets no reply; a code used after 5 minutes is refused; a used code cannot pair a second phone; a silent connection closes after 10 s, or after 40 s without a ping once paired; `v: 2` gives `UpdateNeeded`.
+- [x] **Step 4:** Implement the server on its own threads, with at most 8 connections. The key is stored in a user-only file. On a local change it sends its state over the open connection. `forget()` deletes the key and tells a connected phone.
+- [x] **Step 5:** Run; expected PASS. Commit `feat(sync): encrypted connection and computer listener`.
 
 ### Task 8: Pairing and sync on the phone
+
+> Built 2026-12-28. Changes: paired computers are stored in Android's no-backup folder, so no backup rule files are needed. Pairing on a real phone is still to be tested.
 
 **Files:** Create `app/.../sync/{ComputerStore,SyncClient,SyncSession,SyncWorker}.kt`, `app/.../ui/settings/ComputersCard.kt`, `app/src/main/res/xml/{backup_rules,data_extraction_rules}.xml`; modify `MainActivity.kt`, `OmniDotApplication.kt`, `ui/settings/SettingsScreen.kt`, `AndroidManifest.xml`, `app/build.gradle.kts`, `gradle/libs.versions.toml`, `desktop/src/ui/{settings,widget}.rs`.
 
@@ -188,15 +200,15 @@ object SyncCodec { fun encode(s: SyncState): String; fun decode(raw: String): Sy
 - Consumes: `GoalRepository.{syncState, mergeRemote, localChanges}`, `Frames`, `PairCode`, `Server`, `NetEvent`.
 - Produces: `Computer(id, name, addresses, port, lastSync)`; `ComputerStore.{all, add, remove, keyOf}`; `SyncClient.syncOnce(computer): SyncResult`; `SyncSession.run()`; `SyncWorker.{enqueueNow, ensurePeriodic, cancelAll}`; `SyncResult { Synced(changed), Unreachable, Refused, UpdateNeeded }`.
 
-- [ ] **Step 1:** Write tests with a fake connection: tries the last address, then the others, then discovery; saves a new address once found; one failing computer does not stop the others; a change arriving during a sync causes one more sync; reconnect waits 1, 2, 5, then 15 s; an incoming merge does not send itself back in a loop. Run; expected FAIL.
-- [ ] **Step 2:** Implement the client. `ComputerStore` encrypts keys with an Android Keystore key in its own file, which both backup rule files exclude; goals stay in backups as now.
-- [ ] **Step 3:** `SyncSession` runs while `MainActivity` is started and holds one connection per computer, pinging every 15 s. `OmniDotApplication` collects `localChanges` and calls `SyncWorker.enqueueNow`, which covers widget and notification ticks. The periodic worker runs every 15 minutes on an unmetered network, and only while a computer is paired.
-- [ ] **Step 4:** When `mergeRemote` returns true, call `WidgetRefresher.refresh` and `WallpaperRefresher.refreshIfEnabled`, as a tick does.
-- [ ] **Step 5:** Phone UI: Settings > Computers with name, last sync in plain words, "Add a computer" (scan or paste) and "Forget". Ask for the camera only on scan, and mark it as not required in the manifest. Computer UI: QR code, "Connected to <phone>", "Forget this phone", and "Synced 2 min ago" in the right-click menu. If pairing fails, list: same Wi-Fi, firewall, guest or office network.
-- [ ] **Step 6:** Run all tests and `./gradlew assembleRelease`; expected PASS, with the scanner working in the minified build.
+- [x] **Step 1:** Write tests with a fake connection: tries the last address, then the others, then discovery; saves a new address once found; one failing computer does not stop the others; a change arriving during a sync causes one more sync; reconnect waits 1, 2, 5, then 15 s; an incoming merge does not send itself back in a loop. Run; expected FAIL.
+- [x] **Step 2:** Implement the client. `ComputerStore` encrypts keys with an Android Keystore key in its own file, which both backup rule files exclude; goals stay in backups as now.
+- [x] **Step 3:** `SyncSession` runs while `MainActivity` is started and holds one connection per computer, pinging every 15 s. `OmniDotApplication` collects `localChanges` and calls `SyncWorker.enqueueNow`, which covers widget and notification ticks. The periodic worker runs every 15 minutes on an unmetered network, and only while a computer is paired.
+- [x] **Step 4:** When `mergeRemote` returns true, call `WidgetRefresher.refresh` and `WallpaperRefresher.refreshIfEnabled`, as a tick does.
+- [x] **Step 5:** Phone UI: Settings > Computers with name, last sync in plain words, "Add a computer" (scan or paste) and "Forget". Ask for the camera only on scan, and mark it as not required in the manifest. Computer UI: QR code, "Connected to <phone>", "Forget this phone", and "Synced 2 min ago" in the right-click menu. If pairing fails, list: same Wi-Fi, firewall, guest or office network.
+- [x] **Step 6:** Run all tests and `./gradlew assembleRelease`; expected PASS, with the scanner working in the minified build.
 - [ ] **Step 7:** On the owner's phone and computer, record each result: pair; tick, untick, note, edit, delete and undo in both directions; airplane-mode changes on both sides, then reconnect; phone app closed; widget tick; router giving a new address; computer sleep and wake; forget from each side.
 - [ ] **Step 8:** Measure 30 ticks each way with both apps open, timed on one device as a round trip and halved. Target 300 ms. Record median and worst.
-- [ ] **Step 9:** Commit `feat(sync): phone and computer stay in step over Wi-Fi`.
+- [x] **Step 9:** Commit `feat(sync): phone and computer stay in step over Wi-Fi`.
 
 ---
 

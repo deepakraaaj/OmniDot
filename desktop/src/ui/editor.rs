@@ -356,7 +356,7 @@ mod tests {
     #[test]
     fn a_new_goal_reads_back_the_same_and_gets_its_own_id_and_colour() {
         let first = draft("a").build().unwrap();
-        assert_eq!(codec::decode(&codec::encode(&[first.clone()])), vec![first.clone()]);
+        assert_eq!(codec::decode_one(&codec::encode_one(&first)), Some(first.clone()));
         assert_eq!(first.id.len(), 36);
         let second = Draft::new(&[first.clone()], day("2026-10-12"));
         assert_ne!(second.color, first.color.unwrap());

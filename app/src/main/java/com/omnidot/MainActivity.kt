@@ -16,7 +16,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.omnidot.automation.AutomationAction
 import com.omnidot.automation.AutomationEngine
 import com.omnidot.automation.AutomationRule
@@ -24,6 +26,7 @@ import com.omnidot.automation.AutomationTrigger
 import com.omnidot.automation.RemoteTriggerGuard
 import com.omnidot.core.MatrixPreset
 import com.omnidot.data.PreferencesManager
+import com.omnidot.sync.SyncSession
 import com.omnidot.ui.AppTab
 import com.omnidot.ui.OmniDotApp
 import com.omnidot.ui.goals.GoalsScreen
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Only on a fresh launch: a rotation or recreate must not run the same link again.
         if (savedInstanceState == null) handleDeepLink(intent)
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { SyncSession.run(applicationContext) } }
         val initialTab = when (intent?.getStringExtra(EXTRA_OPEN_TAB)) {
             "workflows" -> AppTab.WORKFLOWS
             "settings" -> AppTab.SETTINGS

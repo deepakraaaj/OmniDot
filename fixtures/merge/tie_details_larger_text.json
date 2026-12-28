@@ -1,0 +1,68 @@
+{
+  "phone": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "Zebra",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": false
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 5,
+        "unticks": {},
+        "notes": {}
+      }
+    }
+  },
+  "other": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "Apple",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": true
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 5,
+        "unticks": {},
+        "notes": {}
+      }
+    }
+  },
+  "expect": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "a",
+        "title": "Zebra",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [],
+        "archived": false
+      }
+    ],
+    "trash": [],
+    "stamps": {
+      "a": {
+        "edited": 5,
+        "unticks": {},
+        "notes": {}
+      }
+    }
+  }
+}
