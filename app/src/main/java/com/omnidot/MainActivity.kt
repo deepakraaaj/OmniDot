@@ -34,6 +34,7 @@ import com.omnidot.ui.settings.SettingsScreen
 import com.omnidot.ui.workflows.WorkflowEditor
 import com.omnidot.ui.workflows.WorkflowsScreen
 import com.omnidot.ui.theme.OmniDotTheme
+import com.omnidot.update.UpdateWorker
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -49,6 +50,7 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh launch: a rotation or recreate must not run the same link again.
         if (savedInstanceState == null) handleDeepLink(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { SyncSession.run(applicationContext) } }
+        UpdateWorker.ensurePeriodic(applicationContext)
         val initialTab = when (intent?.getStringExtra(EXTRA_OPEN_TAB)) {
             "workflows" -> AppTab.WORKFLOWS
             "settings" -> AppTab.SETTINGS

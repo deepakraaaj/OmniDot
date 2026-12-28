@@ -21,7 +21,8 @@ OmniDot is a calm, local-first Android app for small automations and daily goals
 | Set wallpaper | Draw the lock screen dots |
 | Run at startup | Reschedule the midnight refresh and check-in reminder |
 | Notifications | Check-in reminders and "show notification" workflows |
-| Internet, network state | Webhook workflows and Wi-Fi triggers (nothing is sent unless a workflow does it) |
+| Internet, network state | Webhook workflows, Wi-Fi triggers, syncing with your own computer, and looking for new versions on GitHub |
+| Install apps | Updating OmniDot from inside the app |
 | Vibrate | "Vibrate" workflows |
 | Notification access (optional) | WhatsApp message triggers |
 
@@ -34,6 +35,12 @@ Requires the Android SDK 35. Gradle provisions JDK 17 automatically.
     ./gradlew testDebugUnitTest assembleDebug
 
 The debug APK is written to `app/build/outputs/apk/debug/`.
+
+## Release
+
+The app finds new versions through the latest GitHub release. Raise `versionCode` and `versionName`, write
+`app/src/main/assets/whats-new.json` for that version, and attach both files to the release `v<version>`:
+`OmniDot-v<version>.apk`, signed with the same key as before, and `whats-new.json`.
 
 ## Fonts
 
