@@ -5,14 +5,16 @@ mod codec;
 mod copy;
 mod days;
 mod goal;
+mod net;
 mod platform;
 mod store;
+mod sync;
 mod ui;
 
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering::Relaxed},
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
     },
     thread,
     time::Duration,
@@ -21,6 +23,7 @@ use std::{
 use bench::{Bench, Step};
 use chrono::NaiveDate;
 use eframe::egui::{self, vec2, ViewportCommand, ViewportId};
+use net::Server;
 use platform::{Command, Layer};
 use store::Store;
 use ui::{
@@ -31,7 +34,9 @@ use ui::{
 
 /// What both windows use.
 struct Shared {
-    store: Store,
+    store: Arc<Store>,
+    /// Set once the windows exist.
+    net: OnceLock<Server>,
     goals_open: AtomicBool,
     goals_state: Mutex<GoalsState>,
     reduced_motion: AtomicBool,
@@ -42,8 +47,12 @@ struct App {
     window: platform::Window,
     frames: u8,
     size: egui::Vec2,
-    bench: Option<(Bench, (i32, i32))>,
+    bench: Option<Bench>,
     wheel: f32,
+}
+
+fn now() -> i64 {
+    chrono::Utc::now().timestamp_millis()
 }
 
 fn today() -> NaiveDate {
@@ -63,8 +72,7 @@ impl App {
         let store = &self.shared.store;
         match action {
             Action::Toggle { id, date } => {
-                let now = chrono::Utc::now().timestamp_millis();
-                store.update(|goals| goal::toggle(goals, &id, date, date, now));
+                store.update(|goals| goal::toggle(goals, &id, date, date, now()));
                 ctx.request_repaint();
                 ctx.request_repaint_of(goals::viewport());
             }
@@ -73,9 +81,9 @@ impl App {
                 store.update_settings(|s| s.pinned = pinned);
             }
             Action::Hide => self.window.hide(ctx),
-            Action::Drag(start) => self.window.drag(ctx, start),
+            Action::DragStart => self.window.start_drag(ctx),
             Action::DragEnd => {
-                if let Some((x, y)) = self.window.position(ctx) {
+                if let Some((x, y)) = self.window.end_drag(ctx) {
                     store.update_settings(|s| (s.x, s.y) = (Some(x), Some(y)));
                 }
             }
@@ -101,7 +109,7 @@ impl App {
         let shared = self.shared.clone();
         ctx.show_viewport_deferred(goals::viewport(), builder, move |ui, _| {
             let before = shared.store.version();
-            goals::show(ui, &mut shared.goals_state.lock().unwrap(), &shared.store, today());
+            goals::show(ui, &mut shared.goals_state.lock().unwrap(), &shared.store, shared.net.get(), today());
             let closed = ui.input(|i| i.viewport().close_requested());
             if closed {
                 shared.goals_open.store(false, Relaxed);
@@ -114,19 +122,14 @@ impl App {
     }
 
     fn run_bench(&mut self, ctx: &egui::Context) {
-        let Some((bench, start)) = &mut self.bench else { return };
+        let Some(bench) = &mut self.bench else { return };
         ctx.request_repaint();
-        let start = *start;
         match bench.step() {
             Step::Tick(row) => {
                 let id = self.shared.store.goals()[row].id.clone();
                 self.act(ctx, Action::Toggle { id, date: today() });
             }
             Step::Scroll(points) => self.wheel = points,
-            Step::Move(x, y) => {
-                self.wheel = 0.0;
-                self.window.move_to(ctx, (start.0 + x, start.1 + y));
-            }
             Step::Nothing => {}
             Step::Finished => {
                 bench.report();
@@ -158,12 +161,14 @@ impl eframe::App for App {
             self.size = size;
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
         }
+        let status = shared.net.get().map(Server::status);
         let view = View {
             rows: &rows,
             empty: goals::empty_text(&shared.store),
             today,
             pinned: self.window.layer() == Layer::Pinned,
             ask_login,
+            synced: status.filter(|s| s.phone.is_some()).map(|s| net::synced_text(s.last_sync, now())),
             reduced_motion: shared.reduced_motion.load(Relaxed),
         };
         for action in widget::show(ui, &view) {
@@ -203,7 +208,7 @@ fn watch_day(ctx: egui::Context) {
 
 fn bench_goals() -> Vec<goal::Goal> {
     let goals = (1..=30).map(|n| serde_json::json!({ "id": n.to_string(), "title": format!("Goal number {n}"), "start": "2026-01-01" }));
-    codec::decode(&serde_json::Value::from_iter(goals).to_string())
+    goals.filter_map(|g| codec::decode_one(&g)).collect()
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -229,7 +234,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let Some(instance) = platform::acquire_or_signal(&dir, command)? else {
         return Ok(());
     };
-    let store = Store::open(&dir)?;
+    let store = Arc::new(Store::open(&dir)?);
     if bench {
         store.update(|_| bench_goals());
     }
@@ -249,10 +254,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     let shared = Arc::new(Shared {
         store,
+        net: OnceLock::new(),
         goals_open: AtomicBool::new(command == Command::Goals),
         goals_state: Mutex::default(),
         reduced_motion: AtomicBool::new(false),
     });
+    let net_dir = dir.clone();
     eframe::run_native(
         "omnidot-desktop",
         options,
@@ -272,6 +279,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let layer = if bench || settings.pinned { Layer::Pinned } else { Layer::Desktop };
             let window = platform::Window::new(cc, settings.x.zip(settings.y), layer)?;
             watch_day(ctx.clone());
+            if !bench {
+                let ctx = ctx.clone();
+                let server = Server::start(shared.store.clone(), &net_dir, move || {
+                    ctx.request_repaint_of(ViewportId::ROOT);
+                    ctx.request_repaint_of(goals::viewport());
+                });
+                let _ = shared.net.set(server);
+            }
             let (remote, opened) = (window.clone(), shared.clone());
             let command_ctx = ctx.clone();
             instance.on_command(move |command| {
@@ -288,8 +303,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 command_ctx.request_repaint_of(ViewportId::ROOT);
             });
-            let start = window.position(&ctx).unwrap_or_default();
-            let bench = bench.then(|| (Bench::new(), start));
+            let bench = bench.then(Bench::new);
             Ok(Box::new(App { shared, window, frames: 0, size, bench, wheel: 0.0 }))
         }),
     )?;

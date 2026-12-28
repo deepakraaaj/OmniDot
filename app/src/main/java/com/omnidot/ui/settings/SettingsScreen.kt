@@ -33,6 +33,7 @@ import com.omnidot.ui.components.RaisedOutlineButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -92,6 +93,8 @@ fun SettingsScreen(padding: PaddingValues, snackbar: SnackbarHostState, vm: Omni
                 Text("At %02d:%02d".format(h, m))
             }
         }
+
+        SettingsCard("Computers", Icons.Rounded.Computer) { ComputersCard(snackbar) }
 
         SettingsCard("Permissions", Icons.Rounded.Shield) {
             PermissionRow("Notifications", probe.notificationsGranted) {

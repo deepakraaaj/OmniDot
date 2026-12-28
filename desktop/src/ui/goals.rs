@@ -6,6 +6,8 @@ use eframe::egui::{
     ViewportId, WidgetInfo, WidgetType,
 };
 
+use qrcode::QrCode;
+
 use super::{
     editor::{self, icon_button, Draft},
     icons, theme, widget,
@@ -13,6 +15,7 @@ use super::{
 use crate::{
     copy, days,
     goal::{self, Goal},
+    net::{self, Server},
     platform,
     store::Store,
 };
@@ -42,11 +45,20 @@ pub struct GoalsState {
     pub page: Page,
     undo: Option<Undo>,
     problem: Option<String>,
+    /// The pairing code on screen.
+    code: Option<Code>,
+}
+
+struct Code {
+    text: String,
+    /// Rows of dark (true) and light squares.
+    squares: Vec<bool>,
+    width: usize,
 }
 
 impl Default for GoalsState {
     fn default() -> Self {
-        Self { page: Page::List, undo: None, problem: None }
+        Self { page: Page::List, undo: None, problem: None, code: None }
     }
 }
 
@@ -95,7 +107,7 @@ fn set_archived(mut list: Vec<Goal>, id: &str, archived: bool) -> Vec<Goal> {
     list
 }
 
-pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate) {
+pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>, today: NaiveDate) {
     let time = ui.input(|i| i.time);
     let colors = theme::palette(ui.ctx());
     let full = ui.max_rect();
@@ -111,7 +123,7 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
                     Page::List => list(ui, state, store, today, time),
                     Page::Editor(draft) => edit(ui, state, store, draft, time),
                     Page::Days { id, month, day, note } => one_goal(ui, state, store, today, time, (id, month, day, note)),
-                    Page::Settings => settings(ui, state, store),
+                    Page::Settings => settings(ui, state, store, net),
                 }
             });
         });
@@ -313,9 +325,10 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
     }
 }
 
-fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store) {
+fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>) {
     if title_with_back(ui, "Settings") {
         state.problem = None;
+        state.code = None;
         return;
     }
     let on = store.settings().start_at_login == Some(true);
@@ -325,7 +338,82 @@ fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store) {
     if let Some(problem) = &state.problem {
         ui.colored_label(theme::palette(ui.ctx()).error, problem);
     }
+    if let Some(net) = net {
+        ui.add_space(16.0);
+        ui.label(RichText::new("Phone").size(13.0).color(theme::palette(ui.ctx()).muted));
+        phone(ui, state, net);
+    }
     state.page = Page::Settings;
+}
+
+fn phone(ui: &mut Ui, state: &mut GoalsState, net: &Server) {
+    let colors = theme::palette(ui.ctx());
+    let status = net.status();
+    match status.phone_is_newer {
+        Some(true) => drop(ui.colored_label(colors.error, "Your phone has a newer OmniDot. Update OmniDot on this computer.")),
+        Some(false) => drop(ui.colored_label(colors.error, "Update OmniDot on your phone, then try again.")),
+        None => {}
+    }
+    if let Some(name) = status.phone {
+        state.code = None;
+        let synced = net::synced_text(status.last_sync, now());
+        ui.label(if status.connected { format!("Connected to {name}") } else { format!("Paired with {name}") });
+        ui.label(RichText::new(synced).size(13.0).color(colors.muted));
+        ui.ctx().request_repaint_after_secs(30.0);
+        if ui.button("Forget this phone").clicked() {
+            net.forget();
+        }
+        return;
+    }
+    if !status.listening {
+        ui.label("OmniDot could not open a port for your phone. Close other copies and start it again.");
+        return;
+    }
+    let mut wanted = false;
+    match &state.code {
+        Some(code) if net.code_is_valid() => {
+            ui.label("On your phone, open OmniDot, then Settings, Computers, Add a computer. Scan this:");
+            draw_code(ui, code);
+            if ui.button("Copy as text").clicked() {
+                ui.ctx().copy_text(code.text.clone());
+            }
+            ui.add_space(4.0);
+            let help = "If it does not connect: use the same Wi-Fi on both (guest and office networks often block this), and \
+                let port 47816 through this computer's firewall.";
+            ui.label(RichText::new(help).size(13.0).color(colors.muted));
+            // Wakes up to notice that the code has expired.
+            ui.ctx().request_repaint_after_secs(5.0);
+        }
+        Some(_) => {
+            ui.label("This code has expired.");
+            wanted = ui.button("Show a new code").clicked();
+        }
+        None => {
+            ui.label(RichText::new("Keep your goals the same here and on your phone, over your own Wi-Fi.").color(colors.muted));
+            wanted = ui.button("Connect your phone").clicked();
+        }
+    }
+    if wanted {
+        state.code = net.new_code().and_then(|text| {
+            let code = QrCode::new(&text).ok()?;
+            let squares = code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect();
+            Some(Code { squares, width: code.width(), text })
+        });
+    }
+}
+
+fn draw_code(ui: &mut Ui, code: &Code) {
+    const QUIET: usize = 4;
+    let across = code.width + 2 * QUIET;
+    // Whole screen pixels per square keep the edges sharp for the camera.
+    let pixel = ui.ctx().pixels_per_point();
+    let size = (300.0 * pixel / across as f32).floor().max(1.0) / pixel;
+    let (rect, _) = ui.allocate_exact_size(egui::Vec2::splat(size * across as f32), Sense::hover());
+    ui.painter().rect_filled(rect, 8, egui::Color32::WHITE);
+    for (i, _) in code.squares.iter().enumerate().filter(|(_, dark)| **dark) {
+        let at = vec2((i % code.width + QUIET) as f32, (i / code.width + QUIET) as f32) * size;
+        ui.painter().rect_filled(Rect::from_min_size(rect.min + at, egui::Vec2::splat(size)), 0, egui::Color32::BLACK);
+    }
 }
 
 /// Returns what went wrong, if anything.
@@ -360,7 +448,7 @@ mod tests {
     #[test]
     fn undoing_a_delete_restores_everything_in_place() {
         let today = day(TODAY);
-        let b = Goal { check_ins: [today].into(), day_notes: [(today, "Rainy".into())].into(), ..goal("b") };
+        let b = Goal { check_ins: [today].into(), check_in_at: [(today, 5)].into(), day_notes: [(today, "Rainy".into())].into(), ..goal("b") };
         let before = vec![goal("a"), b, goal("c")];
         let (_dir, store) = store(before.clone());
         let mut state = GoalsState::default();
@@ -399,7 +487,7 @@ mod tests {
         };
         for events in steps {
             let input = egui::RawInput { events, screen_rect, time: Some(time), ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| show(ui, state, store, day(TODAY)));
+            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, day(TODAY)));
         }
     }
 

@@ -38,8 +38,7 @@ pub enum Action {
     StartAtLogin(bool),
     Pin(bool),
     Hide,
-    /// Sent on every frame of a drag; true on the first.
-    Drag(bool),
+    DragStart,
     DragEnd,
 }
 
@@ -50,6 +49,8 @@ pub struct View<'a> {
     pub today: NaiveDate,
     pub pinned: bool,
     pub ask_login: bool,
+    /// When the phone last synced, in words, if one is paired.
+    pub synced: Option<String>,
     pub reduced_motion: bool,
 }
 
@@ -105,8 +106,8 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
 
     // Added first, so rows and buttons on top of it win the pointer.
     let handle = ui.interact(card, Id::new("card"), Sense::click_and_drag());
-    if handle.dragged() {
-        actions.push(Action::Drag(handle.drag_started()));
+    if handle.drag_started() {
+        actions.push(Action::DragStart);
     }
     if handle.drag_stopped() {
         actions.push(Action::DragEnd);
@@ -191,6 +192,10 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
                 actions.push(action);
                 ui.close();
             }
+        }
+        if let Some(synced) = &view.synced {
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(synced).size(12.0).color(colors.muted));
         }
     });
     actions
@@ -298,7 +303,7 @@ mod tests {
             let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, size));
             let input = egui::RawInput { events, screen_rect, ..Default::default() };
             let Self { ref rows, today, ask_login, .. } = *self;
-            let view = View { rows, empty: "Add a goal", today, pinned: false, ask_login, reduced_motion: true };
+            let view = View { rows, empty: "Add a goal", today, pinned: false, ask_login, synced: None, reduced_motion: true };
             let mut actions = Vec::new();
             let _ = self.ctx.run_ui(input, |ui| actions.extend(show(ui, &view)));
             actions
@@ -342,7 +347,7 @@ mod tests {
     fn the_card_drags_from_the_header_and_from_a_row() {
         let h = Harness::new(rows(&[true, false]));
         for from in [at(60.0, 40.0), at(60.0, HEADER + 20.0)] {
-            assert_eq!(h.press(from, from + vec2(30.0, 20.0)), [Action::Drag(true), Action::DragEnd]);
+            assert_eq!(h.press(from, from + vec2(30.0, 20.0)), [Action::DragStart, Action::DragEnd]);
         }
     }
 

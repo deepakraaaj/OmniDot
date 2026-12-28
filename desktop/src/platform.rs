@@ -133,8 +133,12 @@ mod linux {
         io::{self, BufRead, BufReader},
         path::Path,
         process,
-        sync::{Arc, Mutex},
-        thread,
+        sync::{
+            atomic::{AtomicBool, Ordering::Relaxed},
+            Arc, Mutex,
+        },
+        thread::{self, JoinHandle},
+        time::Duration,
     };
 
     use eframe::egui::{self, pos2, vec2, Rect};
@@ -172,8 +176,7 @@ mod linux {
         layer: Layer,
         /// Where the window was when it was hidden; `None` while it is showing.
         hidden_at: Option<(i32, i32)>,
-        /// From the window's corner to the pointer, while dragging.
-        grip: (i32, i32),
+        drag: Option<JoinHandle<()>>,
     }
 
     /// The app's window, reached directly through X11 because egui does not wake a hidden window.
@@ -188,6 +191,7 @@ mod linux {
         id: u32,
         atoms: Atoms,
         state: Mutex<State>,
+        dragging: AtomicBool,
     }
 
     type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
@@ -202,8 +206,8 @@ mod linux {
             let (conn, screen) = x11rb::connect(None)?;
             let root = conn.setup().roots[screen].root;
             let atoms = Atoms::new(&conn)?.reply()?;
-            let state = Mutex::new(State { layer, hidden_at: None, grip: (0, 0) });
-            let window = Self { inner: Arc::new(Inner { conn, root, id, atoms, state }) };
+            let state = Mutex::new(State { layer, hidden_at: None, drag: None });
+            let window = Self { inner: Arc::new(Inner { conn, root, id, atoms, state, dragging: AtomicBool::new(false) }) };
             // GNOME hides everything except docks when it shows the desktop. A dock kept below acts as a widget.
             let dock = [atoms._NET_WM_WINDOW_TYPE_DOCK];
             let inner = &window.inner;
@@ -225,20 +229,20 @@ mod linux {
             self.inner.state.lock().unwrap().layer
         }
 
-        /// Follows the pointer; `start` is true on the first frame of a drag. GNOME does not move docks itself.
-        pub fn drag(&self, ctx: &egui::Context, start: bool) {
-            let mut state = self.inner.state.lock().unwrap();
-            report(self.inner.follow_pointer(&mut state.grip, start));
-            // The pointer stays still relative to the window, so nothing else would ask for the next frame.
-            ctx.request_repaint();
+        /// Makes the window follow the pointer until `end_drag`: GNOME does not move docks itself. This runs on its own
+        /// thread and draws nothing, because GNOME sometimes stalls for a second when a window moves and redraws at once.
+        pub fn start_drag(&self, _ctx: &egui::Context) {
+            let inner = self.inner.clone();
+            inner.dragging.store(true, Relaxed);
+            let follow = thread::spawn(move || report(inner.follow_pointer()));
+            self.inner.state.lock().unwrap().drag = Some(follow);
         }
 
-        pub fn move_to(&self, _ctx: &egui::Context, position: (i32, i32)) {
-            report(self.inner.move_to(position));
-        }
-
-        /// The window's corner in screen pixels.
-        pub fn position(&self, _ctx: &egui::Context) -> Option<(i32, i32)> {
+        /// Returns where the window ended up, in screen pixels.
+        pub fn end_drag(&self, _ctx: &egui::Context) -> Option<(i32, i32)> {
+            self.inner.dragging.store(false, Relaxed);
+            let follow = self.inner.state.lock().unwrap().drag.take();
+            let _ = follow?.join();
             self.inner.position().ok()
         }
 
@@ -305,14 +309,22 @@ mod linux {
             Ok(())
         }
 
-        fn follow_pointer(&self, grip: &mut (i32, i32), start: bool) -> Result<()> {
-            let pointer = self.conn.query_pointer(self.root)?.reply()?;
-            let (x, y) = (i32::from(pointer.root_x), i32::from(pointer.root_y));
-            if start {
-                let at = self.position()?;
-                *grip = (x - at.0, y - at.1);
+        fn follow_pointer(&self) -> Result<()> {
+            let pointer = || -> Result<(i32, i32)> {
+                let at = self.conn.query_pointer(self.root)?.reply()?;
+                Ok((at.root_x.into(), at.root_y.into()))
+            };
+            let (start, corner) = (pointer()?, self.position()?);
+            let mut last = start;
+            while self.dragging.load(Relaxed) {
+                let at = pointer()?;
+                if at != last {
+                    last = at;
+                    self.move_to((corner.0 + at.0 - start.0, corner.1 + at.1 - start.1))?;
+                }
+                thread::sleep(Duration::from_millis(4));
             }
-            self.move_to((x - grip.0, y - grip.1))
+            Ok(())
         }
 
         /// Where to open: the saved position if it is still on a screen, or the top right below the top bar.
@@ -473,18 +485,11 @@ mod other {
             }));
         }
 
-        pub fn drag(&self, ctx: &egui::Context, start: bool) {
-            if start {
-                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-            }
+        pub fn start_drag(&self, ctx: &egui::Context) {
+            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
         }
 
-        pub fn move_to(&self, ctx: &egui::Context, (x, y): (i32, i32)) {
-            let position = egui::pos2(x as f32, y as f32) / ctx.pixels_per_point();
-            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(position));
-        }
-
-        pub fn position(&self, ctx: &egui::Context) -> Option<(i32, i32)> {
+        pub fn end_drag(&self, ctx: &egui::Context) -> Option<(i32, i32)> {
             let corner = ctx.input(|i| i.viewport().outer_rect)?.min * ctx.pixels_per_point();
             Some((corner.x.round() as i32, corner.y.round() as i32))
         }

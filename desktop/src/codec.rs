@@ -10,11 +10,7 @@ use crate::{
     goal::{Goal, Tier},
 };
 
-pub fn encode(goals: &[Goal]) -> String {
-    Value::Array(goals.iter().map(encode_one).collect()).to_string()
-}
-
-fn encode_one(g: &Goal) -> Value {
+pub fn encode_one(g: &Goal) -> Value {
     let mut out = Map::new();
     let mut put = |key: &str, value: Value| drop(out.insert(key.into(), value));
     put("id", json!(g.id));
@@ -49,17 +45,6 @@ fn encode_one(g: &Goal) -> Value {
     Value::Object(out)
 }
 
-/// True when `raw` cannot be read at all, as opposed to empty or partly bad.
-pub fn is_corrupt(raw: &str) -> bool {
-    !raw.trim().is_empty() && serde_json::from_str::<Vec<Value>>(raw).is_err()
-}
-
-/// Unreadable goals are left out; unreadable ticks, times and notes are left out of their goal.
-pub fn decode(raw: &str) -> Vec<Goal> {
-    let items: Vec<Value> = serde_json::from_str(raw).unwrap_or_default();
-    items.iter().filter_map(decode_one).collect()
-}
-
 /// What the phone stores for a goal that has none.
 pub fn default_emoji(tier: Tier) -> &'static str {
     match tier {
@@ -69,7 +54,7 @@ pub fn default_emoji(tier: Tier) -> &'static str {
     }
 }
 
-fn date(text: &str) -> Option<NaiveDate> {
+pub fn date(text: &str) -> Option<NaiveDate> {
     // chrono also accepts forms such as 2026-1-2, which the phone rejects.
     text.parse::<NaiveDate>().ok().filter(|d| d.to_string() == text)
 }
@@ -79,7 +64,8 @@ fn dated<T>(value: &Value, read: impl Fn(&Value) -> Option<T>) -> BTreeMap<Naive
     entries.filter_map(|(key, value)| Some((date(key)?, read(value)?))).collect()
 }
 
-fn decode_one(item: &Value) -> Option<Goal> {
+/// `None` when the goal itself cannot be read. Unreadable ticks, times and notes are only left out.
+pub fn decode_one(item: &Value) -> Option<Goal> {
     let text = |key: &str| item[key].as_str().filter(|s| !s.trim().is_empty());
     let tier = match item["tier"].as_str() {
         Some("MEDIUM") => Tier::Medium,
@@ -123,42 +109,29 @@ mod tests {
             color: Some(0xFF6ED48A_u32 as i32),
             icon: Some("RUN".into()),
             note: Some("Before 8 am / \"early\"".into()),
-            day_notes: [(d, "மழை".into())].into(),
+            day_notes: [(d, "Rainy".into())].into(),
             ..goal("a")
         };
-        let list = vec![full, goal("b")];
-        assert_eq!(decode(&encode(&list)), list);
+        for g in [full, goal("b")] {
+            assert_eq!(decode_one(&encode_one(&g)), Some(g));
+        }
     }
 
     #[test]
-    fn blank_or_garbage_gives_an_empty_list() {
-        assert_eq!(decode(""), vec![]);
-        assert_eq!(decode("not json"), vec![]);
-    }
-
-    #[test]
-    fn only_unparseable_text_counts_as_corrupt() {
-        assert!(!is_corrupt(""));
-        assert!(!is_corrupt("[]"));
-        assert!(is_corrupt("{broken"));
-        assert!(is_corrupt("{}"));
-    }
-
-    #[test]
-    fn bad_entries_are_dropped_while_good_ones_survive() {
-        let list = decode(
-            r#"[{"id":"bad","title":"x","start":"not-a-date"}, {"id":"","start":"2026-10-01"}, 5,
-            {"id":"ok","title":" ","tier":"WHAT","start":"2026-10-01","icon":"BOGUS","checkIns":["2026-10-02","oops"],
-             "checkInAt":{"2026-10-02":5,"oops":6,"2026-10-03":"x"},"dayNotes":{"2026-10-02":" "}}]"#,
-        );
+    fn unreadable_goals_are_refused_and_small_faults_left_out() {
+        for bad in [json!({"id":"a","title":"x","start":"not-a-date"}), json!({"id":"","start":"2026-10-01"}), json!(5)] {
+            assert_eq!(decode_one(&bad), None);
+        }
+        let read = decode_one(&json!({"id":"ok","title":" ","tier":"WHAT","start":"2026-10-01","icon":"BOGUS",
+            "checkIns":["2026-10-02","oops"],"checkInAt":{"2026-10-02":5,"oops":6,"2026-10-03":"x"},"dayNotes":{"2026-10-02":" "}}));
         let d = day("2026-10-02");
-        let ok = Goal {
+        let expected = Goal {
             title: "Goal".into(),
             emoji: "\u{1F331}".into(),
             check_ins: [d].into(),
             check_in_at: [(d, 5)].into(),
             ..goal("ok")
         };
-        assert_eq!(list, vec![ok]);
+        assert_eq!(read, Some(expected));
     }
 }

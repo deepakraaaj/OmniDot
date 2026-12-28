@@ -44,7 +44,7 @@ mod tests {
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
             let json: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-            let goals = codec::decode(&json["goals"].to_string());
+            let goals = json["goals"].as_array().unwrap().iter().filter_map(codec::decode_one).collect::<Vec<_>>();
             let today = day(json["today"].as_str().unwrap());
             let rows = copy::widget_model(&goals, today).into_iter().map(|r| json!([r.id, r.done]));
             let stats = goals.iter().map(|g| {

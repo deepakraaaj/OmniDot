@@ -1,0 +1,120 @@
+{
+  "phone": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "p",
+        "title": "P",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-10",
+          "2026-10-11"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-11": 8
+        }
+      },
+      {
+        "id": "s",
+        "title": "S",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-10"
+        ],
+        "archived": false
+      }
+    ],
+    "trash": [],
+    "stamps": {}
+  },
+  "other": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "c",
+        "title": "C",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-11"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-11": 2
+        }
+      },
+      {
+        "id": "s",
+        "title": "S",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-10"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-10": 6
+        }
+      }
+    ],
+    "trash": [],
+    "stamps": {}
+  },
+  "expect": {
+    "v": 1,
+    "goals": [
+      {
+        "id": "p",
+        "title": "P",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-10",
+          "2026-10-11"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-11": 8
+        }
+      },
+      {
+        "id": "s",
+        "title": "S",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-10"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-10": 6
+        }
+      },
+      {
+        "id": "c",
+        "title": "C",
+        "emoji": "x",
+        "tier": "SMALL",
+        "start": "2026-10-01",
+        "checkIns": [
+          "2026-10-11"
+        ],
+        "archived": false,
+        "checkInAt": {
+          "2026-10-11": 2
+        }
+      }
+    ],
+    "trash": [],
+    "stamps": {}
+  }
+}

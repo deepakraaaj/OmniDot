@@ -1,27 +1,22 @@
-//! `--bench`: how many frames are late while ticking, scrolling and moving. Uses its own temporary goals.
+//! `--bench`: how many frames are late while ticking and scrolling. Uses its own temporary goals.
 
-use std::{
-    f32::consts::TAU,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use eframe::egui::{self, vec2};
 
-const PHASES: [(&str, f32); 3] = [("ticks", 15.0), ("scroll", 10.0), ("move", 10.0)];
+const PHASES: [(&str, f32); 2] = [("ticks", 15.0), ("scroll", 10.0)];
 const WARM_UP: f32 = 2.0;
 
 pub struct Bench {
     started: Instant,
     last: Option<Instant>,
-    frames: [Vec<Duration>; 3],
+    frames: [Vec<Duration>; 2],
     ticks: u32,
 }
 
 pub enum Step {
     Tick(usize),
     Scroll(f32),
-    /// Pixels away from the starting position.
-    Move(i32, i32),
     Nothing,
     Finished,
 }
@@ -47,8 +42,7 @@ impl Bench {
                         Step::Tick(self.ticks as usize * 5 % 12)
                     }
                     0 => Step::Nothing,
-                    1 => Step::Scroll(if t % 4.0 < 2.0 { -8.0 } else { 8.0 }),
-                    _ => Step::Move((-200.0 + 200.0 * (t * TAU / 4.0).cos()) as i32, (100.0 * (t * TAU / 4.0).sin()) as i32),
+                    _ => Step::Scroll(if t % 4.0 < 2.0 { -8.0 } else { 8.0 }),
                 };
             }
             t -= seconds;
