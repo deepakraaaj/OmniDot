@@ -51,7 +51,8 @@ fun ComputersCard(snackbar: SnackbarHostState) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     val store by produceState<ComputerStore?>(null) { value = withContext(Dispatchers.IO) { ComputerStore.get(context) } }
-    val computers = store?.computers?.collectAsState()?.value.orEmpty()
+    // Not `store?.computers?.collectAsState()`: a composable behind `?.` took the place of the next one once the store had loaded, and crashed.
+    val computers by produceState(emptyList<Computer>(), store) { store?.computers?.collect { value = it } }
     val connected by SyncSession.connected.collectAsState()
     var pasting by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
