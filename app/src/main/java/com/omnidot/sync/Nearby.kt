@@ -130,6 +130,17 @@ object Nearby {
         return paired(context, address)
     }
 
+    /** Removes this phone's half of a pairing that the computer has dropped. Only possible since Android 16. */
+    suspend fun unpair(context: Context, address: String): Boolean {
+        if (Build.VERSION.SDK_INT < 36) return false
+        val companions = companions(context) ?: return false
+        val chosen = companions.myAssociations.firstOrNull { it.deviceMacAddress?.toString().equals(address, ignoreCase = true) } ?: return false
+        // By name, because the app is still built against Android 15.
+        runCatching { CompanionDeviceManager::class.java.getMethod("removeBond", Int::class.javaPrimitiveType).invoke(companions, chosen.id) }
+        withTimeoutOrNull(5_000) { while (paired(context, address)) delay(200) }
+        return !paired(context, address)
+    }
+
     @RequiresApi(Build.VERSION_CODES.S)
     @Suppress("DEPRECATION")
     fun turnOn(context: Context, address: String) {
