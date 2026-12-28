@@ -385,7 +385,8 @@ mod linux {
 
     /// The system's look now; `changed` runs on a background thread whenever it changes.
     pub fn watch_look(changed: impl Fn(Look) + Send + 'static) -> Look {
-        let monitor = process::Command::new("gsettings").args(["monitor", INTERFACE]).stdout(process::Stdio::piped()).spawn();
+        // `setpriv` ends the monitor together with this app, even when the app is killed.
+        let monitor = process::Command::new("setpriv").args(["--pdeathsig", "TERM", "gsettings", "monitor", INTERFACE]).stdout(process::Stdio::piped()).spawn();
         let look = read_look();
         if let Ok(mut monitor) = monitor {
             thread::spawn(move || {

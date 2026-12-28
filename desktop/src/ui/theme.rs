@@ -48,6 +48,21 @@ pub const LIGHT: Palette = Palette {
     error: Color32::from_rgb(0xC4, 0x35, 0x2A),
 };
 
+/// The desktop widget: the colours of the phone's checklist widget, which is dark in light mode too.
+pub const WIDGET: Palette = Palette {
+    // #161412 at the phone's 94%.
+    background: Color32::from_rgba_premultiplied(0x15, 0x13, 0x11, 0xF0),
+    text: Color32::from_rgb(0xF1, 0xEC, 0xE6),
+    muted: Color32::from_rgb(0xAF, 0xAB, 0xA6),
+    line: Color32::from_rgb(0x2E, 0x2B, 0x28),
+    ring: Color32::from_rgb(0x63, 0x60, 0x5C),
+    on_accent: Color32::from_rgb(0x16, 0x14, 0x12),
+    hover: Color32::from_rgb(0x24, 0x21, 0x1F),
+    ..DARK
+};
+/// A finished goal's title on the widget.
+pub const WIDGET_DONE: Color32 = Color32::from_rgb(0x84, 0x80, 0x7C);
+
 pub fn palette(ctx: &egui::Context) -> &'static Palette {
     if ctx.theme() == Theme::Dark { &DARK } else { &LIGHT }
 }
@@ -56,6 +71,11 @@ const HEADING: &str = "inter-heading";
 
 pub fn heading() -> FontId {
     FontId::new(22.0, FontFamily::Name(HEADING.into()))
+}
+
+/// The count at the top of the widget.
+pub fn count() -> FontId {
+    FontId::new(17.0, FontFamily::Name(HEADING.into()))
 }
 
 pub fn body(size: f32) -> FontId {

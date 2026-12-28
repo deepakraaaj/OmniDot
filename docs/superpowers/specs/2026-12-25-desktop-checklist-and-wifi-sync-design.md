@@ -57,21 +57,24 @@ phone, and the other way round. It must not create a cloud bill, and goals must 
 
 ```
 +-----------------------------+
-| Monday          (pin) (x)   |   pin and x show on hover only
-| 28 December, 2 left         |
+| 2 of 4 today    (+)(pin)(x) |   +, pin and x show on hover only
+| Halfway full. You showed up |
 |                             |
-| (v) Walk                    |   done: teal tick, faded text
-| (v) Read 20 pages           |
-| ( ) Drink water             |
-| ( ) Sleep by 11             |
+| (v) Walk             (note) |   done: tick in the goal's colour, struck through
+| (v) Read 20 pages    (note) |
+| ( ) Drink water      (note) |
+| ( ) Sleep by 11      (note) |
 +-----------------------------+
 ```
 
-- Frameless, 320 wide, 20 corner radius, hairline border, soft shadow. Follows the system's light or dark mode.
-- Dark: background #15181A, text #EEF0F0, muted #949B9E, tick #1FC7B2. Light: #FBFBFA, #191C1D, #636B6E, #0B7A6C.
-- Inter: day 22 semibold, date line 13, goals 15. Rows are 44 high with a 20 wide round tick.
-- One teal for every tick; goal colours are not shown. No day shape. Vector icons, no emoji.
-- Done goals fade to the muted colour. A tick draws itself in over 0.24 s with no bounce.
+- Looks like the phone's checklist widget without the day shape (owner, 2026-12-28): the same count and line, each goal's
+  own colour, and a note icon on every row, in the goal's colour when there is a note today. The note icon opens today's
+  note, ready to type. Clicking the header opens the goals.
+- Frameless, 320 wide, 20 corner radius, soft shadow. Always dark, like the phone's: #161412 at 94%, text #F1ECE6.
+- The goals window follows the system's light or dark mode. Dark: background #15181A, text #EEF0F0, muted #949B9E, tick #1FC7B2. Light: #FBFBFA, #191C1D, #636B6E, #0B7A6C.
+- Inter: count 17 semibold, line 13, goals 15. Rows are 44 high with a 20 wide round tick.
+- Teal ticks in the goals window only. No day shape. Vector icons, no emoji.
+- Done goals fade and are struck through. A tick draws itself in over 0.24 s with no bounce.
 - Shows the same goals in the same order as the phone's checklist widget (`WidgetModel`).
 - Clicking a row ticks or unticks it. The list scrolls when it is long.
 - Behaves like a widget on a phone's home screen: always there, not an app to open (owner, 2026-12-28). It stays

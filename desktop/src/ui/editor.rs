@@ -315,7 +315,7 @@ pub fn tick_box(ui: &mut Ui, on: bool, text: &str) -> bool {
     response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, on, text));
     icons::paint_state(ui.painter(), &response, colors, 8);
     let t = ui.ctx().animate_bool_with_time(response.id, on, widget::TICK_SECONDS);
-    widget::paint_tick(ui.painter(), rect.left_center() + vec2(14.0, 0.0), t, colors);
+    widget::paint_tick(ui.painter(), rect.left_center() + vec2(14.0, 0.0), t, colors.ring, colors.accent, colors.on_accent);
     ui.painter().text(rect.left_center() + vec2(36.0, 0.0), Align2::LEFT_CENTER, text, theme::body(14.0), colors.text);
     response.on_hover_cursor(CursorIcon::PointingHand).clicked()
 }

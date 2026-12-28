@@ -47,13 +47,40 @@ pub fn empty_state(goals: &[Goal]) -> &'static str {
 pub struct Row {
     pub id: String,
     pub title: String,
+    pub color: i32,
     pub done: bool,
+    /// Has a note today.
+    pub has_note: bool,
 }
 
 /// Today's checklist: one row for each active goal, in goal order.
 pub fn widget_model(goals: &[Goal], today: NaiveDate) -> Vec<Row> {
-    let active = goals.iter().filter(|g| g.active_on(today));
-    active.map(|g| Row { id: g.id.clone(), title: g.title.clone(), done: g.check_ins.contains(&today) }).collect()
+    let active = goals.iter().enumerate().filter(|(_, g)| g.active_on(today));
+    let row = |(i, g): (usize, &Goal)| Row {
+        id: g.id.clone(),
+        title: g.title.clone(),
+        color: color_of(g, i),
+        done: g.check_ins.contains(&today),
+        has_note: g.day_notes.contains_key(&today),
+    };
+    active.map(row).collect()
+}
+
+/// "2 of 4 today".
+pub fn count(done: usize, of: usize) -> String {
+    if done >= of { "Full today".into() } else { format!("{done} of {of} today") }
+}
+
+/// The encouraging line under the count.
+pub fn line(done: usize, of: usize) -> &'static str {
+    match done {
+        _ if done >= of => "Every goal done today",
+        0 => "A fresh start. Tap a goal when it's done",
+        _ if of - done == 1 => "One more and you are full",
+        _ if done * 2 < of => "A start. It counts",
+        _ if done * 2 == of => "Halfway full. You showed up",
+        _ => "Past halfway. Keep going",
+    }
 }
 
 #[cfg(test)]
@@ -78,5 +105,29 @@ mod tests {
         let later = Goal { start: day("2026-10-13"), ..goal("b") };
         let rows = widget_model(&[Goal { archived: true, ..goal("a") }, later, done, goal("d")], today);
         assert_eq!(rows.iter().map(|r| (r.id.as_str(), r.done)).collect::<Vec<_>>(), [("c", true), ("d", false)]);
+    }
+
+    #[test]
+    fn row_has_the_goals_colour_and_whether_it_has_a_note_today() {
+        let today = day("2026-10-12");
+        let note = |date| Goal { day_notes: [(day(date), "Rainy".into())].into(), ..goal("b") };
+        let own = Goal { color: Some(7), ..note("2026-10-12") };
+        let rows = widget_model(&[Goal { archived: true, ..goal("a") }, own, note("2026-10-11")], today);
+        assert_eq!(rows.iter().map(|r| (r.color, r.has_note)).collect::<Vec<_>>(), [(7, true), (PALETTE[2], false)]);
+    }
+
+    /// The same examples as `VesselCopyTest.kt`.
+    #[test]
+    fn count_and_line_say_what_the_phone_says() {
+        for (done, of, expected_count, expected_line) in [
+            (0, 4, "0 of 4 today", "A fresh start. Tap a goal when it's done"),
+            (1, 5, "1 of 5 today", "A start. It counts"),
+            (2, 4, "2 of 4 today", "Halfway full. You showed up"),
+            (3, 5, "3 of 5 today", "Past halfway. Keep going"),
+            (3, 4, "3 of 4 today", "One more and you are full"),
+            (4, 4, "Full today", "Every goal done today"),
+        ] {
+            assert_eq!((count(done, of).as_str(), line(done, of)), (expected_count, expected_line));
+        }
     }
 }

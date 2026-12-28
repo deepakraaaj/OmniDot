@@ -88,6 +88,12 @@ impl App {
                 }
             }
             Action::NewGoal => self.open_goals(ctx, Page::Editor(Box::new(Draft::new(&store.goals(), today())))),
+            Action::Note(id) => {
+                if let Some(goal) = store.goals().iter().find(|g| g.id == id) {
+                    self.shared.goals_state.lock().unwrap().focus_note = true;
+                    self.open_goals(ctx, goals::open_days(goal, today(), today()));
+                }
+            }
             Action::OpenGoals => self.open_goals(ctx, Page::List),
             Action::OpenSettings => self.open_goals(ctx, Page::Settings),
             Action::StartAtLogin(on) => {
