@@ -1,5 +1,6 @@
 package com.omnidot.update
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -101,6 +103,7 @@ object Updates {
     private val now = MutableStateFlow(UpdateState())
     val state: StateFlow<UpdateState> = now
     private var checkedAt = 0L
+    private val question = MutableStateFlow<Intent?>(null)
 
     /** Quietly, when the app comes on screen. Offline it is asked again next time. */
     suspend fun look() {
@@ -161,6 +164,12 @@ object Updates {
         }
     }
 
+    /** Shows Android's question while the app is on screen: from the background it would be blocked, and never answered. */
+    suspend fun showQuestions(activity: Activity) = question.filterNotNull().collect {
+        question.value = null
+        activity.startActivity(it)
+    }
+
     private fun download(app: Context, version: String): File {
         val folder = File(app.cacheDir, "updates")
         val apk = File(folder, "OmniDot-v$version.apk")
@@ -213,8 +222,8 @@ object Updates {
                 when (result.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                     // The answer to the question comes here too.
                     PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                        val question = IntentCompat.getParcelableExtra(result, Intent.EXTRA_INTENT, Intent::class.java)
-                        if (question == null) answer.complete(false) else app.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        val asked = IntentCompat.getParcelableExtra(result, Intent.EXTRA_INTENT, Intent::class.java)
+                        if (asked == null) answer.complete(false) else question.value = asked
                     }
                     PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> answer.complete(true)
                     else -> answer.complete(false)
@@ -243,6 +252,7 @@ object Updates {
             }
             return answer.await()
         } finally {
+            question.value = null
             app.unregisterReceiver(receiver)
         }
     }

@@ -434,16 +434,30 @@ impl Inner {
             self.state.lock().unwrap().phone_is_newer = Some(version > VERSION);
             return link.send(&answer);
         }
+        if is_new {
+            // Checked again under the lock: two phones may have sent the same code at once.
+            let mut state = self.state.lock().unwrap();
+            let code = state.offered.take_if(|(code, _)| code.id == id).ok_or_else(refused)?;
+            let name = hello["name"].as_str().unwrap_or("Phone").chars().take(60).collect();
+            let phone = Phone { id, key, name, device: device.into(), last_sync: None, bluetooth: None };
+            let before = state.phone.replace(phone);
+            drop(state);
+            let saved = self.save_phone();
+            let mut state = self.state.lock().unwrap();
+            if saved.is_err() {
+                (state.phone, state.offered) = (before, Some(code));
+                return saved;
+            }
+            state.live.drain(..).for_each(|old| old.close());
+        } else if self.state.lock().unwrap().phone.as_ref().is_none_or(|p| p.device != device) {
+            return Err(refused());
+        }
+        // Before the link gets changes: the phone expects the greeting first.
+        link.send(&answer)?;
         {
             let mut state = self.state.lock().unwrap();
-            if is_new {
-                // Checked again under the lock: two phones may have sent the same code at once.
-                state.offered.take_if(|(code, _)| code.id == id).ok_or_else(refused)?;
-                let name = hello["name"].as_str().unwrap_or("Phone").chars().take(60).collect();
-                let phone = Phone { id, key, name, device: device.into(), last_sync: None, bluetooth: None };
-                state.phone = Some(phone);
-                state.live.drain(..).for_each(|old| old.close());
-            } else if state.phone.as_ref().is_none_or(|p| p.device != device) {
+            // Forgotten or replaced meanwhile.
+            if state.phone.as_ref().is_none_or(|p| p.id != id) {
                 return Err(refused());
             }
             state.phone_is_newer = None;
@@ -452,10 +466,7 @@ impl Inner {
             }
             state.live.push(link.clone());
         }
-        if is_new {
-            self.save_phone()?;
-        }
-        let result = link.send(&answer).and_then(|()| self.listen(&mut stream, &link, bluetooth.is_some()));
+        let result = self.listen(&mut stream, &link, bluetooth.is_some());
         self.state.lock().unwrap().live.retain(|l| !Arc::ptr_eq(l, &link));
         result
     }
@@ -658,6 +669,9 @@ mod tests {
         assert_eq!(answer.unwrap()["type"], "hello");
         let ids = |s: &SyncState| s.goals.iter().map(|g| g.id.clone()).collect::<Vec<_>>();
         assert_eq!(ids(&phone.sync(vec![goal("phone")])), ["phone", "computer"]);
+        // The answer comes just before the time is noted.
+        phone.send(json!({ "type": "ping" }));
+        phone.receive();
         assert_eq!(server.status().phone.as_deref(), Some("Pixel"));
         assert!(server.status().connected && server.status().last_sync.is_some());
 
@@ -675,6 +689,34 @@ mod tests {
         assert_eq!(phone.receive().unwrap()["type"], "forget");
         assert!(!dir.path().join("phone.json").exists());
         assert!(Phone::dial(&server, id, key).hello("d", 1).1.is_none());
+    }
+
+    #[test]
+    fn a_change_made_while_connecting_comes_after_the_greeting() {
+        let (_dir, server) = server(LIMITS);
+        let (id, key) = offer(&server);
+        // Pairing waits here for the disk.
+        let disk = server.inner.file.lock().unwrap();
+        let mut phone = Phone::dial(&server, id, key);
+        phone.send(json!({ "type": "hello", "v": 1, "name": "Pixel", "device": "d" }));
+        thread::sleep(Duration::from_millis(150));
+        server.inner.store.update(|_| vec![goal("new")]);
+        thread::sleep(Duration::from_millis(150));
+        drop(disk);
+        assert_eq!(phone.receive().unwrap()["type"], "hello");
+        assert_eq!(phone.sync(vec![]).goals, [goal("new")]);
+    }
+
+    #[test]
+    fn pairing_that_cannot_be_saved_leaves_nothing_behind() {
+        let (dir, server) = server(LIMITS);
+        let (id, key) = offer(&server);
+        // A folder in the way makes saving fail.
+        fs::create_dir_all(dir.path().join("phone.json/x")).unwrap();
+        assert!(Phone::dial(&server, id, key).hello("d", 1).1.is_none());
+        assert_eq!(server.status(), Status { listening: true, ..Default::default() });
+        fs::remove_dir_all(dir.path().join("phone.json")).unwrap();
+        assert!(Phone::dial(&server, id, key).hello("d", 1).1.is_some(), "the same code still works");
     }
 
     #[test]

@@ -83,8 +83,14 @@ pub fn record(before: &SyncState, after: Vec<Goal>, now: i64) -> SyncState {
     for mut goal in after {
         let mut stamps = before.stamps_of(&goal.id);
         let old = before.find(&goal.id);
-        let restored = next.trash.remove(&goal.id).is_some();
-        if restored || old.is_none_or(|old| details(old) != details(&goal)) {
+        let restored = next.trash.remove(&goal.id);
+        if let Some(kept) = &restored {
+            // The other device may have added to it since it was deleted.
+            goal.check_ins = kept.check_ins.clone();
+            goal.check_in_at = kept.check_in_at.clone();
+            goal.day_notes = kept.day_notes.clone();
+        }
+        if restored.is_some() || old.is_none_or(|old| details(old) != details(&goal)) {
             stamps.edited = now.max(stamps.edited + 1).max(stamps.deleted.unwrap_or(0) + 1);
         }
         let no_ticks = BTreeSet::new();
@@ -257,6 +263,18 @@ pub mod tests {
             files += 1;
         }
         assert!(files > 0);
+    }
+
+    #[test]
+    fn undoing_a_delete_keeps_what_arrived_meanwhile() {
+        let today = day("2026-10-12");
+        let start = state(vec![goal("a")]);
+        let deleted = record(&start, vec![], 50);
+        let ticked = goal::toggle(start.goals.clone(), "a", today, today, 40);
+        let phone = record(&start, goal::set_day_note(ticked, "a", today, "Hi", today), 40);
+        let restored = record(&merge(&phone, &deleted), start.goals.clone(), 60);
+        assert_eq!(restored.goals, phone.goals);
+        assert!(restored.stamps["a"].unticks.is_empty());
     }
 
     #[test]

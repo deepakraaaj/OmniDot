@@ -61,6 +61,15 @@ class ConnectionTest {
             .forEach { assertNull(it, PairCode.parse(it)) }
     }
 
+    @Test
+    fun `pairing again replaces a computer, but not another one with its name`() {
+        val old = computer.copy(name = "ubuntu", bluetooth = "0A:1B:2C:3D:4E:5F")
+        val again = old.copy(id = "again")
+        assertEquals(listOf(again), listOf(old).adding(again))
+        val other = again.copy(bluetooth = "0A:1B:2C:3D:4E:60")
+        assertEquals(listOf(old, other), listOf(old).adding(other))
+    }
+
     /** Goals held in memory. */
     private class Memory(var current: SyncState) : SyncedGoals {
         override suspend fun state() = current

@@ -16,6 +16,13 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
+ * Pairing a computer again must not leave a dead entry, so this replaces the one with the same name, unless Bluetooth
+ * shows that it is another computer.
+ */
+internal fun List<Computer>.adding(computer: Computer): List<Computer> =
+    filterNot { it.id == computer.id || (it.name == computer.name && it.bluetooth == computer.bluetooth) } + computer
+
+/**
  * The paired computers, encrypted with a key that never leaves Android Keystore, in a folder that Android leaves out
  * of backups. An unreadable file counts as no computers: pairing again is safe and quick.
  */
@@ -31,8 +38,7 @@ class ComputerStore private constructor(private val file: File) {
         state = MutableStateFlow(saved?.optJSONArray("computers")?.let(::read).orEmpty())
     }
 
-    /** Adds a computer, or replaces the one with the same name: pairing it again must not leave a dead entry. */
-    fun add(computer: Computer) = change { list -> list.filterNot { it.id == computer.id || it.name == computer.name } + computer }
+    fun add(computer: Computer) = change { it.adding(computer) }
 
     fun remove(id: String) = change { list -> list.filterNot { it.id == id } }
 
