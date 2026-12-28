@@ -126,21 +126,30 @@ fun ComputersCard(snackbar: SnackbarHostState) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
         if (!Nearby.allowed(context) && !ask { permission.launch(Manifest.permission.BLUETOOTH_CONNECT) }) return "Allow nearby devices for OmniDot in the phone's settings, then try again."
         if (Nearby.adapter(context)?.isEnabled != true && !ask { window.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) }) return "Turn on Bluetooth, then try again."
-        if (!Nearby.paired(context, address)) {
-            when (withContext(Dispatchers.IO) { syncClient(context).askToPair(computer) }) {
-                null -> return "Could not reach the computer. This first step needs both on the same Wi-Fi."
-                false -> return "Turn on Bluetooth on the computer, then try again."
-                true -> Unit
-            }
+        suspend fun askComputer(): String? = when (withContext(Dispatchers.IO) { syncClient(context).askToPair(computer) }) {
+            null -> "Could not reach the computer. This first step needs both on the same Wi-Fi."
+            false -> "Turn on Bluetooth on the computer, then try again."
+            true -> null
         }
+        suspend fun connects(): Boolean {
+            Nearby.turnOn(context, address)
+            return withTimeoutOrNull(20_000) { Nearby.connected.first { computer.id in it } } != null
+        }
+        val unfinished = "Bluetooth pairing was not finished. Try again, and accept it on both."
+        val wasPaired = Nearby.paired(context, address)
+        if (!wasPaired) askComputer()?.let { return it }
         if (!Nearby.chosen(context, address)) {
             val sender = Nearby.choose(activity, address) ?: return "The computer was not found. Bring the phone closer and try again."
             if (!ask { chooser.launch(IntentSenderRequest.Builder(sender).build()) }) return null
         }
-        if (!Nearby.paired(context, address) && !Nearby.pair(context, address)) return "Bluetooth pairing was not finished. Try again, and accept it on both."
-        Nearby.turnOn(context, address)
-        if (withTimeoutOrNull(25_000) { Nearby.connected.first { computer.id in it } } != null) return null
-        // Android cannot tell that the computer has dropped its half of an old pairing.
+        if (!wasPaired && !Nearby.pair(context, address)) return unfinished
+        if (connects()) return null
+        // Android cannot tell that the computer has dropped its half of an old pairing, so pair again.
+        if (wasPaired && Nearby.unpair(context, address)) {
+            askComputer()?.let { return it }
+            if (!Nearby.pair(context, address)) return unfinished
+            if (connects()) return null
+        }
         withContext(Dispatchers.IO) { Nearby.turnOff(context, computer) }
         return "Bluetooth did not connect. In the phone's Bluetooth settings, unpair ${computer.name}, then try again."
     }
