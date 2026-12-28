@@ -40,7 +40,8 @@ pub struct InstanceGuard {
     token: [u8; TOKEN],
 }
 
-fn private_file(path: &Path) -> io::Result<File> {
+/// Opens a file for writing that only this user can read. Existing content stays until overwritten.
+pub fn private_file(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(false);
     #[cfg(unix)]
@@ -127,6 +128,7 @@ mod linux {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use x11rb::{
         connection::Connection,
+        protocol::randr::ConnectionExt as _,
         protocol::xproto::{
             AtomEnum, ClientMessageEvent, ConfigureWindowAux, ConnectionExt as _, EventMask, PropMode,
             UnmapNotifyEvent, UNMAP_NOTIFY_EVENT,
@@ -145,6 +147,8 @@ mod linux {
             _NET_WM_STATE_STICKY,
             _NET_WM_STATE_SKIP_TASKBAR,
             _NET_WM_STATE_SKIP_PAGER,
+            _NET_WM_WINDOW_TYPE,
+            _NET_WM_WINDOW_TYPE_DOCK,
         }
     }
 
@@ -152,6 +156,8 @@ mod linux {
         layer: Layer,
         /// Where the window was when it was hidden; `None` while it is showing.
         hidden_at: Option<(i32, i32)>,
+        /// From the window's corner to the pointer, while dragging.
+        grip: (i32, i32),
     }
 
     /// The app's window, reached directly through X11 because egui does not wake a hidden window.
@@ -180,9 +186,14 @@ mod linux {
             let (conn, screen) = x11rb::connect(None)?;
             let root = conn.setup().roots[screen].root;
             let atoms = Atoms::new(&conn)?.reply()?;
-            let state = Mutex::new(State { layer: Layer::Desktop, hidden_at: None });
+            let state = Mutex::new(State { layer: Layer::Desktop, hidden_at: None, grip: (0, 0) });
             let window = Self { inner: Arc::new(Inner { conn, root, id, atoms, state }) };
-            window.inner.write_states(Layer::Desktop)?;
+            // GNOME hides everything except docks when it shows the desktop. A dock kept below acts as a widget.
+            let dock = [atoms._NET_WM_WINDOW_TYPE_DOCK];
+            let inner = &window.inner;
+            inner.conn.change_property32(PropMode::REPLACE, id, atoms._NET_WM_WINDOW_TYPE, AtomEnum::ATOM, &dock)?;
+            inner.write_states(Layer::Desktop)?;
+            inner.move_to_corner()?;
             Ok(window)
         }
 
@@ -196,6 +207,14 @@ mod linux {
 
         pub fn layer(&self) -> Layer {
             self.inner.state.lock().unwrap().layer
+        }
+
+        /// Follows the pointer; `start` is true on the first frame of a drag. GNOME does not move docks itself.
+        pub fn drag(&self, ctx: &egui::Context, start: bool) {
+            let mut state = self.inner.state.lock().unwrap();
+            report(self.inner.follow_pointer(&mut state.grip, start));
+            // The pointer stays still relative to the window, so nothing else would ask for the next frame.
+            ctx.request_repaint();
         }
 
         pub fn hide(&self, _ctx: &egui::Context) {
@@ -250,8 +269,39 @@ mod linux {
             Ok(())
         }
 
-        fn withdraw(&self) -> Result<(i32, i32)> {
+        fn position(&self) -> Result<(i32, i32)> {
             let at = self.conn.translate_coordinates(self.id, self.root, 0, 0)?.reply()?;
+            Ok((at.dst_x.into(), at.dst_y.into()))
+        }
+
+        fn move_to(&self, (x, y): (i32, i32)) -> Result<()> {
+            self.conn.configure_window(self.id, &ConfigureWindowAux::new().x(x).y(y))?;
+            self.conn.flush()?;
+            Ok(())
+        }
+
+        fn follow_pointer(&self, grip: &mut (i32, i32), start: bool) -> Result<()> {
+            let pointer = self.conn.query_pointer(self.root)?.reply()?;
+            let (x, y) = (i32::from(pointer.root_x), i32::from(pointer.root_y));
+            if start {
+                let at = self.position()?;
+                *grip = (x - at.0, y - at.1);
+            }
+            self.move_to((x - grip.0, y - grip.1))
+        }
+
+        /// The top right of the main screen, clear of the top bar.
+        fn move_to_corner(&self) -> Result<()> {
+            let width = i32::from(self.conn.get_geometry(self.id)?.reply()?.width);
+            let monitors = self.conn.randr_get_monitors(self.root, true)?.reply()?.monitors;
+            match monitors.iter().find(|m| m.primary).or(monitors.first()) {
+                Some(m) => self.move_to((i32::from(m.x) + i32::from(m.width) - width, i32::from(m.y) + 32)),
+                None => Ok(()),
+            }
+        }
+
+        fn withdraw(&self) -> Result<(i32, i32)> {
+            let at = self.position()?;
             self.conn.unmap_window(self.id)?;
             // ICCCM 4.1.4: tells the window manager this is a withdrawal, not a minimise.
             let event = UnmapNotifyEvent {
@@ -264,14 +314,13 @@ mod linux {
             let mask = EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY;
             self.conn.send_event(false, self.root, mask, event)?;
             self.conn.flush()?;
-            Ok((at.dst_x.into(), at.dst_y.into()))
+            Ok(at)
         }
 
-        fn map(&self, layer: Layer, (x, y): (i32, i32)) -> Result<()> {
+        fn map(&self, layer: Layer, position: (i32, i32)) -> Result<()> {
             self.write_states(layer)?;
             self.conn.map_window(self.id)?;
-            self.conn.configure_window(self.id, &ConfigureWindowAux::new().x(x).y(y))?;
-            self.conn.flush()?;
+            self.move_to(position)?;
             self.send_states(layer)
         }
     }
@@ -317,6 +366,12 @@ mod other {
                 Layer::Desktop => WindowLevel::AlwaysOnBottom,
                 Layer::Pinned => WindowLevel::AlwaysOnTop,
             }));
+        }
+
+        pub fn drag(&self, ctx: &egui::Context, start: bool) {
+            if start {
+                ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+            }
         }
 
         pub fn hide(&self, ctx: &egui::Context) {
