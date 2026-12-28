@@ -43,6 +43,8 @@ struct Undo {
 
 pub struct GoalsState {
     pub page: Page,
+    /// Put the cursor in the day's note once it is on screen.
+    pub focus_note: bool,
     undo: Option<Undo>,
     problem: Option<String>,
     /// The pairing code on screen.
@@ -58,7 +60,7 @@ struct Code {
 
 impl Default for GoalsState {
     fn default() -> Self {
-        Self { page: Page::List, undo: None, problem: None, code: None }
+        Self { page: Page::List, focus_note: false, undo: None, problem: None, code: None }
     }
 }
 
@@ -214,7 +216,7 @@ fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, tod
     tick.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, allowed, done, &goal.title));
     let t = ui.ctx().animate_bool_with_time_and_easing(tick.id, done, widget::TICK_SECONDS, egui::emath::easing::cubic_out);
     if allowed {
-        widget::paint_tick(ui.painter(), tick_rect.center(), t, colors);
+        widget::paint_tick(ui.painter(), tick_rect.center(), t, colors.ring, colors.accent, colors.on_accent);
     }
 
     let text_width = rect.width() - 46.0 - 84.0;
@@ -246,7 +248,7 @@ fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, tod
     }
 }
 
-fn open_days(goal: &Goal, month: NaiveDate, day: NaiveDate) -> Page {
+pub fn open_days(goal: &Goal, month: NaiveDate, day: NaiveDate) -> Page {
     Page::Days { id: goal.id.clone(), month, day, note: goal.day_notes.get(&day).cloned().unwrap_or_default() }
 }
 
@@ -294,7 +296,11 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
         }
         let hint = RichText::new("A note for this day").color(colors.muted);
         let field = TextEdit::multiline(&mut note).id_salt(day).hint_text(hint).margin(vec2(12.0, 10.0)).desired_rows(2);
-        if ui.add(field.desired_width(f32::INFINITY)).changed() {
+        let field = ui.add(field.desired_width(f32::INFINITY));
+        if std::mem::take(&mut state.focus_note) {
+            field.request_focus();
+        }
+        if field.changed() {
             note.truncate(goal::take_utf16(&note, goal::DAY_NOTE_MAX).len());
             store.update(|list| goal::set_day_note(list, &id, day, &note, today));
         }
@@ -518,5 +524,19 @@ mod tests {
         state.page = Page::Settings;
         frame(&ctx, &mut state, &store, 8.0, None);
         assert!(matches!(state.page, Page::Settings));
+    }
+
+    #[test]
+    fn a_note_opened_from_the_widget_can_be_typed_at_once() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, true);
+        let (_dir, store) = store(vec![goal("a")]);
+        let today = day(TODAY);
+        let mut state = GoalsState { page: open_days(&goal("a"), today, today), focus_note: true, ..Default::default() };
+        frame(&ctx, &mut state, &store, 0.0, None);
+        let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 680.0)));
+        let input = egui::RawInput { events: vec![egui::Event::Text("Rainy".into())], screen_rect, ..Default::default() };
+        let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, today));
+        assert_eq!(store.goals()[0].day_notes[&today], "Rainy");
     }
 }

@@ -8,21 +8,23 @@ use eframe::egui::{
     epaint::Shadow,
     lerp, pos2,
     text::{LayoutJob, TextWrapping},
-    vec2, Align2, Color32, CornerRadius, CursorIcon, Galley, Id, Painter, Pos2, Rect, ScrollArea, Sense, Shape, Stroke, StrokeKind, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType,
+    vec2, Align2, Color32, CornerRadius, CursorIcon, Galley, Id, Painter, Pos2, Rect, ScrollArea, Sense, Shape, Stroke, Ui, UiBuilder, Vec2, WidgetInfo, WidgetType,
 };
 
 use super::{
     icons,
     theme::{self, Palette},
 };
-use crate::copy::Row;
+use crate::copy::{self, Row};
 
 const CARD_WIDTH: f32 = 320.0;
 /// Room around the card for its shadow.
 pub const MARGIN: f32 = 32.0;
-const HEADER: f32 = 89.0;
+const HEADER: f32 = 68.0;
 const ROW: f32 = 44.0;
-const BOTTOM: f32 = 14.0;
+const BOTTOM: f32 = 12.0;
+/// From the card's edge to its text and ticks.
+const PADDING: f32 = 18.0;
 /// More rows than this scroll.
 const MAX_ROWS: usize = 12;
 /// The question about starting at login.
@@ -32,6 +34,8 @@ pub const TICK_SECONDS: f32 = 0.24;
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Toggle { id: String, date: NaiveDate },
+    /// Open today's note on this goal.
+    Note(String),
     NewGoal,
     OpenGoals,
     OpenSettings,
@@ -71,15 +75,6 @@ pub fn clamp_position(position: Pos2, size: Vec2, margin: f32, screens: &[Rect])
     card.min.clamp(screen.min, last) - Vec2::splat(margin)
 }
 
-fn subtitle(today: NaiveDate, rows: &[Row]) -> String {
-    let date = today.format("%-d %B");
-    match rows.iter().filter(|r| !r.done).count() {
-        _ if rows.is_empty() => date.to_string(),
-        0 => format!("{date}, all done"),
-        left => format!("{date}, {left} left"),
-    }
-}
-
 /// The first `t` (0 to 1) of a line through `points`, measured by length.
 fn partial_line(points: &[Pos2], t: f32) -> Vec<Pos2> {
     let total: f32 = points.windows(2).map(|p| p[0].distance(p[1])).sum();
@@ -98,9 +93,9 @@ fn partial_line(points: &[Pos2], t: f32) -> Vec<Pos2> {
 }
 
 pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
-    let View { rows, today, pinned, reduced_motion, .. } = *view;
+    let View { rows, pinned, reduced_motion, .. } = *view;
     let mut actions = Vec::new();
-    let colors = theme::palette(ui.ctx());
+    let colors = &theme::WIDGET;
     let card = ui.max_rect().shrink(MARGIN);
     let radius = CornerRadius::same(20);
 
@@ -116,11 +111,28 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
     let painter = ui.painter().clone();
     let shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: colors.shadow };
     painter.add(shadow.as_shape(card, radius));
-    painter.rect(card, radius, colors.background, Stroke::new(1.0, colors.line), StrokeKind::Inside);
+    painter.rect_filled(card, radius, colors.background);
 
-    let text = card.min + vec2(24.0, 24.0);
-    painter.text(text, Align2::LEFT_TOP, today.format("%A"), theme::heading(), colors.text);
-    painter.text(text + vec2(0.0, 31.0), Align2::LEFT_TOP, subtitle(today, rows), theme::body(13.0), colors.muted);
+    let bottom = card.bottom() - BOTTOM - if view.ask_login { QUESTION } else { 0.0 };
+    if rows.is_empty() {
+        let area = Rect::from_min_max(card.min + Vec2::splat(BOTTOM), pos2(card.right() - BOTTOM, bottom));
+        let response = ui.interact(area, Id::new("empty"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, view.empty));
+        icons::paint_state(&painter, &response, colors, 11);
+        painter.text(area.center(), Align2::CENTER_CENTER, view.empty, theme::body(15.0), colors.text);
+        if response.clicked() {
+            actions.push(Action::NewGoal);
+        }
+    } else {
+        let done = rows.iter().filter(|r| r.done).count();
+        let text = card.min + vec2(PADDING, 16.0);
+        painter.text(text, Align2::LEFT_TOP, copy::count(done, rows.len()), theme::count(), colors.text);
+        painter.text(text + vec2(0.0, 25.0), Align2::LEFT_TOP, copy::line(done, rows.len()), theme::body(13.0), colors.muted);
+        let header = card.with_max_y(card.top() + HEADER);
+        if handle.clicked() && handle.interact_pointer_pos().is_some_and(|p| header.contains(p)) {
+            actions.push(Action::OpenGoals);
+        }
+    }
 
     let buttons = [
         (92.0, icons::PLUS, "New goal", false, Action::NewGoal),
@@ -128,7 +140,7 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
         (32.0, icons::CLOSE, "Hide", false, Action::Hide),
     ]
     .map(|(x, icon, name, on, action)| {
-        let rect = Rect::from_center_size(pos2(card.right() - x, card.top() + 34.0), Vec2::splat(28.0));
+        let rect = Rect::from_center_size(pos2(card.right() - x, card.top() + 26.0), Vec2::splat(28.0));
         let response = ui.interact(rect, Id::new(name), Sense::click());
         response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, name));
         (response, icon, on, action)
@@ -144,17 +156,7 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
         }
     }
 
-    let bottom = card.bottom() - BOTTOM - if view.ask_login { QUESTION } else { 0.0 };
-    let area = Rect::from_min_max(pos2(card.left() + 12.0, card.top() + HEADER), pos2(card.right() - 12.0, bottom));
-    if rows.is_empty() {
-        let response = ui.interact(area, Id::new("empty"), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
-        response.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, view.empty));
-        icons::paint_state(&painter, &response, colors, 11);
-        painter.text(area.left_center() + vec2(12.0, 0.0), Align2::LEFT_CENTER, view.empty, theme::body(15.0), colors.muted);
-        if response.clicked() {
-            actions.push(Action::NewGoal);
-        }
-    }
+    let area = Rect::from_min_max(pos2(card.left() + 8.0, card.top() + HEADER), pos2(card.right() - 8.0, bottom));
     let wheel_only = ScrollSource { drag: DragScroll::Never, ..ScrollSource::ALL };
     ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -171,8 +173,8 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
 
     if view.ask_login {
         let y = bottom + QUESTION / 2.0 + 4.0;
-        painter.hline(card.x_range().shrink(24.0), bottom + 6.0, Stroke::new(1.0, colors.line));
-        painter.text(pos2(card.left() + 24.0, y), Align2::LEFT_CENTER, "Start when you log in?", theme::body(13.0), colors.muted);
+        painter.hline(card.x_range().shrink(PADDING), bottom + 6.0, Stroke::new(1.0, colors.line));
+        painter.text(pos2(card.left() + PADDING, y), Align2::LEFT_CENTER, "Start when you log in?", theme::body(13.0), colors.muted);
         for (x, name, yes) in [(92.0, "No", false), (44.0, "Yes", true)] {
             let rect = Rect::from_center_size(pos2(card.right() - x, y), vec2(44.0, 30.0));
             let response = ui.interact(rect, Id::new(("login", yes)), Sense::click());
@@ -195,7 +197,7 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
         }
         if let Some(synced) = &view.synced {
             ui.add_space(4.0);
-            ui.label(egui::RichText::new(synced).size(12.0).color(colors.muted));
+            ui.label(egui::RichText::new(synced).size(12.0).color(theme::palette(ui.ctx()).muted));
         }
     });
     actions
@@ -207,14 +209,33 @@ fn show_row(ui: &mut Ui, rect: Rect, row: &Row, view: &View, colors: &Palette) -
     if response.gained_focus() {
         response.scroll_to_me(None);
     }
+    let name = if row.has_note { format!("Edit today's note on {}", row.title) } else { format!("Add a note to {}", row.title) };
+    let note_rect = Rect::from_center_size(pos2(rect.right() - 20.0, rect.center().y), vec2(36.0, 36.0));
+    let note = ui.interact(note_rect, Id::new(("note", &row.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+    note.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &name));
+    if note.gained_focus() {
+        note.scroll_to_me(None);
+    }
     let seconds = if view.reduced_motion { 0.0 } else { TICK_SECONDS };
     let t = ui.ctx().animate_bool_with_time_and_easing(response.id, row.done, seconds, cubic_out);
     if ui.is_rect_visible(rect) {
         icons::paint_state(ui.painter(), &response, colors, 11);
-        paint_tick(ui.painter(), pos2(rect.left() + 22.0, rect.center().y), t, colors);
-        let title = one_line(ui.painter(), &row.title, 15.0, colors.text.lerp_to_gamma(colors.muted, t), rect.width() - 58.0);
-        let at = pos2(rect.left() + 46.0, rect.center().y - title.size().y / 2.0);
+        let [_, r, g, b] = row.color.to_be_bytes();
+        let color = Color32::from_rgb(r, g, b);
+        paint_tick(ui.painter(), pos2(rect.left() + 20.0, rect.center().y), t, color, color, colors.on_accent);
+        let title = one_line(ui.painter(), &row.title, 15.0, colors.text.lerp_to_gamma(theme::WIDGET_DONE, t), rect.width() - 82.0);
+        let at = pos2(rect.left() + 41.0, rect.center().y - title.size().y / 2.0);
+        let struck = at.x..=at.x + title.size().x * t;
         ui.painter().galley(at, title, colors.text);
+        if t > 0.0 {
+            ui.painter().hline(struck, rect.center().y + 1.0, Stroke::new(1.0, theme::WIDGET_DONE));
+        }
+        icons::paint_state(ui.painter(), &note, colors, 8);
+        let ink = if row.has_note { color } else if note.hovered() { colors.text } else { colors.ring };
+        icons::paint_lines(ui.painter(), &note, ink, icons::NOTE);
+    }
+    if note.clicked() {
+        return Some(Action::Note(row.id.clone()));
     }
     response.clicked().then(|| Action::Toggle { id: row.id.clone(), date: view.today })
 }
@@ -227,12 +248,12 @@ pub fn one_line(painter: &Painter, text: &str, size: f32, color: Color32, width:
 }
 
 /// The round tick, `t` of the way (0 to 1) to being done.
-pub fn paint_tick(painter: &Painter, center: Pos2, t: f32, colors: &Palette) {
+pub fn paint_tick(painter: &Painter, center: Pos2, t: f32, ring: Color32, fill: Color32, check_color: Color32) {
     let mix = |a: Color32, b: Color32| a.lerp_to_gamma(b, t);
-    painter.circle(center, 9.5, mix(Color32::TRANSPARENT, colors.accent), Stroke::new(1.5, mix(colors.ring, colors.accent)));
+    painter.circle(center, 9.5, mix(Color32::TRANSPARENT, fill), Stroke::new(1.8, mix(ring, fill)));
     if t > 0.0 {
-        let check = [vec2(-3.4, 0.3), vec2(-1.1, 2.6), vec2(3.4, -2.4)].map(|v| center + v);
-        painter.add(Shape::line(partial_line(&check, t), Stroke::new(lerp(1.0..=1.9, t), colors.on_accent)));
+        let check = [vec2(-4.1, 0.3), vec2(-1.4, 3.0), vec2(4.1, -2.8)].map(|v| center + v);
+        painter.add(Shape::line(partial_line(&check, t), Stroke::new(lerp(1.0..=2.1, t), check_color)));
     }
 }
 
@@ -241,14 +262,7 @@ mod tests {
     use super::*;
 
     fn rows(done: &[bool]) -> Vec<Row> {
-        done.iter().enumerate().map(|(i, &done)| Row { id: i.to_string(), title: "x".into(), done }).collect()
-    }
-
-    #[test]
-    fn subtitle_counts_what_is_left() {
-        let day = NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
-        assert_eq!(subtitle(day, &rows(&[true, false, false])), "28 December, 2 left");
-        assert_eq!(subtitle(day, &rows(&[true])), "28 December, all done");
+        done.iter().enumerate().map(|(i, &done)| Row { id: i.to_string(), title: "x".into(), color: 0, done, has_note: false }).collect()
     }
 
     #[test]
@@ -329,11 +343,12 @@ mod tests {
     fn clicks_land_on_what_is_under_the_pointer() {
         let mut h = Harness::new(rows(&[true, false, false]));
         let click = |h: &Harness, p| h.press(p, p);
-        assert_eq!(click(&h, at(290.0, HEADER + 1.5 * ROW)), [Action::Toggle { id: "1".into(), date: DAY_1 }]);
-        assert_eq!(click(&h, at(228.0, 34.0)), [Action::NewGoal]);
-        assert_eq!(click(&h, at(258.0, 34.0)), [Action::Pin(true)]);
-        assert_eq!(click(&h, at(288.0, 34.0)), [Action::Hide]);
-        assert_eq!(click(&h, at(60.0, 40.0)), []);
+        assert_eq!(click(&h, at(260.0, HEADER + 1.5 * ROW)), [Action::Toggle { id: "1".into(), date: DAY_1 }]);
+        assert_eq!(click(&h, at(292.0, HEADER + 1.5 * ROW)), [Action::Note("1".into())]);
+        assert_eq!(click(&h, at(228.0, 26.0)), [Action::NewGoal]);
+        assert_eq!(click(&h, at(258.0, 26.0)), [Action::Pin(true)]);
+        assert_eq!(click(&h, at(288.0, 26.0)), [Action::Hide]);
+        assert_eq!(click(&h, at(60.0, 40.0)), [Action::OpenGoals]);
         h.ask_login = true;
         h.frame(vec![]);
         let y = HEADER + 3.0 * ROW + 32.0;
