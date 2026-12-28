@@ -50,8 +50,10 @@ import com.omnidot.ui.components.RaisedOutlineButton
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val UNREACHABLE = "Could not reach the computer. Check that both are on the same Wi-Fi, that it is not a guest or " +
     "office network, and that the computer's firewall allows port 47816."
@@ -137,7 +139,10 @@ fun ComputersCard(snackbar: SnackbarHostState) {
         }
         if (!Nearby.paired(context, address) && !Nearby.pair(context, address)) return "Bluetooth pairing was not finished. Try again, and accept it on both."
         Nearby.turnOn(context, address)
-        return null
+        if (withTimeoutOrNull(25_000) { Nearby.connected.first { computer.id in it } } != null) return null
+        // Android cannot tell that the computer has dropped its half of an old pairing.
+        withContext(Dispatchers.IO) { Nearby.turnOff(context, computer) }
+        return "Bluetooth did not connect. In the phone's Bluetooth settings, unpair ${computer.name}, then try again."
     }
 
     fun switchNearby(computer: Computer, address: String, on: Boolean) {
