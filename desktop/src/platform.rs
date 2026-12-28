@@ -415,6 +415,8 @@ mod linux {
             };
         }
         let program = program.to_str().ok_or(io::ErrorKind::InvalidInput)?;
+        // Linux adds this to the path when an update replaced the program while it was running.
+        let program = program.strip_suffix(" (deleted)").unwrap_or(program);
         // Desktop Entry Specification: quote the program, escape these inside quotes, then escape backslashes again.
         let mut quoted = String::new();
         for c in program.chars() {
@@ -431,6 +433,14 @@ mod linux {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn autostart_works_after_an_update_replaced_the_running_program() {
+            let dir = tempfile::tempdir().unwrap();
+            let file = dir.path().join("omnidot.desktop");
+            write_autostart(&file, Path::new("/home/me/omnidot (deleted)"), true).unwrap();
+            assert!(fs::read_to_string(&file).unwrap().contains("Exec=\"/home/me/omnidot\"\n"));
+        }
 
         #[test]
         fn autostart_handles_spaces_and_is_removed_again() {
