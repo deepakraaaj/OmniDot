@@ -248,14 +248,15 @@ pub struct Day {
     pub dot: bool,
 }
 
-/// One month, Monday first, with arrows. Returns the day that was clicked.
+/// One month across the full width, Monday first, with arrows. Returns the day that was clicked.
 pub fn calendar(ui: &mut Ui, month: &mut NaiveDate, state: impl Fn(NaiveDate) -> Day) -> Option<NaiveDate> {
     const CELL: f32 = 40.0;
     let colors = theme::palette(ui.ctx());
+    let column_width = ui.available_width() / 7.0;
     let first = month.with_day(1).expect("every month has a first day");
     ui.horizontal(|ui| {
         let previous = icon_button(ui, icons::BACK, "Previous month").clicked();
-        let width = 7.0 * CELL - 2.0 * (32.0 + ui.spacing().item_spacing.x);
+        let width = 7.0 * column_width - 2.0 * (32.0 + ui.spacing().item_spacing.x);
         let (rect, _) = ui.allocate_exact_size(vec2(width, 32.0), Sense::hover());
         ui.painter().text(rect.center(), Align2::CENTER_CENTER, first.format("%B %Y"), theme::body(14.0), colors.text);
         let next = icon_button(ui, icons::NEXT, "Next month").clicked();
@@ -267,15 +268,15 @@ pub fn calendar(ui: &mut Ui, month: &mut NaiveDate, state: impl Fn(NaiveDate) ->
     });
     let offset = first.weekday().num_days_from_monday();
     let days = (first + Months::new(1) - first).num_days() as u32;
-    let (grid, _) = ui.allocate_exact_size(vec2(7.0 * CELL, 24.0 + (offset + days).div_ceil(7) as f32 * CELL), Sense::hover());
+    let (grid, _) = ui.allocate_exact_size(vec2(7.0 * column_width, 24.0 + (offset + days).div_ceil(7) as f32 * CELL), Sense::hover());
     for (i, name) in ["M", "T", "W", "T", "F", "S", "S"].into_iter().enumerate() {
-        let at = grid.min + vec2((i as f32 + 0.5) * CELL, 12.0);
+        let at = grid.min + vec2((i as f32 + 0.5) * column_width, 12.0);
         ui.painter().text(at, Align2::CENTER_CENTER, name, theme::body(12.0), colors.muted);
     }
     let mut clicked = None;
     for n in 0..days {
         let (column, row) = ((offset + n) % 7, (offset + n) / 7);
-        let center = grid.min + vec2((column as f32 + 0.5) * CELL, 24.0 + (row as f32 + 0.5) * CELL);
+        let center = grid.min + vec2((column as f32 + 0.5) * column_width, 24.0 + (row as f32 + 0.5) * CELL);
         let date = first + Days::new(n.into());
         let day = state(date);
         let sense = if day.enabled { Sense::click() } else { Sense::hover() };
