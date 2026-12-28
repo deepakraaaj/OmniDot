@@ -2,7 +2,8 @@ package com.omnidot.sync
 
 import java.io.DataInputStream
 import java.io.IOException
-import java.net.Socket
+import java.io.InputStream
+import java.io.OutputStream
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -40,16 +41,19 @@ object Frames {
 }
 
 /** One open connection to a computer. Calls block; use them on [kotlinx.coroutines.Dispatchers.IO]. */
-class Link(private val socket: Socket, private val computer: Computer) : AutoCloseable {
-    private val input = DataInputStream(socket.getInputStream().buffered())
+class Link(input: InputStream, private val output: OutputStream, computer: Computer) {
+    private val input = DataInputStream(input.buffered())
     private val id = computer.idBytes()
     private val key = computer.keyBytes()
+
+    /** The computer wants to know which changes have arrived. */
+    var confirms = false
 
     @Synchronized
     fun send(message: JSONObject) {
         val body = Frames.seal(key, id, Frames.TO_COMPUTER, message.toString().toByteArray())
         val length = byteArrayOf((body.size shr 24).toByte(), (body.size shr 16).toByte(), (body.size shr 8).toByte(), body.size.toByte())
-        socket.getOutputStream().write(length + body)
+        output.write(length + body)
     }
 
     fun send(state: SyncState) = send(JSONObject().put("type", "state").put("state", SyncCodec.toJson(state)))
@@ -64,8 +68,6 @@ class Link(private val socket: Socket, private val computer: Computer) : AutoClo
             throw IOException(e)
         }
     }
-
-    override fun close() = socket.close()
 
     private companion object {
         const val MAX_FRAME = 4 shl 20

@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -36,6 +38,27 @@ sealed interface SyncResult {
     data object Forgotten : SyncResult
 }
 
+/** A way to a computer. [close] may be called at any time, from any thread, and ends every waiting call. */
+interface Wire {
+    fun connect()
+    val input: InputStream
+    val output: OutputStream
+    fun close()
+}
+
+private class NetworkWire(private val address: InetSocketAddress) : Wire {
+    private val socket = Socket()
+    override fun connect() {
+        socket.tcpNoDelay = true
+        socket.connect(address, 2_500)
+        // Longer than the time between two pings.
+        socket.soTimeout = 40_000
+    }
+    override val input: InputStream get() = socket.getInputStream()
+    override val output: OutputStream get() = socket.getOutputStream()
+    override fun close() = socket.close()
+}
+
 class SyncClient(
     private val goals: SyncedGoals,
     private val device: String,
@@ -48,17 +71,18 @@ class SyncClient(
 
     /**
      * Connects and stays connected: sends each of [changes] at once and takes in what the computer sends. Returns when
-     * the connection ends; [onSynced] runs after every exchange.
+     * the connection ends; [onSynced] runs after every exchange. Uses the network unless given another [wire], which must
+     * notice by itself when the computer is gone.
      */
-    suspend fun stay(computer: Computer, changes: Flow<Unit>, onSynced: (Computer) -> Unit): SyncResult =
-        connected(computer) { link, current ->
+    suspend fun stay(computer: Computer, changes: Flow<Unit>, wire: Wire? = null, onSynced: (Computer) -> Unit): SyncResult =
+        connected(computer, wire) { link, current ->
             coroutineScope {
                 // Listening before the first exchange, so a change made during it is sent as well.
                 val sender = launch(start = CoroutineStart.UNDISPATCHED) { changes.collect { trySend { link.send(goals.state()) } } }
                 val result = exchange(link, current)
                 if (result !is SyncResult.Synced) return@coroutineScope result.also { sender.cancel() }
                 onSynced(result.computer)
-                val pinger = launch { while (true) { delay(PING_MS); trySend { link.send(JSONObject().put("type", "ping")) } } }
+                val pinger = launch { while (wire == null) { delay(PING_MS); trySend { link.send(JSONObject().put("type", "ping")) } } }
                 try {
                     while (true) {
                         val message = link.receive()
@@ -77,6 +101,17 @@ class SyncClient(
                 }
             }
         }
+
+    /** Asks the computer to allow pairing over Bluetooth: false when its Bluetooth is off, null when it was not reached. */
+    suspend fun askToPair(computer: Computer): Boolean? {
+        var ready: Boolean? = null
+        connected(computer) { link, current ->
+            link.send(JSONObject().put("type", "bluetooth"))
+            while (ready == null) link.receive().let { if (it.optString("type") == "bluetooth") ready = it.optBoolean("ready") }
+            SyncResult.Synced(current)
+        }
+        return ready
+    }
 
     /** Tells the computer that this phone is leaving. Not reaching it is fine. */
     suspend fun forget(computer: Computer) {
@@ -102,6 +137,7 @@ class SyncClient(
         val theirs = message.optJSONObject("state")?.let(SyncCodec::fromJson) ?: throw IOException("Unreadable goals")
         val merged = goals.merge(theirs)
         if (merged != theirs) link.send(merged)
+        if (link.confirms) link.send(JSONObject().put("type", "got").put("n", message.optLong("n")))
     }
 
     /** A failed send closes nothing by itself: the reading side notices the broken connection. */
@@ -109,44 +145,56 @@ class SyncClient(
         try { send() } catch (_: IOException) { }
     }
 
-    private suspend fun connected(computer: Computer, use: suspend CoroutineScope.(Link, Computer) -> SyncResult): SyncResult =
-        withContext(Dispatchers.IO) {
+    private suspend fun connected(
+        computer: Computer,
+        wire: Wire? = null,
+        use: suspend CoroutineScope.(Link, Computer) -> SyncResult,
+    ): SyncResult = withContext(Dispatchers.IO) {
+        if (wire != null) return@withContext talk(wire, computer, use) ?: SyncResult.Unreachable
+        var refused = false
+        // The known addresses first; the network is searched only when none of them answers.
+        val known = computer.addresses.asSequence().map { InetSocketAddress(it, computer.port) }
+        for (address in known + generateSequence { search(computer) }.take(1)) {
+            val host = address.address.hostAddress.orEmpty()
+            val current = computer.copy(port = address.port, addresses = listOf(host) + (computer.addresses - host))
+            val result = talk(NetworkWire(address), current, use)
+            if (result == SyncResult.Refused) refused = true else if (result != null) return@withContext result
+        }
+        if (refused) SyncResult.Refused else SyncResult.Unreachable
+    }
+
+    /** One conversation from greeting to end; null when the connection could not be made or broke. */
+    private suspend fun talk(wire: Wire, computer: Computer, use: suspend CoroutineScope.(Link, Computer) -> SyncResult): SyncResult? =
+        coroutineScope {
+            // Reading blocks, so cancelling must close the connection.
+            val closer = launch { try { awaitCancellation() } finally { wire.close() } }
+            val limit = launch { delay(GREETING_MS); wire.close() }
             var refused = false
-            // The known addresses first; the network is searched only when none of them answers.
-            val known = computer.addresses.asSequence().map { InetSocketAddress(it, computer.port) }
-            for (address in known + generateSequence { search(computer) }.take(1)) {
+            try {
+                wire.connect()
+                val link = Link(wire.input, wire.output, computer)
+                link.send(JSONObject().put("type", "hello").put("v", VERSION).put("name", phoneName).put("device", device))
+                refused = true
+                val hello = link.receive()
+                refused = false
+                limit.cancel()
+                val version = hello.optInt("v")
+                if (version != VERSION) return@coroutineScope SyncResult.UpdateNeeded(onPhone = version > VERSION)
+                link.confirms = hello.optBoolean("confirm")
+                use(link, computer.copy(bluetooth = hello.optString("bluetooth").ifBlank { computer.bluetooth }))
+            } catch (_: IOException) {
                 ensureActive()
-                val socket = Socket()
-                // Reading blocks, so cancelling must close the socket.
-                val closer = launch { try { awaitCancellation() } finally { socket.close() } }
-                try {
-                    socket.tcpNoDelay = true
-                    socket.connect(address, CONNECT_MS)
-                    socket.soTimeout = SILENCE_MS
-                    val link = Link(socket, computer)
-                    link.send(JSONObject().put("type", "hello").put("v", VERSION).put("name", phoneName).put("device", device))
-                    refused = true
-                    val hello = link.receive()
-                    refused = false
-                    val version = hello.optInt("v")
-                    if (version != VERSION) return@withContext SyncResult.UpdateNeeded(onPhone = version > VERSION)
-                    val host = address.address.hostAddress.orEmpty()
-                    val current = computer.copy(port = address.port, addresses = listOf(host) + (computer.addresses - host))
-                    return@withContext use(link, current)
-                } catch (_: IOException) {
-                    ensureActive()
-                } finally {
-                    closer.cancel()
-                    socket.close()
-                }
+                if (refused) SyncResult.Refused else null
+            } finally {
+                limit.cancel()
+                closer.cancel()
+                wire.close()
             }
-            if (refused) SyncResult.Refused else SyncResult.Unreachable
         }
 
     companion object {
         const val VERSION = 1
-        private const val CONNECT_MS = 2_500
-        private const val SILENCE_MS = 40_000
+        private const val GREETING_MS = 30_000L
         private const val PING_MS = 15_000L
         private val PORTS = 47816..47825
 

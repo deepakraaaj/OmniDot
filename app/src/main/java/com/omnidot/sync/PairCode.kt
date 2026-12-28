@@ -13,6 +13,8 @@ data class Computer(
     val addresses: List<String>,
     val port: Int,
     val lastSync: Long? = null,
+    /** Its Bluetooth address, when it has one. */
+    val bluetooth: String? = null,
 ) {
     fun idBytes(): ByteArray = Base64.getUrlDecoder().decode(id)
     fun keyBytes(): ByteArray = Base64.getUrlDecoder().decode(key)

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bench;
+mod bluetooth;
 mod codec;
 mod copy;
 mod days;
@@ -49,6 +50,8 @@ struct App {
     size: egui::Vec2,
     bench: Option<Bench>,
     wheel: f32,
+    /// The Bluetooth pairing number the goals window was last opened for.
+    asked: Option<u32>,
 }
 
 fn now() -> i64 {
@@ -168,6 +171,13 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
         }
         let status = shared.net.get().map(Server::status);
+        let number = status.as_ref().and_then(|s| s.number);
+        if number != self.asked {
+            self.asked = number;
+            if number.is_some() {
+                self.open_goals(&ctx, Page::Settings);
+            }
+        }
         let view = View {
             rows: &rows,
             empty: goals::empty_text(&shared.store),
@@ -310,7 +320,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 command_ctx.request_repaint_of(ViewportId::ROOT);
             });
             let bench = bench.then(Bench::new);
-            Ok(Box::new(App { shared, window, frames: 0, size, bench, wheel: 0.0 }))
+            Ok(Box::new(App { shared, window, frames: 0, size, bench, wheel: 0.0, asked: None }))
         }),
     )?;
     if bench {

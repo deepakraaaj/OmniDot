@@ -51,13 +51,13 @@ class ComputerStore private constructor(private val file: File) {
     }
 
     private fun write(c: Computer) = JSONObject().put("id", c.id).put("key", c.key).put("name", c.name)
-        .put("addresses", JSONArray(c.addresses)).put("port", c.port).apply { c.lastSync?.let { put("lastSync", it) } }
+        .put("addresses", JSONArray(c.addresses)).put("port", c.port).apply { c.lastSync?.let { put("lastSync", it) } }.putOpt("bluetooth", c.bluetooth)
 
     private fun read(array: JSONArray): List<Computer> = List(array.length()) { i ->
         val c = array.getJSONObject(i)
         val addresses = c.getJSONArray("addresses")
         Computer(c.getString("id"), c.getString("key"), c.getString("name"), List(addresses.length(), addresses::getString),
-            c.getInt("port"), if (c.has("lastSync")) c.getLong("lastSync") else null)
+            c.getInt("port"), if (c.has("lastSync")) c.getLong("lastSync") else null, c.optString("bluetooth").ifBlank { null })
     }
 
     private fun encrypt(text: String): ByteArray {

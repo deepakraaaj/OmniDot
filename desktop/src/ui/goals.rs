@@ -362,9 +362,25 @@ fn phone(ui: &mut Ui, state: &mut GoalsState, net: &Server) {
     }
     if let Some(name) = status.phone {
         state.code = None;
+        if let Some(number) = status.number {
+            ui.label("Pairing over Bluetooth. Does your phone show this number?");
+            ui.label(RichText::new(format!("{number:06}")).font(theme::heading()));
+            ui.horizontal(|ui| {
+                if ui.add(egui::Button::new(RichText::new("Yes, pair").color(colors.on_accent)).fill(colors.accent)).clicked() {
+                    net.answer_question(true);
+                }
+                if ui.button("No").clicked() {
+                    net.answer_question(false);
+                }
+            });
+            ui.add_space(12.0);
+        }
         let synced = net::synced_text(status.last_sync, now());
         ui.label(if status.connected { format!("Connected to {name}") } else { format!("Paired with {name}") });
         ui.label(RichText::new(synced).size(13.0).color(colors.muted));
+        if status.nearby {
+            ui.label(RichText::new("Also syncs over Bluetooth when your phone is near").size(13.0).color(colors.muted));
+        }
         ui.ctx().request_repaint_after_secs(30.0);
         if ui.button("Forget this phone").clicked() {
             net.forget();

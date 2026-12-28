@@ -8,10 +8,10 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicUsize, Ordering::SeqCst},
-        mpsc, Arc, Mutex,
+        mpsc, Arc, Condvar, Mutex,
     },
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use aes_gcm::{
@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::{
+    bluetooth::{Question, Radio, RADIO},
     store::{self, Store},
     sync::{self, SyncState},
 };
@@ -110,6 +111,9 @@ struct Phone {
     /// The phone's own id, so a photo of the code cannot connect a second phone.
     device: String,
     last_sync: Option<i64>,
+    /// Where to call it over Bluetooth, once it has connected that way.
+    #[serde(default)]
+    bluetooth: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -120,6 +124,10 @@ pub struct Status {
     /// The phone's app is newer (`true`) or older (`false`) than this one, so they cannot talk.
     pub phone_is_newer: Option<bool>,
     pub listening: bool,
+    /// Also syncs over Bluetooth.
+    pub nearby: bool,
+    /// The number to compare while pairing over Bluetooth.
+    pub number: Option<u32>,
 }
 
 #[derive(Clone, Copy)]
@@ -139,6 +147,10 @@ struct NetState {
     live: Vec<Arc<Link>>,
     phone_is_newer: Option<bool>,
     port: Option<u16>,
+    question: Option<Question>,
+    /// How many changes were made here, and how many of them the phone has confirmed.
+    changes: u64,
+    confirmed: u64,
 }
 
 struct Inner {
@@ -148,6 +160,9 @@ struct Inner {
     limits: Limits,
     state: Mutex<NetState>,
     connections: AtomicUsize,
+    radio: Radio,
+    /// Told of every change made here.
+    news: Condvar,
     changed: Box<dyn Fn() + Send + Sync>,
 }
 
@@ -169,8 +184,9 @@ impl Link {
         self.stream.lock().unwrap().write_all(&frame)
     }
 
-    fn send_state(&self, state: &SyncState) -> io::Result<()> {
-        self.send(&json!({ "type": "state", "state": sync::to_json(state) }))
+    /// The phone confirms `n`.
+    fn send_state(&self, state: &SyncState, n: u64) -> io::Result<()> {
+        self.send(&json!({ "type": "state", "state": sync::to_json(state), "n": n }))
     }
 
     fn close(&self) {
@@ -199,7 +215,11 @@ fn read_message(key: &Key, body: &[u8]) -> io::Result<Value> {
 impl Server {
     /// `changed` runs whenever the goals or `status` may have changed.
     pub fn start(store: Arc<Store>, dir: &std::path::Path, changed: impl Fn() + Send + Sync + 'static) -> Server {
-        Self::start_with(store, dir, FIRST_PORT, LIMITS, changed)
+        let server = Self::start_with(store, dir, FIRST_PORT, LIMITS, RADIO, changed);
+        let (inner, caller) = (server.inner.clone(), server.inner.clone());
+        (RADIO.listen)(Box::new(move |stream, address| inner.clone().welcome(stream, Some(address))));
+        thread::spawn(move || caller.call_phone());
+        server
     }
 
     fn start_with(
@@ -207,13 +227,22 @@ impl Server {
         dir: &std::path::Path,
         first_port: u16,
         limits: Limits,
+        radio: Radio,
         changed: impl Fn() + Send + Sync + 'static,
     ) -> Server {
         let file = dir.join("phone.json");
         let phone = fs::read(&file).ok().and_then(|raw| serde_json::from_slice(&raw).ok());
-        let state = Mutex::new(NetState { phone, ..Default::default() });
-        let inner = Inner { store, file: Mutex::new(file), limits, state, connections: AtomicUsize::new(0), changed: Box::new(changed) };
-        let inner = Arc::new(inner);
+        let state = Mutex::new(NetState { phone, changes: 1, ..Default::default() });
+        let inner = Arc::new(Inner {
+            store,
+            file: Mutex::new(file),
+            limits,
+            state,
+            connections: AtomicUsize::new(0),
+            radio,
+            news: Condvar::new(),
+            changed: Box::new(changed),
+        });
 
         let sockets = (first_port..first_port + PORTS).find_map(|port| {
             Some((port, TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).ok()?, UdpSocket::bind((Ipv4Addr::UNSPECIFIED, port)).ok()?))
@@ -233,10 +262,15 @@ impl Server {
         thread::spawn(move || {
             while rx.recv().is_ok() {
                 while rx.try_recv().is_ok() {}
-                let live = sender.state.lock().unwrap().live.clone();
+                let (live, n) = {
+                    let mut state = sender.state.lock().unwrap();
+                    state.changes += 1;
+                    (state.live.clone(), state.changes)
+                };
+                sender.news.notify_all();
                 let state = sender.store.sync_state();
                 for link in live {
-                    if link.send_state(&state).is_err() {
+                    if link.send_state(&state, n).is_err() {
                         link.close();
                     }
                 }
@@ -253,6 +287,15 @@ impl Server {
             connected: !state.live.is_empty(),
             phone_is_newer: state.phone_is_newer,
             listening: state.port.is_some(),
+            nearby: state.phone.as_ref().is_some_and(|p| p.bluetooth.is_some()),
+            number: state.question.as_ref().map(|q| q.number),
+        }
+    }
+
+    /// Whether the phone shows the number in `Status`.
+    pub fn answer_question(&self, yes: bool) {
+        if let Some(question) = self.inner.state.lock().unwrap().question.take() {
+            question.answer(yes);
         }
     }
 
@@ -295,16 +338,53 @@ impl Server {
 impl Inner {
     fn accept(self: Arc<Self>, listener: TcpListener) {
         for stream in listener.incoming().flatten() {
-            if self.connections.fetch_add(1, SeqCst) >= MAX_CONNECTIONS {
-                self.connections.fetch_sub(1, SeqCst);
-                continue;
+            self.clone().welcome(stream, None);
+        }
+    }
+
+    /// `bluetooth` is the phone's address when it came that way.
+    fn welcome(self: Arc<Self>, stream: TcpStream, bluetooth: Option<String>) {
+        if self.connections.fetch_add(1, SeqCst) >= MAX_CONNECTIONS {
+            self.connections.fetch_sub(1, SeqCst);
+            return;
+        }
+        thread::spawn(move || {
+            let _ = self.talk(stream, bluetooth);
+            self.connections.fetch_sub(1, SeqCst);
+            (self.changed)();
+        });
+    }
+
+    /// While the phone has not confirmed the latest change, calls it over Bluetooth, less and less often.
+    fn call_phone(&self) {
+        const NAP: Duration = Duration::from_secs(30);
+        let (mut seen, mut calls, mut next) = (0, 0, Instant::now());
+        let mut clock = SystemTime::now();
+        let mut state = self.state.lock().unwrap();
+        loop {
+            // The computer slept: the phone may have come near or made changes meanwhile.
+            if clock.elapsed().is_ok_and(|e| e > 2 * NAP) {
+                state.changes += 1;
             }
-            let inner = self.clone();
-            thread::spawn(move || {
-                let _ = inner.talk(stream);
-                inner.connections.fetch_sub(1, SeqCst);
-                (inner.changed)();
-            });
+            clock = SystemTime::now();
+            if state.changes != seen {
+                // An open connection has just been given the change; the phone gets a moment to confirm it.
+                next = Instant::now() + if state.live.is_empty() { Duration::ZERO } else { Duration::from_secs(5) };
+                (seen, calls) = (state.changes, 0);
+            }
+            let address = state.phone.as_ref().and_then(|p| p.bluetooth.clone()).filter(|_| state.confirmed < state.changes);
+            let wait = next.saturating_duration_since(Instant::now());
+            match address {
+                Some(address) if wait.is_zero() => {
+                    drop(state);
+                    let reached = (self.radio.knock)(&address);
+                    calls += 1;
+                    next = Instant::now() + pause(calls, reached);
+                    state = self.state.lock().unwrap();
+                }
+                Some(_) => state = self.news.wait_timeout(state, wait.min(NAP)).unwrap().0,
+                None => state = self.news.wait_timeout(state, NAP).unwrap().0,
+            }
         }
     }
 
@@ -329,11 +409,13 @@ impl Inner {
         }
     }
 
-    fn talk(&self, mut stream: TcpStream) -> io::Result<()> {
+    fn talk(self: &Arc<Self>, mut stream: TcpStream, bluetooth: Option<String>) -> io::Result<()> {
         let refused = || io::Error::from(io::ErrorKind::PermissionDenied);
         stream.set_read_timeout(Some(self.limits.first_message))?;
         stream.set_write_timeout(Some(Duration::from_secs(10)))?;
-        stream.set_nodelay(true)?;
+        if bluetooth.is_none() {
+            stream.set_nodelay(true)?;
+        }
 
         let body = read_frame(&mut stream)?;
         let id: PairId = body[..16].try_into().expect("a frame is longer than its id");
@@ -344,7 +426,10 @@ impl Inner {
             return Err(refused());
         };
         let link = Arc::new(Link { stream: Mutex::new(stream.try_clone()?), id, key });
-        let answer = json!({ "type": "hello", "v": VERSION, "name": computer_name(), "device": "" });
+        let mut answer = json!({ "type": "hello", "v": VERSION, "name": computer_name(), "device": "", "confirm": true });
+        if let Some(address) = (self.radio.address)() {
+            answer["bluetooth"] = address.into();
+        }
         if version != VERSION {
             self.state.lock().unwrap().phone_is_newer = Some(version > VERSION);
             return link.send(&answer);
@@ -355,25 +440,29 @@ impl Inner {
                 // Checked again under the lock: two phones may have sent the same code at once.
                 state.offered.take_if(|(code, _)| code.id == id).ok_or_else(refused)?;
                 let name = hello["name"].as_str().unwrap_or("Phone").chars().take(60).collect();
-                let phone = Phone { id, key, name, device: device.into(), last_sync: None };
+                let phone = Phone { id, key, name, device: device.into(), last_sync: None, bluetooth: None };
                 state.phone = Some(phone);
                 state.live.drain(..).for_each(|old| old.close());
             } else if state.phone.as_ref().is_none_or(|p| p.device != device) {
                 return Err(refused());
             }
             state.phone_is_newer = None;
+            if let Some(phone) = state.phone.as_mut().filter(|_| bluetooth.is_some()) {
+                phone.bluetooth.clone_from(&bluetooth);
+            }
             state.live.push(link.clone());
         }
         if is_new {
             self.save_phone()?;
         }
-        let result = link.send(&answer).and_then(|()| self.listen(&mut stream, &link));
+        let result = link.send(&answer).and_then(|()| self.listen(&mut stream, &link, bluetooth.is_some()));
         self.state.lock().unwrap().live.retain(|l| !Arc::ptr_eq(l, &link));
         result
     }
 
-    fn listen(&self, stream: &mut TcpStream, link: &Link) -> io::Result<()> {
-        stream.set_read_timeout(Some(self.limits.silence))?;
+    fn listen(self: &Arc<Self>, stream: &mut TcpStream, link: &Link, bluetooth: bool) -> io::Result<()> {
+        // Bluetooth itself notices when the phone is gone, so that connection may stay quiet and save power.
+        stream.set_read_timeout(if bluetooth { None } else { Some(self.limits.silence) })?;
         let mut first = true;
         loop {
             let message = read_message(&link.key, &read_frame(stream)?)?;
@@ -384,7 +473,8 @@ impl Inner {
                     let merged = self.store.merge_remote(&phone);
                     // The phone always waits for one answer; after that only news is sent.
                     if std::mem::take(&mut first) || *merged != phone {
-                        link.send_state(&merged)?;
+                        let n = self.state.lock().unwrap().changes;
+                        link.send_state(&merged, n)?;
                     }
                     let mut state = self.state.lock().unwrap();
                     if let Some(phone) = state.phone.as_mut().filter(|p| p.id == link.id) {
@@ -393,6 +483,18 @@ impl Inner {
                     drop(state);
                     self.save_phone()?;
                     (self.changed)();
+                }
+                Some("got") => {
+                    let mut state = self.state.lock().unwrap();
+                    state.confirmed = message["n"].as_u64().unwrap_or(0).clamp(state.confirmed, state.changes);
+                }
+                Some("bluetooth") => {
+                    let inner = self.clone();
+                    let ready = (self.radio.let_phone_pair)(Box::new(move |question| {
+                        inner.state.lock().unwrap().question = question;
+                        (inner.changed)();
+                    }));
+                    link.send(&json!({ "type": "bluetooth", "ready": ready }))?;
                 }
                 Some("forget") => {
                     let mut state = self.state.lock().unwrap();
@@ -424,6 +526,11 @@ impl Inner {
             }
         }
     }
+}
+
+/// How long to wait after the given number of calls. A phone in reach may need a few before its app starts.
+fn pause(calls: u32, reached: bool) -> Duration {
+    Duration::from_secs(if reached && calls <= 5 { 6 } else { (10 << calls.min(6)).min(600) })
 }
 
 /// "Synced just now", "Synced 5 min ago" and so on.
@@ -525,12 +632,14 @@ mod tests {
         }
     }
 
+    const NO_RADIO: Radio = Radio { address: || None, let_phone_pair: |_| false, knock: |_| false, listen: |_| {} };
+
     fn server(limits: Limits) -> (tempfile::TempDir, Server) {
         static NEXT: AtomicU16 = AtomicU16::new(48100);
         let dir = tempfile::tempdir().unwrap();
         let store = Arc::new(Store::open(dir.path()).unwrap());
         store.update(|_| vec![goal("computer")]);
-        let server = Server::start_with(store, dir.path(), NEXT.fetch_add(PORTS, SeqCst), limits, || {});
+        let server = Server::start_with(store, dir.path(), NEXT.fetch_add(PORTS, SeqCst), limits, NO_RADIO, || {});
         (dir, server)
     }
 
@@ -560,7 +669,7 @@ mod tests {
         assert_eq!(phone.receive().unwrap()["type"], "ping", "a change is not echoed back");
 
         // Still paired after a restart, and forgotten for good.
-        let saved = Server::start_with(server.inner.store.clone(), dir.path(), 48900, LIMITS, || {});
+        let saved = Server::start_with(server.inner.store.clone(), dir.path(), 48900, LIMITS, NO_RADIO, || {});
         assert_eq!(saved.status().phone.as_deref(), Some("Pixel"));
         server.forget();
         assert_eq!(phone.receive().unwrap()["type"], "forget");
@@ -643,6 +752,84 @@ mod tests {
         };
         assert_eq!(ask(&[9; 32]), None);
         assert_eq!(ask(&key).unwrap()["port"], port);
+    }
+
+    #[test]
+    fn a_change_calls_the_phone_until_it_confirms() {
+        static KNOCKS: AtomicUsize = AtomicUsize::new(0);
+        fn knock(address: &str) -> bool {
+            assert_eq!(address, "0A:1B:2C:3D:4E:5F");
+            KNOCKS.fetch_add(1, SeqCst);
+            false
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(Store::open(dir.path()).unwrap());
+        let radio = Radio { address: || Some("AA:AA:AA:AA:AA:AA".into()), knock, ..NO_RADIO };
+        let server = Server::start_with(store.clone(), dir.path(), 48950, LIMITS, radio, || {});
+        let caller = server.inner.clone();
+        thread::spawn(move || caller.call_phone());
+        let quiet = || {
+            thread::sleep(Duration::from_millis(150));
+            KNOCKS.swap(0, SeqCst)
+        };
+        let (id, key) = offer(&server);
+
+        let (mut phone, answer) = Phone::dial(&server, id, key).hello("d", 1);
+        assert_eq!(answer.unwrap()["bluetooth"], "AA:AA:AA:AA:AA:AA");
+        phone.sync(vec![]);
+        store.update(|_| vec![goal("a")]);
+        assert_eq!(quiet(), 0, "no Bluetooth address yet");
+        assert!(!server.status().nearby);
+        drop(phone);
+
+        // The phone comes back over Bluetooth; here a normal connection stands in for it.
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        server.inner.clone().welcome(listener.accept().unwrap().0, Some("0A:1B:2C:3D:4E:5F".into()));
+        let (mut phone, _) = Phone { stream, id, key }.hello("d", 1);
+        phone.send(json!({ "type": "state", "state": sync::to_json(&SyncState::default()) }));
+        let n = phone.receive().unwrap()["n"].clone();
+        phone.send(json!({ "type": "got", "n": n }));
+        assert_eq!(quiet(), 0, "confirmed");
+        assert!(server.status().nearby);
+        drop(phone);
+        thread::sleep(Duration::from_millis(50));
+
+        store.update(|_| vec![]);
+        assert_eq!(quiet(), 1, "called at once, then after a pause");
+        store.update(|_| vec![goal("b")]);
+        assert_eq!(quiet(), 1, "a new change starts over");
+        let raw: Value = serde_json::from_slice(&fs::read(dir.path().join("phone.json")).unwrap()).unwrap();
+        assert_eq!(raw["bluetooth"], "0A:1B:2C:3D:4E:5F");
+    }
+
+    #[test]
+    fn calls_get_rarer() {
+        let seconds = |reached| [1, 2, 5, 6, 40].map(|n| pause(n, reached).as_secs());
+        assert_eq!(seconds(true), [6, 6, 6, 600, 600]);
+        assert_eq!(seconds(false), [20, 40, 320, 600, 600]);
+    }
+
+    #[test]
+    fn the_phone_can_ask_to_pair_over_bluetooth() {
+        static QUESTION: Mutex<Option<Question>> = Mutex::new(None);
+        fn let_phone_pair(ask: crate::bluetooth::Ask) -> bool {
+            let question = Question::new(123456);
+            *QUESTION.lock().unwrap() = Some(question.clone());
+            ask(Some(question));
+            true
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let store = Arc::new(Store::open(dir.path()).unwrap());
+        let server = Server::start_with(store, dir.path(), 48970, LIMITS, Radio { let_phone_pair, ..NO_RADIO }, || {});
+        let (id, key) = offer(&server);
+        let (mut phone, _) = Phone::dial(&server, id, key).hello("d", 1);
+        phone.send(json!({ "type": "bluetooth" }));
+        assert_eq!(phone.receive().unwrap()["ready"], true);
+        assert_eq!(server.status().number, Some(123456));
+        server.answer_question(true);
+        assert_eq!(server.status().number, None);
+        assert!(QUESTION.lock().unwrap().is_some());
     }
 
     #[test]
