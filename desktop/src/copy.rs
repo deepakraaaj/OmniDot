@@ -2,7 +2,7 @@
 
 use chrono::NaiveDate;
 
-use crate::{days::DayFill, goal::Goal};
+use crate::goal::Goal;
 
 pub const PALETTE: [i32; 8] = [
     0xFF6ED48A_u32 as i32,
@@ -15,6 +15,20 @@ pub const PALETTE: [i32; 8] = [
     0xFFF0A46E_u32 as i32,
 ];
 
+/// Spoken names for `PALETTE`, in the same order.
+pub const COLOR_NAMES: [&str; 8] = ["Green", "Blue", "Amber", "Violet", "Teal", "Pink", "Lime", "Orange"];
+
+/// Icon keys and their names. The pictures are only on the phone.
+pub const ICONS: &[(&str, &str)] = &[
+    ("RUN", "Run"), ("WALK", "Walk"), ("HIKE", "Hike"), ("BIKE", "Cycle"), ("SWIM", "Swim"), ("GYM", "Gym"),
+    ("YOGA", "Yoga"), ("MEDITATE", "Meditate"), ("SLEEP", "Sleep"), ("WATER", "Water"), ("FOOD", "Food"),
+    ("COFFEE", "Coffee"), ("BOOK", "Read"), ("STUDY", "Study"), ("WRITE", "Write"), ("CODE", "Code"),
+    ("MUSIC", "Music"), ("ART", "Art"), ("SAVE_MONEY", "Save money"), ("WORK", "Work"), ("CALL", "Call"),
+    ("FAMILY", "Family"), ("HEART", "Heart"), ("SMILE", "Smile"), ("CLEAN", "Clean"), ("PLANT", "Plant"),
+    ("SUN", "Sun"), ("MOON", "Moon"), ("TARGET", "Target"), ("STAR", "Star"), ("TROPHY", "Trophy"),
+    ("MOUNTAIN", "Mountain"), ("WAVES", "Waves"), ("TIME", "Time"), ("CALENDAR", "Calendar"), ("HEALTH", "Health"),
+];
+
 pub fn color_of(goal: &Goal, index: usize) -> i32 {
     goal.color.unwrap_or(PALETTE[index % PALETTE.len()])
 }
@@ -23,27 +37,6 @@ pub fn color_of(goal: &Goal, index: usize) -> i32 {
 pub fn next_free(goals: &[Goal]) -> i32 {
     let free = PALETTE.into_iter().find(|c| goals.iter().all(|g| g.color != Some(*c)));
     free.unwrap_or(PALETTE[goals.len() % PALETTE.len()])
-}
-
-pub fn count(fill: &DayFill) -> String {
-    if fill.done() >= fill.active { "Full today".into() } else { format!("{} of {} today", fill.done(), fill.active) }
-}
-
-pub fn line(fill: &DayFill) -> &'static str {
-    let (done, all) = (fill.done(), fill.active);
-    if done >= all {
-        "Every goal done today"
-    } else if done == 0 {
-        "A fresh start. Tap a goal when it's done"
-    } else if all - done == 1 {
-        "One more and you are full"
-    } else if done * 2 < all {
-        "A start. It counts"
-    } else if done * 2 == all {
-        "Halfway full. You showed up"
-    } else {
-        "Past halfway. Keep going"
-    }
 }
 
 pub fn empty_state(goals: &[Goal]) -> &'static str {

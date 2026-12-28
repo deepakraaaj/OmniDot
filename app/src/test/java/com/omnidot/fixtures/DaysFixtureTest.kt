@@ -3,6 +3,7 @@ package com.omnidot.fixtures
 import com.omnidot.goals.GoalCodec
 import com.omnidot.goals.GoalDays
 import com.omnidot.goals.VesselCopy
+import com.omnidot.widget.WidgetModel
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -21,16 +22,14 @@ class DaysFixtureTest {
             val expect = json.getJSONObject("expect")
             val goals = GoalCodec.decode(json.getJSONArray("goals").toString())
             val today = LocalDate.parse(json.getString("today"))
-            val fill = GoalDays.dayFill(LocalDate.parse(json.getString("date")), goals, today)
-            val colors = expect.getJSONArray("colors").let { c -> List(c.length()) { c.getInt(it) } }
-            val showedUp = expect.getJSONArray("showedUp").let { it.getInt(0) to it.getInt(1) }
-            assertEquals(file.name, if (expect.isNull("active")) null else expect.getInt("active"), fill?.active)
-            assertEquals(file.name, colors, fill?.colors.orEmpty())
-            assertEquals(file.name, showedUp, GoalDays.showedUp(goals, today))
-            assertEquals(file.name, expect.getInt("dayStreak"), GoalDays.dayStreak(goals, today))
-            assertEquals(file.name, expect.getString("count"),
-                fill?.let(VesselCopy::count) ?: VesselCopy.emptyState(goals.any { !it.archived }))
-            assertEquals(file.name, expect.getString("line"), fill?.let(VesselCopy::line).orEmpty())
+            val rows = WidgetModel.from(goals, today).goals.map { listOf(it.id, it.done) }
+            val stats = goals.map { g ->
+                val (done, of) = GoalDays.progress(g, today)
+                listOf(done, of, GoalDays.currentStreak(g, today))
+            }
+            assertEquals(file.name, expect.getJSONArray("rows").toList(), rows)
+            assertEquals(file.name, expect.getString("empty"), VesselCopy.emptyState(goals.any { !it.archived }))
+            assertEquals(file.name, expect.getJSONArray("stats").toList(), stats)
         }
     }
 }
