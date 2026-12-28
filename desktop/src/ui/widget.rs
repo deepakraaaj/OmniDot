@@ -5,6 +5,7 @@ use eframe::egui::{
 };
 
 use super::theme::{self, Palette};
+use crate::copy::Row;
 
 const CARD_WIDTH: f32 = 320.0;
 /// Room around the card for its shadow.
@@ -14,17 +15,13 @@ const ROW: f32 = 44.0;
 const BOTTOM: f32 = 14.0;
 const TICK_SECONDS: f32 = 0.24;
 
-pub struct Row {
-    pub title: String,
-    pub done: bool,
-}
-
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    Toggle(usize),
+    Toggle(String),
     Pin(bool),
     Hide,
-    Drag,
+    /// Sent on every frame of a drag; true on the first.
+    Drag(bool),
 }
 
 pub fn window_size(rows: usize) -> Vec2 {
@@ -64,8 +61,9 @@ pub fn show(ui: &mut Ui, rows: &[Row], today: NaiveDate, pinned: bool, reduced_m
     let seconds = if reduced_motion { 0.0 } else { TICK_SECONDS };
 
     // Added first, so rows and buttons on top of it win the pointer.
-    if ui.interact(card, Id::new("card"), Sense::click_and_drag()).drag_started() {
-        actions.push(Action::Drag);
+    let handle = ui.interact(card, Id::new("card"), Sense::click_and_drag());
+    if handle.dragged() {
+        actions.push(Action::Drag(handle.drag_started()));
     }
 
     let painter = ui.painter().clone();
@@ -101,12 +99,12 @@ pub fn show(ui: &mut Ui, rows: &[Row], today: NaiveDate, pinned: bool, reduced_m
     for (i, row) in rows.iter().enumerate() {
         let min = pos2(card.left() + 12.0, card.top() + HEADER + i as f32 * ROW);
         let rect = Rect::from_min_size(min, vec2(card.width() - 24.0, ROW));
-        let response = ui.interact(rect, Id::new(("row", i)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
+        let response = ui.interact(rect, Id::new(("row", &row.id)), Sense::click()).on_hover_cursor(CursorIcon::PointingHand);
         response.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, true, row.done, &row.title));
         let t = ui.ctx().animate_bool_with_time_and_easing(response.id, row.done, seconds, cubic_out);
         paint_row(&painter, &response, row, t, colors);
         if response.clicked() {
-            actions.push(Action::Toggle(i));
+            actions.push(Action::Toggle(row.id.clone()));
         }
     }
     actions
@@ -153,7 +151,7 @@ mod tests {
     use super::*;
 
     fn rows(done: &[bool]) -> Vec<Row> {
-        done.iter().map(|&done| Row { title: "x".into(), done }).collect()
+        done.iter().enumerate().map(|(i, &done)| Row { id: i.to_string(), title: "x".into(), done }).collect()
     }
 
     #[test]
@@ -206,10 +204,10 @@ mod tests {
         let rows = rows(&[true, false, false]);
         let at = |x: f32, y: f32| pos2(MARGIN + x, MARGIN + y);
         let click = |p| press(&rows, p, p);
-        assert_eq!(click(at(290.0, HEADER + 1.5 * ROW)), vec![Action::Toggle(1)]);
+        assert_eq!(click(at(290.0, HEADER + 1.5 * ROW)), vec![Action::Toggle("1".into())]);
         assert_eq!(click(at(258.0, 34.0)), vec![Action::Pin(true)]);
         assert_eq!(click(at(288.0, 34.0)), vec![Action::Hide]);
         assert_eq!(click(at(60.0, 40.0)), vec![]);
-        assert_eq!(press(&rows, at(60.0, 40.0), at(90.0, 60.0)), vec![Action::Drag]);
+        assert_eq!(press(&rows, at(60.0, 40.0), at(90.0, 60.0)), vec![Action::Drag(true)]);
     }
 }

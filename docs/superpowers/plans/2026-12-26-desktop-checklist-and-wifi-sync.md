@@ -59,7 +59,7 @@
 **Files:** Create `desktop/Cargo.toml`, `desktop/Cargo.lock`, `desktop/src/main.rs`, `desktop/src/platform.rs`, `desktop/src/ui/{mod,theme,widget}.rs`, `docs/superpowers/perf/2026-12-26-desktop.md`; modify `.gitignore` (add `/desktop/target/`).
 
 **Interfaces:**
-- Produces: `Layer { Desktop, Pinned }`; `Command { Show, Hide, Pin, Unpin }`; `platform::Window::{new(cc), apply_layer(ctx, layer), layer(), hide(ctx), show(ctx)}`; `platform::acquire_or_signal(dir, command) -> io::Result<Option<InstanceGuard>>` (`None` means a running copy was given the command); `InstanceGuard::on_command(f: impl Fn(Command) + Send + 'static)`.
+- Produces: `Layer { Desktop, Pinned }`; `Command { Show, Hide, Pin, Unpin }`; `platform::Window::{new(cc), apply_layer(ctx, layer), layer(), drag(ctx, start), hide(ctx), show(ctx)}`; `platform::acquire_or_signal(dir, command) -> io::Result<Option<InstanceGuard>>` (`None` means a running copy was given the command); `InstanceGuard::on_command(f: impl Fn(Command) + Send + 'static)`.
 
 - [x] **Step 1:** Create the crate with a frameless, transparent, non-resizable window in the approved look, with sample goals. On Linux remove `WAYLAND_DISPLAY` before eframe starts, so it uses XWayland. Send the window level after the first frame: the tested build ignored a level set only at creation.
 - [x] **Step 2:** `apply_layer(Desktop)` sets `AlwaysOnBottom`, and on X11 also `STICKY`, `SKIP_TASKBAR` and `SKIP_PAGER` with x11rb. On Windows use `with_taskbar(false)`.
@@ -67,7 +67,7 @@
 - [x] **Step 3:** Single instance over a loopback-only socket whose port and random token are stored in a user-only file. A second launch sends the token and exits.
   Verify: launch twice; `pgrep -c omnidot-desktop` prints `1`.
 - [x] **Step 4:** Prove `hide` then a second launch brings the window back within 1 s, 10 times in a row. If egui does not wake a hidden window, map it directly through x11rb and `ShowWindow` on Windows.
-- [ ] **Step 5:** Test Super+D by hand. If the widget disappears, try the X11 window types `UTILITY`, `DOCK` and `DESKTOP`, in that order, keeping the first that stays visible and still accepts clicks, drag and typing. If none does, record it as a known limit.
+- [x] **Step 5:** Test Super+D by hand. If the widget disappears, try the X11 window types `UTILITY`, `DOCK` and `DESKTOP`, in that order, keeping the first that stays visible and still accepts clicks, drag and typing. If none does, record it as a known limit.
 - [ ] **Step 6:** From the owner's phone, on the same Wi-Fi, open `http://<computer address>:47816` against `python3 -m http.server 47816`. Record whether it loads. If blocked, check `sudo ufw status` with the owner before changing anything.
 - [ ] **Step 7:** Record results in the perf file. Commit `feat(desktop): window that lives on the desktop`.
 
@@ -76,16 +76,16 @@
 **Files:** Create `desktop/src/{goal,days,copy,codec,store}.rs`, `fixtures/days/*.json`, `app/src/test/java/com/omnidot/fixtures/DaysFixtureTest.kt`.
 
 **Interfaces:**
-- Produces: `Goal` with the fields of `Goal.kt` (`NaiveDate`, `BTreeSet`, `BTreeMap`, colour as `i32`); `goal::{upsert, merge_edit, remove, set_check_in, toggle, set_day_note, start_from}` with the argument order of `GoalListOps`; `days::{day_fill, showed_up, day_streak, current_streak, progress}`; `copy::{widget_model, count, line, empty_state, color_of, next_free}`; `codec::{encode, decode, is_corrupt}`; `Store::open(dir: &Path) -> Store`, `Store::goals(&self) -> Arc<Vec<Goal>>`, `Store::update(&self, f: impl FnOnce(Vec<Goal>) -> Vec<Goal>)`, `Store::settings/update_settings`.
+- Produces: `Goal` with the fields of `Goal.kt` (`NaiveDate`, `BTreeSet`, `BTreeMap`, colour as `i32`); `goal::{upsert, merge_edit, remove, set_check_in, toggle, set_day_note, start_from}` with the argument order of `GoalListOps`; `days::{day_fill, showed_up, day_streak, current_streak, progress}`; `copy::{widget_model, count, line, empty_state, color_of, next_free}`; `codec::{encode, decode, is_corrupt}`; `Store::open(dir: &Path) -> io::Result<Store>`, `Store::goals(&self) -> Arc<Vec<Goal>>`, `Store::update(&self, f: impl FnOnce(Vec<Goal>) -> Vec<Goal>)`, `Store::settings/update_settings`.
 - `Settings { x, y, pinned, start_at_login: Option<bool> }`.
 
-- [ ] **Step 1:** Write fixtures as `{ "goals": <goals_json>, "today", "date", "expect": { active, colors, showedUp, dayStreak, count, line } }`. Cover: no goals; future day; partial; full; tick order by `checkInAt`; missing `checkInAt`; archived goal on past and current days; ended goal; streak with a gap; empty today; nine goals so palette colours wrap.
-- [ ] **Step 2:** `DaysFixtureTest` runs every file against the existing Kotlin code. Run it; expected PASS, since Kotlin defines the truth. Correct the fixture, never the Kotlin code.
-- [ ] **Step 3:** Write the Rust test over the same files, plus the cases in `GoalListOpsTest`, `GoalNotesTest` and `GoalCodecTest`. Run; expected FAIL.
-- [ ] **Step 4:** Implement the four rule and codec modules. Run; expected PASS.
-- [ ] **Step 5:** Write store tests: `interrupted_save_keeps_previous` (a leftover temporary file beside a valid one loads the valid one), `corrupt_file_is_set_aside` (the raw text survives under `goals.corrupt-<ms>.json`), `rapid_updates_all_survive` (200 toggles from two threads).
-- [ ] **Step 6:** Implement `Store`: memory changes at once; one writer thread saves the latest state by temporary file, `fsync`, rename. Files are user-only, in the system's data folder (`directories` crate). Flush on exit. Run; expected PASS.
-- [ ] **Step 7:** Commit `feat(desktop): goal rules and storage, checked against the phone's`.
+- [x] **Step 1:** Write fixtures as `{ "goals": <goals_json>, "today", "date", "expect": { active, colors, showedUp, dayStreak, count, line } }`. Cover: no goals; future day; partial; full; tick order by `checkInAt`; missing `checkInAt`; archived goal on past and current days; ended goal; streak with a gap; empty today; nine goals so palette colours wrap.
+- [x] **Step 2:** `DaysFixtureTest` runs every file against the existing Kotlin code. Run it; expected PASS, since Kotlin defines the truth. Correct the fixture, never the Kotlin code.
+- [x] **Step 3:** Write the Rust test over the same files, plus the cases in `GoalListOpsTest`, `GoalNotesTest` and `GoalCodecTest`. Run; expected FAIL.
+- [x] **Step 4:** Implement the four rule and codec modules. Run; expected PASS.
+- [x] **Step 5:** Write store tests: `interrupted_save_keeps_previous` (a leftover temporary file beside a valid one loads the valid one), `corrupt_file_is_set_aside` (the raw text survives under `goals.corrupt-<ms>.json`), `rapid_updates_all_survive` (200 toggles from two threads).
+- [x] **Step 6:** Implement `Store`: memory changes at once; one writer thread saves the latest state by temporary file, `fsync`, rename. Files are user-only, in the system's data folder (`directories` crate). Flush on exit. Run; expected PASS.
+- [x] **Step 7:** Commit `feat(desktop): goal rules and storage, checked against the phone's`.
 
 ### Task 3: Removed
 
@@ -112,7 +112,7 @@ The owner dropped the day shape from the desktop on 2026-12-28. Later task numbe
 **Files:** Create `desktop/src/ui/{goals,editor,settings}.rs`.
 
 **Interfaces:**
-- Consumes: `Store`, `Action`.
+- Consumes: `Store`, `Action`. Until this task the app uses sample goals in a `preview` folder; this task removes them and opens the real one.
 - Produces: `goals::show(ctx, &mut GoalsState, &Model)`; `editor::Draft::from(goal: Option<&Goal>)`, `Draft::build(&self) -> Result<Goal, FieldError>`.
 
 - [ ] **Step 1:** Write tests: a title is trimmed, required and at most 60 characters; note at most 280 and day note at most 500; the end date cannot precede the start; editing keeps ticks made since the editor opened; undoing a delete restores ticks and notes; future days cannot be ticked. Run; expected FAIL.

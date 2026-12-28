@@ -1,0 +1,40 @@
+{
+  "goals": [
+    {
+      "id": "a",
+      "title": "Goal a",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [
+        "2026-12-21",
+        "2026-12-22"
+      ],
+      "archived": true
+    },
+    {
+      "id": "b",
+      "title": "Goal b",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [],
+      "archived": false
+    }
+  ],
+  "today": "2026-12-28",
+  "date": "2026-12-22",
+  "expect": {
+    "active": 2,
+    "colors": [
+      -9513846
+    ],
+    "showedUp": [
+      2,
+      9
+    ],
+    "dayStreak": 0,
+    "count": "1 of 2 today",
+    "line": "One more and you are full"
+  }
+}

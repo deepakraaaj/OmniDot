@@ -74,7 +74,9 @@ phone, and the other way round. It must not create a cloud bill, and goals must 
 - Done goals fade to the muted colour. A tick draws itself in over 0.24 s with no bounce.
 - Shows the same goals in the same order as the phone's checklist widget (`WidgetModel`).
 - Clicking a row ticks or unticks it. The list scrolls when it is long.
-- Sits on the desktop like a widget: behind other windows, on every workspace, out of the dock and window switcher.
+- Behaves like a widget on a phone's home screen: always there, not an app to open (owner, 2026-12-28). It stays
+  when the desktop is shown (Super+D).
+- Sits on the desktop: behind other windows, on every workspace, out of the dock and window switcher.
 - Pin brings it above other windows. Unpinning puts it back on the desktop. It starts unpinned.
 - Can be dragged. There is no resizing: its height follows the list, up to 12 rows, then the
   list scrolls. **(call)**
@@ -210,7 +212,8 @@ After a sync that changes goals, the phone refreshes its widgets and lock screen
 - With several Java builds running, Rust's late frames rose to 1.18% / 2.73% / 4.31%.
 - GNOME accepts pin, exact position and the desktop-widget window states.
 - GNOME slows a fully covered window to about one frame a second, so smoothness is measured with the window visible.
-- Not tested: Super+D ("show desktop"), restoring a saved position, Windows, and the network.
+- Super+D hid a normal window. A dock-type window kept below the others stays visible (tested 2026-12-28).
+- Not tested: restoring a saved position, Windows, and the network.
 
 ## Risks to settle first
 

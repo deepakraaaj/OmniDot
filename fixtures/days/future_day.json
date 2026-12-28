@@ -1,0 +1,31 @@
+{
+  "goals": [
+    {
+      "id": "a",
+      "title": "Goal a",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [
+        "2026-12-28"
+      ],
+      "archived": false,
+      "checkInAt": {
+        "2026-12-28": 1
+      }
+    }
+  ],
+  "today": "2026-12-28",
+  "date": "2026-12-29",
+  "expect": {
+    "active": null,
+    "colors": [],
+    "showedUp": [
+      1,
+      9
+    ],
+    "dayStreak": 1,
+    "count": "Nothing planned today",
+    "line": ""
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "goals": [
+    {
+      "id": "a",
+      "title": "Goal a",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [
+        "2026-12-28"
+      ],
+      "archived": false,
+      "checkInAt": {
+        "2026-12-28": 200
+      }
+    },
+    {
+      "id": "b",
+      "title": "Goal b",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [
+        "2026-12-28"
+      ],
+      "archived": false,
+      "checkInAt": {
+        "2026-12-28": 100
+      }
+    },
+    {
+      "id": "c",
+      "title": "Goal c",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [],
+      "archived": false
+    },
+    {
+      "id": "d",
+      "title": "Goal d",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-20",
+      "checkIns": [],
+      "archived": false
+    }
+  ],
+  "today": "2026-12-28",
+  "date": "2026-12-28",
+  "expect": {
+    "active": 4,
+    "colors": [
+      -10508048,
+      -9513846
+    ],
+    "showedUp": [
+      1,
+      9
+    ],
+    "dayStreak": 1,
+    "count": "2 of 4 today",
+    "line": "Halfway full. You showed up"
+  }
+}

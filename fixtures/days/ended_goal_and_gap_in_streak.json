@@ -1,0 +1,42 @@
+{
+  "goals": [
+    {
+      "id": "a",
+      "title": "Goal a",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-01",
+      "checkIns": [
+        "2026-12-24",
+        "2026-12-25"
+      ],
+      "archived": false,
+      "end": "2026-12-25"
+    },
+    {
+      "id": "b",
+      "title": "Goal b",
+      "emoji": "x",
+      "tier": "SMALL",
+      "start": "2026-12-27",
+      "checkIns": [
+        "2026-12-27",
+        "2026-12-28"
+      ],
+      "archived": false
+    }
+  ],
+  "today": "2026-12-28",
+  "date": "2026-12-26",
+  "expect": {
+    "active": null,
+    "colors": [],
+    "showedUp": [
+      4,
+      20
+    ],
+    "dayStreak": 4,
+    "count": "Nothing planned today",
+    "line": ""
+  }
+}

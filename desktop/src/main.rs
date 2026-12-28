@@ -1,15 +1,26 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+#[allow(dead_code)] // the goals window (plan task 5) uses the rest
+mod codec;
+#[allow(dead_code)]
+mod copy;
+#[allow(dead_code)]
+mod days;
+#[allow(dead_code)]
+mod goal;
 mod platform;
+#[allow(dead_code)]
+mod store;
 mod ui;
 
 use eframe::egui;
 use platform::{Command, Layer};
-use ui::widget::{self, Action, Row};
+use store::Store;
+use ui::widget::{self, Action};
 
 struct App {
     window: platform::Window,
-    rows: Vec<Row>,
+    store: Store,
     frames: u8,
     reduced_motion: bool,
 }
@@ -27,13 +38,18 @@ impl eframe::App for App {
         }
         let pinned = self.window.layer() == Layer::Pinned;
         let today = chrono::Local::now().date_naive();
-        for action in widget::show(ui, &self.rows, today, pinned, self.reduced_motion) {
+        let rows = copy::widget_model(&self.store.goals(), today);
+        for action in widget::show(ui, &rows, today, pinned, self.reduced_motion) {
             match action {
-                Action::Toggle(i) => self.rows[i].done = !self.rows[i].done,
+                Action::Toggle(id) => {
+                    let now = chrono::Utc::now().timestamp_millis();
+                    self.store.update(|goals| goal::toggle(goals, &id, today, today, now));
+                    ctx.request_repaint();
+                }
                 Action::Pin(true) => self.window.apply_layer(&ctx, Layer::Pinned),
                 Action::Pin(false) => self.window.apply_layer(&ctx, Layer::Desktop),
                 Action::Hide => self.window.hide(&ctx),
-                Action::Drag => ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag),
+                Action::Drag(start) => self.window.drag(&ctx, start),
             }
         }
     }
@@ -43,11 +59,11 @@ impl eframe::App for App {
     }
 }
 
-/// Stand-ins until the goal store exists.
-fn sample_rows() -> Vec<Row> {
-    [("Walk", true), ("Read 20 pages", true), ("Drink water", false), ("Sleep by 11", false)]
-        .map(|(title, done)| Row { title: title.into(), done })
-        .into()
+/// Stand-ins until goals can be added here or arrive from the phone.
+fn sample_goals(today: chrono::NaiveDate) -> Vec<goal::Goal> {
+    let titles = ["Walk", "Read 20 pages", "Drink water", "Sleep by 11"];
+    let goals = titles.map(|title| serde_json::json!({ "id": title, "title": title, "start": today.to_string() }));
+    codec::decode(&serde_json::json!(goals).to_string())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -66,7 +82,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     };
 
-    let rows = sample_rows();
+    // Sample goals live in their own folder, so they can never be mixed with real goals or reach the phone.
+    let store = Store::open(&dirs.data_local_dir().join("preview"))?;
+    let today = chrono::Local::now().date_naive();
+    if store.goals().is_empty() {
+        store.update(|_| sample_goals(today));
+    }
+    let rows = copy::widget_model(&store.goals(), today);
     let viewport = egui::ViewportBuilder::default()
         .with_title("OmniDot")
         .with_app_id("omnidot-desktop")
@@ -95,7 +117,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             });
             Ok(Box::new(App {
                 window,
-                rows,
+                store,
                 frames: 0,
                 reduced_motion: platform::reduced_motion(),
             }))

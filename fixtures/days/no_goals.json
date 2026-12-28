@@ -1,0 +1,16 @@
+{
+  "goals": [],
+  "today": "2026-12-28",
+  "date": "2026-12-28",
+  "expect": {
+    "active": null,
+    "colors": [],
+    "showedUp": [
+      0,
+      0
+    ],
+    "dayStreak": 0,
+    "count": "Add a goal",
+    "line": ""
+  }
+}
