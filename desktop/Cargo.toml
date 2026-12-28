@@ -1,0 +1,23 @@
+[package]
+name = "omnidot-desktop"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.94"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+directories = "6"
+eframe = { version = "=0.35.0", default-features = false, features = ["accesskit", "glow", "x11"] }
+getrandom = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+raw-window-handle = "0.6"
+x11rb = "0.13"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
