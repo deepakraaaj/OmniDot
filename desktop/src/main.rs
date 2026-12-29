@@ -47,7 +47,8 @@ struct App {
     shared: Arc<Shared>,
     window: platform::Window,
     frames: u8,
-    size: egui::Vec2,
+    /// The size last asked for, and the window's real size at that moment.
+    size: (egui::Vec2, egui::Vec2),
     bench: Option<Bench>,
     wheel: f32,
     /// The Bluetooth pairing number the goals window was last opened for.
@@ -166,9 +167,14 @@ impl eframe::App for App {
         let rows = copy::widget_model(&shared.store.goals(), today);
         let ask_login = self.bench.is_none() && shared.store.settings().start_at_login.is_none();
         let size = widget::window_size(rows.len(), ask_login);
-        if size != self.size {
-            self.size = size;
-            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+        // At login the display scale can change after the window opens, which leaves the window at its old size.
+        // Asks once per change, so a refused size does not repeat forever.
+        let actual = ctx.viewport_rect().size();
+        if (size, actual) != self.size {
+            self.size = (size, actual);
+            if (size - actual).abs().max_elem() > 1.0 {
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+            }
         }
         let status = shared.net.get().map(Server::status);
         let number = status.as_ref().and_then(|s| s.number);
@@ -324,7 +330,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 command_ctx.request_repaint_of(ViewportId::ROOT);
             });
             let bench = bench.then(Bench::new);
-            Ok(Box::new(App { shared, window, frames: 0, size, bench, wheel: 0.0, asked: None }))
+            Ok(Box::new(App { shared, window, frames: 0, size: (size, size), bench, wheel: 0.0, asked: None }))
         }),
     )?;
     if bench {
