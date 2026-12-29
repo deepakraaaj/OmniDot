@@ -182,7 +182,7 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
                     Page::List => list(ui, state, store, flows, today),
                     Page::Editor(draft) => edit(ui, state, store, draft, time),
                     Page::Days { id, month, day, note, stored } => one_goal(ui, state, store, today, time, (id, month, day, note, stored)),
-                    Page::Settings => settings(ui, state, store, net),
+                    Page::Settings => settings(ui, state, store, net, flows),
                     Page::Flows => flow_list(ui, state, flows),
                     Page::Flow(draft) => flow(ui, state, flows, draft),
                 }
@@ -272,7 +272,11 @@ fn confirm_delete(ui: &mut Ui, state: &mut GoalsState, store: &Store, flows: Opt
     });
     let (cancel, delete) = modal.inner;
     if delete && flow {
-        if let Some(Err(e)) = flows.map(|f| f.update(|list| list.retain(|f| f.id != id))) {
+        let delete = |f: &Arc<Flows>| {
+            f.stop(&id);
+            f.update(|list| list.retain(|f| f.id != id))
+        };
+        if let Some(Err(e)) = flows.map(delete) {
             eprintln!("omnidot-desktop: workflows: {e}");
         }
         state.page = Page::Flows;
@@ -550,7 +554,7 @@ fn flow(ui: &mut Ui, state: &mut GoalsState, flows: Option<&Arc<Flows>>, mut dra
     }
 }
 
-fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>) {
+fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>, flows: Option<&Arc<Flows>>) {
     if title_with_back(ui, "Settings") {
         state.problem = None;
         state.code = None;
@@ -562,6 +566,9 @@ fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
     }
     if let Some(problem) = &state.problem {
         ui.colored_label(theme::palette(ui.ctx()).error, problem);
+    }
+    if let Some(flows) = flows {
+        flows::voice(ui, store, flows);
     }
     if let Some(net) = net {
         ui.add_space(16.0);

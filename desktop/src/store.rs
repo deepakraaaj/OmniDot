@@ -27,6 +27,8 @@ pub struct Settings {
     pub pinned: bool,
     /// `None` until the user has been asked.
     pub start_at_login: Option<bool>,
+    /// The natural voice; empty for the simple one, `None` until chosen.
+    pub voice: Option<String>,
 }
 
 struct State {

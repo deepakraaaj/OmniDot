@@ -28,6 +28,7 @@ pub struct Draft {
     apps: Vec<App>,
     wifi_now: Vec<String>,
     wifis: Vec<String>,
+    projects: Vec<String>,
 }
 
 pub enum Next {
@@ -46,7 +47,7 @@ impl Draft {
         let at = if let When::Time { at } = flow.when { clock(at) } else { "09:00".into() };
         let after = clock(flow.after.unwrap_or(21 * 60));
         let (wifi_now, wifis) = system::wifis();
-        Self { saved, at, after, search: String::new(), apps: system::apps(), wifi_now, wifis, flow }
+        Self { saved, at, after, search: String::new(), apps: system::apps(), wifi_now, wifis, projects: system::projects(), flow }
     }
 
     pub fn id(&self) -> &str {
@@ -140,6 +141,9 @@ pub fn list(ui: &mut Ui, flows: &Arc<Flows>, category: &mut usize) -> Next {
                 }
             } else if switch(ui, rect, &flow.id, &flow.name, flow.on) {
                 save(flows, |list| list.iter_mut().filter(|f| f.id == flow.id).for_each(|f| f.on = !flow.on));
+                if flow.on {
+                    flows.stop(&flow.id);
+                }
                 continue;
             }
             if clicked {
@@ -224,6 +228,7 @@ fn moments(wifi: &str) -> Vec<(&'static str, When)> {
 fn abilities() -> Vec<(&'static str, Step)> {
     vec![
         ("Open apps", Step::Apps { ids: vec![] }),
+        ("Open a project in VS Code", Step::Project { folder: String::new() }),
         ("Open links", Step::Links { text: String::new() }),
         ("Show a notification", Step::Notify { text: String::new() }),
         ("Say something aloud", Step::Say { text: String::new() }),
@@ -365,7 +370,8 @@ impl Draft {
                 let button = Button::new(RichText::new(text).color(colors.on_accent)).fill(colors.accent);
                 if ui.add_sized(vec2(half, 40.0), button).clicked() {
                     self.flow.name = self.flow.name.trim().into();
-                    let flow = self.flow.clone();
+                    let mut flow = self.flow.clone();
+                    flow.steps.retain(|s| !s.is_empty());
                     save(flows, |list| match list.iter_mut().find(|f| f.id == flow.id) {
                         // It may have run while this page was open.
                         Some(old) => *old = Workflow { last_run: old.last_run.take(), on: old.on, ..flow },
@@ -453,6 +459,7 @@ impl Draft {
                     ui.set_max_width(inner);
                     match step {
                         Step::Apps { ids } => pick_apps(ui, ids, &mut self.search, &self.apps),
+                        Step::Project { folder } => pick_project(ui, folder, &self.projects),
                         Step::Links { text } => field(text, "github.com\nmail.google.com", ui, 3),
                         Step::Notify { text } | Step::Say { text } => field(text, "What should it say?", ui, 1),
                         Step::CheckSite { url } => field(url, "mysite.com", ui, 1),
@@ -465,6 +472,59 @@ impl Draft {
             });
         });
         remove
+    }
+}
+
+const LEFT_OFF: &str = "Where I left off";
+
+fn pick_project(ui: &mut Ui, folder: &mut String, projects: &[String]) {
+    let name = |path: &str| path.rsplit('/').next().unwrap_or(path).to_owned();
+    let shown = if folder.is_empty() { LEFT_OFF.into() } else { name(folder) };
+    ComboBox::from_id_salt("project").selected_text(shown).width(ui.available_width()).height(320.0).show_ui(ui, |ui| {
+        if ui.selectable_label(folder.is_empty(), LEFT_OFF).clicked() {
+            folder.clear();
+        }
+        for path in projects {
+            if ui.selectable_label(folder == path, name(path)).on_hover_text(path).clicked() {
+                folder.clone_from(path);
+            }
+        }
+    });
+}
+
+fn repaint(ui: &Ui) -> impl FnOnce() + Send + 'static {
+    let (ctx, window) = (ui.ctx().clone(), ui.ctx().viewport_id());
+    move || ctx.request_repaint_of(window)
+}
+
+/// The voice in the settings.
+pub fn voice(ui: &mut Ui, store: &crate::store::Store, flows: &Arc<Flows>) {
+    ui.add_space(16.0);
+    ui.label(muted(ui, "Voice"));
+    if !flows.has_voices() {
+        ui.label(muted(ui, "For natural voices, run desktop/packaging/install-voice.sh"));
+        return;
+    }
+    let now = store.settings().voice.unwrap_or_else(|| system::VOICES[0].1.into());
+    let all = system::VOICES.into_iter().chain([("Simple", "")]);
+    let name = all.clone().find(|v| v.1 == now).map_or("", |v| v.0);
+    let mut chosen = None;
+    ui.horizontal(|ui| {
+        ComboBox::from_id_salt("voice").selected_text(name).width(200.0).height(320.0).show_ui(ui, |ui| {
+            for (name, key) in all {
+                if ui.selectable_label(key == now, name).clicked() {
+                    chosen = Some(key.to_owned());
+                }
+            }
+        });
+        if ui.add_enabled(!flows.is_trying_voice(), Button::new("Listen")).clicked() {
+            flows.try_voice(repaint(ui));
+        }
+    });
+    if let Some(key) = chosen {
+        store.update_settings(|s| s.voice = Some(key.clone()));
+        flows.set_voice(Some(key));
+        flows.try_voice(repaint(ui));
     }
 }
 

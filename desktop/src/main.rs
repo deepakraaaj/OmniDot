@@ -325,6 +325,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             #[cfg(target_os = "linux")]
             if let Some(flows) = &shared.flows {
+                flows.set_voice(shared.store.settings().voice);
                 let (counted, front, settings) = (shared.clone(), window.clone(), shared.clone());
                 let (front_ctx, changed_ctx) = (ctx.clone(), ctx.clone());
                 let goals = move || {

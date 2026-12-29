@@ -40,6 +40,8 @@ pub enum Step {
     Apps { ids: Vec<String> },
     /// One address per line.
     Links { text: String },
+    /// A folder to open in VS Code; empty for the one used last.
+    Project { folder: String },
     Notify { text: String },
     Say { text: String },
     /// Brings the checklist to the front for a moment.
@@ -65,6 +67,15 @@ pub enum Step {
 }
 
 impl Step {
+    /// Opens nothing, so it can be left out.
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Step::Apps { ids } => ids.is_empty(),
+            Step::Links { text } => links(text).is_empty(),
+            _ => false,
+        }
+    }
+
     /// Changes a setting that stays changed until something changes it back.
     pub fn is_switch(&self) -> bool {
         use Step::*;
@@ -164,7 +175,9 @@ impl When {
             When::PluggedIn => plugged(old) == Some(false) && plugged(new) == Some(true),
             When::Unplugged => plugged(old) == Some(true) && plugged(new) == Some(false),
             When::BatteryBelow { percent } => {
-                plugged(new) == Some(false) && charge(old) >= Some(*percent) && charge(new) < Some(*percent)
+                // Also when the charger comes out of a battery that is already low.
+                let low = |s: &Snapshot| s.battery.is_some_and(|(plugged, charge)| !plugged && charge < *percent);
+                old.battery.is_some() && !low(old) && low(new)
             }
             When::BatteryAbove { percent } => {
                 plugged(new) == Some(true) && charge(old).is_some_and(|c| c < *percent) && charge(new) >= Some(*percent)
@@ -182,6 +195,12 @@ impl When {
         match self {
             When::WifiJoined { name } => now.wifi.contains(name),
             When::Unlock => !now.locked,
+            When::BatteryBelow { percent } => now.battery.is_some_and(|(plugged, charge)| !plugged && charge < *percent),
+            When::DiskFull { percent } => now.disk_used >= *percent,
+            When::Time { at } => {
+                let late = now.now - now.now.date().and_time(chrono::NaiveTime::MIN) - Duration::minutes((*at).into());
+                (Duration::zero()..LATE).contains(&late)
+            }
             _ => false,
         }
     }
@@ -222,7 +241,10 @@ impl Workflow {
         let happened = match old {
             Some(old) => self.when.happened(old, new),
             // Without "once a day", restarting OmniDot would open everything again.
-            None => self.once_a_day && self.when.holds(new),
+            None => {
+                let once = self.once_a_day || !matches!(self.when, When::WifiJoined { .. } | When::Unlock);
+                once && !self.ran_on(today) && self.when.holds(new)
+            }
         };
         self.on
             && happened
@@ -250,10 +272,13 @@ impl Workflow {
         if self.steps.is_empty() {
             return Some("Add something to do");
         }
+        if self.steps.iter().all(Step::is_empty) {
+            let apps = self.steps.iter().any(|s| matches!(s, Step::Apps { .. }));
+            return Some(if apps { "Pick an app to open" } else { "Paste a link to open" });
+        }
         self.steps.iter().find_map(|step| match step {
-            Step::Apps { ids } if ids.is_empty() => Some("Pick an app to open"),
-            Step::Links { text } if links(text).is_empty() => Some("Paste a link, or remove that step"),
             Step::Notify { text } | Step::Say { text } if text.trim().is_empty() => Some("Write what to tell you"),
+            Step::Links { text } if !text.trim().is_empty() && links(text).is_empty() => Some("Write links like github.com"),
             Step::CheckSite { url } if links(url).is_empty() => Some("Write the website to watch"),
             Step::Command { line } if line.trim().is_empty() => Some("Write the command"),
             _ => None,
@@ -264,7 +289,7 @@ impl Workflow {
 /// The web addresses in `text`, one per line or separated by spaces. Anything else is left out.
 pub fn links(text: &str) -> Vec<String> {
     let full = |word: &str| match word.split_once("://") {
-        Some(("http" | "https", rest)) if !rest.is_empty() => Some(word.to_owned()),
+        Some((scheme, rest)) if ["http", "https"].iter().any(|s| scheme.eq_ignore_ascii_case(s)) && !rest.is_empty() => Some(word.to_owned()),
         None if word.contains('.') || word.starts_with("localhost") => {
             let scheme = if word.starts_with("localhost") { "http" } else { "https" };
             Some(format!("{scheme}://{word}"))
@@ -306,7 +331,7 @@ pub fn recipes(here: &str) -> Vec<Recipe> {
         },
     };
     let mut all = vec![
-        new("Work", "Work mode", "Join the office Wi-Fi, your apps and tabs open", When::WifiJoined { name: wifi() }, vec![Step::Apps { ids: vec![] }, Step::Links { text: String::new() }]),
+        new("Work", "Work mode", "Join the office Wi-Fi: your project, apps and tabs open", When::WifiJoined { name: wifi() }, vec![Step::Project { folder: String::new() }, Step::Apps { ids: vec![] }, Step::Links { text: String::new() }]),
         new("Coding", "Did you push?", "Before you go home, shows code you have not committed or pushed", When::Time { at: 18 * 60 + 15 }, vec![Step::OpenWork]),
         new("Work", "Stand-up in 5", "A nudge just before your daily meeting", When::Time { at: 9 * 60 + 55 }, vec![notify("Stand-up in 5 minutes")]),
         new("Work", "Desk mode", "Plug in your monitor and your desk apps open", When::Monitor, vec![Step::Apps { ids: vec![] }]),
@@ -336,6 +361,7 @@ pub fn recipes(here: &str) -> Vec<Recipe> {
         new("Work", "Plan the week", "Monday at 9:30: three things that matter", When::Time { at: 9 * 60 + 30 }, vec![notify("What are the three things that matter this week?")]),
         new("Work", "Timesheet", "Friday at 5, before you forget", When::Time { at: 17 * 60 }, vec![notify("Fill in your timesheet")]),
         new("Work", "Shut down properly", "At 6:30, write down tomorrow's first task", When::Time { at: 18 * 60 + 30 }, vec![notify("What is the first thing for tomorrow? Write it down, then stop.")]),
+        new("Coding", "Where was I?", "One press opens the project you left off in, and says where you stopped", When::Button, vec![Step::Project { folder: String::new() }]),
         new("Coding", "Start my project", "One press runs the command that starts everything", When::Button, vec![Step::Command { line: String::new() }]),
         new("Coding", "Site watch", "Checks your site every 5 minutes and tells you when it goes down", When::Every { minutes: 5 }, vec![Step::CheckSite { url: String::new() }]),
         new("Coding", "Local server watch", "Tells you when your local server stops", When::Every { minutes: 1 }, vec![Step::CheckSite { url: "localhost:8000".into() }]),
@@ -473,6 +499,11 @@ mod tests {
         assert!(run("2026-12-29T02:00:00", "2026-12-29T10:10:00"), "just woke up");
         assert!(!run("2026-12-29T02:00:00", "2026-12-29T14:00:00"), "far too late");
         assert!(run("2026-12-28T22:00:00", "2026-12-29T09:56:00"), "slept through the night");
+        let start = |now: &str| standup.should_run(None, &at(now));
+        assert!(start("2026-12-29T10:10:00"), "switched on a little late");
+        assert!(!start("2026-12-29T09:50:00") && !start("2026-12-29T10:30:00"));
+        let ran = Workflow { last_run: Some("2026-12-29T09:55".into()), ..standup.clone() };
+        assert!(!ran.should_run(None, &at("2026-12-29T10:10:00")));
     }
 
     #[test]
@@ -482,6 +513,10 @@ mod tests {
         assert!(low.should_run(Some(&charge(false, 25)), &charge(false, 24)));
         assert!(!low.should_run(Some(&charge(false, 24)), &charge(false, 23)));
         assert!(!low.should_run(Some(&charge(false, 25)), &charge(true, 24)), "charging");
+        assert!(low.should_run(Some(&charge(true, 20)), &charge(false, 20)), "unplugged while low");
+        assert!(low.should_run(None, &charge(false, 20)) && !low.should_run(None, &charge(false, 60)));
+        let told = Workflow { last_run: Some("2026-12-29T08:00".into()), ..low.clone() };
+        assert!(!told.should_run(None, &charge(false, 20)), "restarting does not repeat it");
         assert!(!low.should_run(Some(&charge(false, 25)), &Snapshot { battery: None, ..at(TUESDAY) }), "battery not readable");
         let full = recipe("Unplug at 80%");
         assert!(full.should_run(Some(&charge(true, 79)), &charge(true, 80)));
@@ -510,7 +545,7 @@ mod tests {
                 Step::Links { text: t } | Step::Command { line: t } | Step::CheckSite { url: t } => t.is_empty(),
                 _ => false,
             };
-            let asks = r.workflow.steps.iter().any(empty);
+            let asks = r.workflow.steps.iter().any(empty) && !r.workflow.steps.iter().any(|s| matches!(s, Step::Project { .. } | Step::Sound { .. }));
             assert_eq!(r.workflow.missing().is_some(), asks, "{}", r.workflow.name);
             let json = serde_json::to_string(&r.workflow).unwrap();
             assert_eq!(serde_json::from_str::<Workflow>(&json).unwrap(), r.workflow);
@@ -542,6 +577,10 @@ mod tests {
         assert_eq!(links(text), ["https://github.com/me", "https://mail.google.com", "http://localhost:3000"]);
         assert_eq!(["9:30", "0930", "9", "23.05", "24:00", "x", ""].map(parse_clock), [Some(570), Some(570), Some(540), Some(1385), None, None, None]);
         assert_eq!(clock(570), "09:30");
+        assert_eq!(links("HTTPS://a.b"), ["HTTPS://a.b"]);
+        let mut work = recipe("Work mode");
+        work.steps.push(Step::Links { text: "github".into() });
+        assert_eq!(work.missing(), Some("Write links like github.com"), "not dropped in silence");
     }
 
     #[test]
