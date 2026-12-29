@@ -21,11 +21,14 @@ const CARD_WIDTH: f32 = 320.0;
 /// Room around the card for its shadow.
 pub const MARGIN: f32 = 32.0;
 const HEADER: f32 = 68.0;
-const ROW: f32 = 44.0;
+/// A row with a name on one line.
+pub const ROW: f32 = 44.0;
 const BOTTOM: f32 = 12.0;
 /// From the card's edge to its text and ticks.
 const PADDING: f32 = 18.0;
-/// More rows than this scroll.
+/// Beside the rows.
+const SIDE: f32 = 8.0;
+/// A list taller than this many short rows scrolls.
 const MAX_ROWS: usize = 12;
 /// The question about starting at login.
 const QUESTION: f32 = 56.0;
@@ -58,9 +61,10 @@ pub struct View<'a> {
     pub reduced_motion: bool,
 }
 
-pub fn window_size(rows: usize, ask_login: bool) -> Vec2 {
+/// `list` is the height of all rows together.
+pub fn window_size(list: f32, ask_login: bool) -> Vec2 {
     let question = if ask_login { QUESTION } else { 0.0 };
-    vec2(CARD_WIDTH, HEADER + rows.clamp(1, MAX_ROWS) as f32 * ROW + BOTTOM + question) + Vec2::splat(2.0 * MARGIN)
+    vec2(CARD_WIDTH, HEADER + list.clamp(ROW, MAX_ROWS as f32 * ROW) + BOTTOM + question) + Vec2::splat(2.0 * MARGIN)
 }
 
 /// Moves a saved position so that the whole card is on one of `screens`. All in screen pixels.
@@ -125,9 +129,10 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
         }
     } else {
         let done = rows.iter().filter(|r| r.done).count();
+        let (title, line) = copy::header(done, rows.len(), view.today);
         let text = card.min + vec2(PADDING, 16.0);
-        painter.text(text, Align2::LEFT_TOP, copy::count(done, rows.len()), theme::count(), colors.text);
-        painter.text(text + vec2(0.0, 25.0), Align2::LEFT_TOP, copy::line(done, rows.len()), theme::body(13.0), colors.muted);
+        painter.text(text, Align2::LEFT_TOP, title, theme::count(), colors.text);
+        painter.text(text + vec2(0.0, 25.0), Align2::LEFT_TOP, line, theme::body(13.0), colors.muted);
         let header = card.with_max_y(card.top() + HEADER);
         if handle.clicked() && handle.interact_pointer_pos().is_some_and(|p| header.contains(p)) {
             actions.push(Action::OpenGoals);
@@ -156,14 +161,15 @@ pub fn show(ui: &mut Ui, view: &View) -> Vec<Action> {
         }
     }
 
-    let area = Rect::from_min_max(pos2(card.left() + 8.0, card.top() + HEADER), pos2(card.right() - 8.0, bottom));
+    let area = Rect::from_min_max(pos2(card.left() + SIDE, card.top() + HEADER), pos2(card.right() - SIDE, bottom));
     let wheel_only = ScrollSource { drag: DragScroll::Never, ..ScrollSource::ALL };
     ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         let scroll = ScrollArea::vertical().id_salt("rows").auto_shrink(false).scroll_source(wheel_only);
         scroll.show(ui, |ui| {
             for row in rows {
-                let (_, rect) = ui.allocate_space(vec2(area.width(), ROW));
+                let height = row_height(&title(ui.ctx(), row, colors.text));
+                let (_, rect) = ui.allocate_space(vec2(area.width(), height));
                 if let Some(action) = show_row(ui, rect, row, view, colors) {
                     actions.push(action);
                 }
@@ -223,12 +229,15 @@ fn show_row(ui: &mut Ui, rect: Rect, row: &Row, view: &View, colors: &Palette) -
         let [_, r, g, b] = row.color.to_be_bytes();
         let color = Color32::from_rgb(r, g, b);
         paint_tick(ui.painter(), pos2(rect.left() + 20.0, rect.center().y), t, color, color, colors.on_accent);
-        let title = one_line(ui.painter(), &row.title, 15.0, colors.text.lerp_to_gamma(theme::WIDGET_DONE, t), rect.width() - 82.0);
+        let title = title(ui.ctx(), row, colors.text.lerp_to_gamma(theme::WIDGET_DONE, t));
         let at = pos2(rect.left() + 41.0, rect.center().y - title.size().y / 2.0);
-        let struck = at.x..=at.x + title.size().x * t;
-        ui.painter().galley(at, title, colors.text);
+        ui.painter().galley(at, title.clone(), colors.text);
         if t > 0.0 {
-            ui.painter().hline(struck, rect.center().y + 1.0, Stroke::new(1.0, theme::WIDGET_DONE));
+            for line in &title.rows {
+                let line = line.rect().translate(at.to_vec2());
+                let struck = line.left()..=line.left() + line.width() * t;
+                ui.painter().hline(struck, line.center().y + 1.0, Stroke::new(1.0, theme::WIDGET_DONE));
+            }
         }
         icons::paint_state(ui.painter(), &note, colors, 8);
         let ink = if row.has_note { color } else if note.hovered() { colors.text } else { colors.ring };
@@ -240,11 +249,20 @@ fn show_row(ui: &mut Ui, rect: Rect, row: &Row, view: &View, colors: &Palette) -
     response.clicked().then(|| Action::Toggle { id: row.id.clone(), date: view.today })
 }
 
-/// Text on one line, shortened with an ellipsis when it is wider than `width`.
-pub fn one_line(painter: &Painter, text: &str, size: f32, color: Color32, width: f32) -> Arc<Galley> {
-    let mut job = LayoutJob::simple_singleline(text.into(), theme::body(size), color);
-    job.wrap = TextWrapping::truncate_at_width(width);
-    painter.layout_job(job)
+/// A goal's name, on more lines when it is long.
+fn title(ctx: &egui::Context, row: &Row, color: Color32) -> Arc<Galley> {
+    let mut job = LayoutJob::simple(row.title.clone(), theme::body(15.0), color, 0.0);
+    job.wrap = TextWrapping { max_width: CARD_WIDTH - 2.0 * SIDE - 82.0, max_rows: 3, ..Default::default() };
+    ctx.fonts_mut(|f| f.layout_job(job))
+}
+
+fn row_height(title: &Galley) -> f32 {
+    (title.size().y + 26.0).ceil().max(ROW)
+}
+
+/// The height of all rows together.
+pub fn list_height(ctx: &egui::Context, rows: &[Row]) -> f32 {
+    rows.iter().map(|r| row_height(&title(ctx, r, Color32::WHITE))).sum()
 }
 
 /// The round tick, `t` of the way (0 to 1) to being done.
@@ -267,7 +285,7 @@ mod tests {
 
     #[test]
     fn window_height_follows_the_list_up_to_twelve_rows() {
-        let height = |rows| window_size(rows, false).y;
+        let height = |rows: u8| window_size(rows as f32 * ROW, false).y;
         assert_eq!(height(5) - height(4), ROW);
         assert_eq!(height(0), height(1));
         assert_eq!(height(12), height(40));
@@ -275,7 +293,7 @@ mod tests {
 
     #[test]
     fn position_off_screen_is_pulled_back() {
-        let size = window_size(4, false);
+        let size = window_size(4.0 * ROW, false);
         let screen = |x: f32| Rect::from_min_size(pos2(x, 0.0), vec2(1920.0, 1200.0));
         let clamp = |x, y, screens: &[Rect]| clamp_position(pos2(x, y), size, MARGIN, screens);
         let pulled = clamp(2500.0, 100.0, &[screen(0.0)]);
@@ -313,7 +331,7 @@ mod tests {
         }
 
         fn frame(&self, events: Vec<egui::Event>) -> Vec<Action> {
-            let size = window_size(self.rows.len(), self.ask_login);
+            let size = window_size(self.rows.len() as f32 * ROW, self.ask_login);
             let screen_rect = Some(Rect::from_min_size(Pos2::ZERO, size));
             let input = egui::RawInput { events, screen_rect, ..Default::default() };
             let Self { ref rows, today, ask_login, .. } = *self;
@@ -400,9 +418,12 @@ mod tests {
     }
 
     #[test]
-    fn long_title_is_shortened() {
+    fn a_long_title_makes_its_row_taller() {
+        let mut long = rows(&[false, false]);
         let h = Harness::new(vec![]);
-        let title = one_line(&h.ctx.debug_painter(), &"Read twenty pages ".repeat(5), 15.0, Color32::WHITE, 200.0);
-        assert!(title.size().x <= 200.0 && title.elided && title.rows.len() == 1);
+        assert_eq!(list_height(&h.ctx, &long), 2.0 * ROW);
+        long[0].title = "Read twenty pages of a real book before looking at any screen".into();
+        assert!(list_height(&h.ctx, &long) > 2.0 * ROW + 15.0);
+        assert!(!title(&h.ctx, &long[0], Color32::WHITE).elided, "the longest name allowed is shown in full");
     }
 }

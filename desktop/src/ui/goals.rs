@@ -2,15 +2,20 @@
 
 use chrono::NaiveDate;
 use eframe::egui::{
-    self, pos2, vec2, Align, Align2, CursorIcon, Frame, Id, Layout, Rect, RichText, ScrollArea, Sense, TextEdit, Ui, UiBuilder,
-    ViewportId, WidgetInfo, WidgetType,
+    self,
+    text::{LayoutJob, TextWrapping},
+    containers::scroll_area::{DragScroll, ScrollSource},
+    epaint::Shadow,
+    pos2, vec2, Align, Align2, Color32, CursorIcon, Frame, Id, Layout, Rect, RichText, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder,
+    Vec2, ViewportCommand, ViewportId, WidgetInfo, WidgetType,
 };
 
 use qrcode::QrCode;
 
 use super::{
     editor::{self, icon_button, Draft},
-    icons, theme, widget,
+    icons, theme,
+    widget::{self, MARGIN},
 };
 use crate::{
     copy, days,
@@ -21,9 +26,20 @@ use crate::{
 };
 
 const UNDO_SECONDS: f64 = 6.0;
+const WIDTH: f32 = 400.0;
+const RADIUS: u8 = 20;
+/// The top of the window moves it.
+const HANDLE: f32 = 60.0;
+/// Room for the question about deleting, when the list is shorter than that.
+const CONFIRM_HEIGHT: f32 = 220.0;
 
 pub fn viewport() -> ViewportId {
     ViewportId::from_hash_of("goals")
+}
+
+/// The window before its content has been measured.
+pub fn first_size() -> Vec2 {
+    vec2(WIDTH, 480.0) + Vec2::splat(2.0 * MARGIN)
 }
 
 pub enum Page {
@@ -41,11 +57,23 @@ struct Undo {
     until: f64,
 }
 
+/// The question before a goal is deleted.
+struct Confirm {
+    id: String,
+    /// Not drawn yet, so "Cancel" still has to get the keyboard.
+    new: bool,
+}
+
 pub struct GoalsState {
     pub page: Page,
     /// Put the cursor in the day's note once it is on screen.
     pub focus_note: bool,
     undo: Option<Undo>,
+    confirm: Option<Confirm>,
+    /// Height of the page and the undo bar when last drawn.
+    height: Option<f32>,
+    /// The window size last asked for, and the real size at that moment.
+    size: (Vec2, Vec2),
     problem: Option<String>,
     /// The pairing code on screen.
     code: Option<Code>,
@@ -60,7 +88,7 @@ struct Code {
 
 impl Default for GoalsState {
     fn default() -> Self {
-        Self { page: Page::List, focus_note: false, undo: None, problem: None, code: None }
+        Self { page: Page::List, focus_note: false, undo: None, confirm: None, height: None, size: Default::default(), problem: None, code: None }
     }
 }
 
@@ -78,6 +106,10 @@ fn now() -> i64 {
 }
 
 impl GoalsState {
+    fn ask_delete(&mut self, id: &str) {
+        self.confirm = Some(Confirm { id: id.into(), new: true });
+    }
+
     fn delete(&mut self, store: &Store, id: &str, time: f64) {
         self.set_aside(store, id, time, "Goal deleted", |list, id| goal::remove(list, id));
     }
@@ -112,24 +144,46 @@ fn set_archived(mut list: Vec<Goal>, id: &str, archived: bool) -> Vec<Goal> {
 pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>, today: NaiveDate) {
     let time = ui.input(|i| i.time);
     let colors = theme::palette(ui.ctx());
-    let full = ui.max_rect();
-    ui.painter().rect_filled(full, 0, colors.background);
+    let window = ui.max_rect().shrink(MARGIN);
+    // As tall as the content, also in the moment before the window itself has that size.
+    let full = window.with_max_y(state.height.map_or(window.max.y, |h| window.max.y.min(window.min.y + h)));
+    let shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: colors.shadow };
+    ui.painter().add(shadow.as_shape(full, RADIUS));
+    ui.painter().rect(full, RADIUS, colors.background, Stroke::new(1.0, colors.line), StrokeKind::Inside);
+    // Added first, so buttons on top of it win the pointer. Senses clicks so that a drag only starts once the pointer
+    // moves: pressing a button must not move the window.
+    let handle = ui.interact(full.with_max_y(full.min.y + HANDLE), Id::new("move window"), Sense::click_and_drag());
+    if handle.drag_started() {
+        ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag);
+        // The window manager keeps the release to itself, so without this the button would seem held down afterwards.
+        ui.ctx().stop_dragging();
+        ui.input_mut(|i| i.pointer = Default::default());
+    }
+    // Asked first, so that Escape closes the question and not also the page behind it.
+    confirm_delete(ui, state, store, time);
     let undo_height = if state.undo.is_some() { 56.0 } else { 0.0 };
     let page = Rect::from_min_max(full.min, pos2(full.max.x, full.max.y - undo_height));
-    ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
-        ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+    let wheel_only = ScrollSource { drag: DragScroll::Never, ..ScrollSource::ALL };
+    let content = ui.scope_builder(UiBuilder::new().max_rect(page), |ui| {
+        ScrollArea::vertical().auto_shrink(false).scroll_source(wheel_only).show(ui, |ui| {
             Frame::new().inner_margin(20.0).show(ui, |ui| {
                 ui.set_width(ui.available_width().min(560.0));
                 // Taken out while drawing, so a page can switch to another one.
                 match std::mem::replace(&mut state.page, Page::List) {
-                    Page::List => list(ui, state, store, today, time),
+                    Page::List => list(ui, state, store, today),
                     Page::Editor(draft) => edit(ui, state, store, draft, time),
                     Page::Days { id, month, day, note, stored } => one_goal(ui, state, store, today, time, (id, month, day, note, stored)),
                     Page::Settings => settings(ui, state, store, net),
                 }
             });
-        });
+        })
+        .content_size
+        .y
     });
+    fit_window(ui, state, content.inner + undo_height);
+    if state.confirm.is_some() {
+        ui.painter().rect_filled(full, RADIUS, Color32::from_black_alpha(110));
+    }
     if let Some(Undo { text, until, .. }) = &state.undo {
         let left = until - time;
         if left <= 0.0 {
@@ -148,24 +202,91 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
     }
 }
 
+/// Makes the window as tall as its content, up to most of the screen; more than that scrolls.
+fn fit_window(ui: &Ui, state: &mut GoalsState, content: f32) {
+    let screen = ui.input(|i| i.viewport().monitor_size).map_or(900.0, |s| s.y);
+    let least = if state.confirm.is_some() { CONFIRM_HEIGHT } else { 0.0 };
+    let height = content.max(least).min(screen * 0.9 - 2.0 * MARGIN).ceil();
+    if state.height != Some(height) {
+        state.height = Some(height);
+        ui.ctx().request_repaint();
+    }
+    let size = vec2(WIDTH, height) + Vec2::splat(2.0 * MARGIN);
+    let actual = ui.ctx().viewport_rect().size();
+    // Asks once per change, so a refused size does not repeat forever.
+    if (size, actual) != state.size {
+        state.size = (size, actual);
+        if (size - actual).abs().max_elem() > 1.0 {
+            ui.ctx().send_viewport_cmd(ViewportCommand::InnerSize(size));
+        }
+    }
+}
+
+fn close_button(ui: &mut Ui) {
+    if icon_button(ui, icons::CLOSE, "Close").clicked() {
+        ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+    }
+}
+
+fn confirm_delete(ui: &mut Ui, state: &mut GoalsState, store: &Store, time: f64) {
+    let Some(Confirm { id, new }) = state.confirm.take() else { return };
+    let goals = store.goals();
+    // Gone when the phone deleted it.
+    let Some(goal) = goals.iter().find(|g| g.id == id) else { return };
+    let colors = theme::palette(ui.ctx());
+    let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let frame = Frame::new().fill(colors.background).stroke(Stroke::new(1.0, colors.line)).corner_radius(16).inner_margin(20.0);
+    let modal = egui::Modal::new(Id::new("confirm delete")).frame(frame).backdrop_color(Color32::TRANSPARENT).show(ui.ctx(), |ui| {
+        ui.set_width(280.0);
+        ui.label(RichText::new("Delete this goal?").font(theme::count()));
+        ui.label(&goal.title);
+        ui.label(RichText::new("Its ticked days and notes are deleted too.").size(13.0).color(colors.muted));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let cancel = ui.button("Cancel");
+            if new {
+                cancel.request_focus();
+            }
+            let delete = egui::Button::new(RichText::new("Delete").color(colors.background)).fill(colors.error);
+            (cancel.clicked(), ui.add(delete).clicked())
+        })
+        .inner
+    });
+    let (cancel, delete) = modal.inner;
+    if delete {
+        state.delete(store, &id, time);
+    } else if !(cancel || escape || modal.backdrop_response.clicked()) {
+        state.confirm = Some(Confirm { id, new: false });
+    }
+}
+
 /// A page's title with a back arrow. Returns true when going back.
 fn title_with_back(ui: &mut Ui, title: &str) -> bool {
     let escape = ui.input(|i| i.key_pressed(egui::Key::Escape));
     let clicked = ui.horizontal(|ui| {
         let clicked = icon_button(ui, icons::BACK, "Back").clicked();
-        ui.add(egui::Label::new(RichText::new(title).font(theme::heading())).truncate());
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            close_button(ui);
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                ui.add(egui::Label::new(RichText::new(title).font(theme::heading())).selectable(false).truncate());
+            });
+        });
         clicked
     });
     ui.add_space(8.0);
     clicked.inner || escape
 }
 
-fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate, time: f64) {
+fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate) {
     let colors = theme::palette(ui.ctx());
     let goals = store.goals();
+    let rows = copy::widget_model(&goals, today);
+    let done = rows.iter().filter(|r| r.done).count();
+    let (title, line) = if rows.is_empty() { ("Goals".into(), "") } else { copy::header(done, rows.len(), today) };
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Goals").font(theme::heading()));
+        ui.add(egui::Label::new(RichText::new(title).font(theme::heading())).selectable(false));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            close_button(ui);
             if icon_button(ui, icons::SETTINGS, "Settings").clicked() {
                 state.page = Page::Settings;
             }
@@ -174,13 +295,20 @@ fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate, ti
             }
         });
     });
+    if !rows.is_empty() {
+        ui.label(RichText::new(line).size(13.0).color(colors.muted));
+    }
     ui.add_space(12.0);
     if goals.iter().all(|g| g.archived) {
         ui.label(RichText::new("No goals yet. Add a small habit, a medium goal, or a big dream.").color(colors.muted));
     }
-    for goal in goals.iter().filter(|g| !g.archived) {
-        goal_row(ui, state, store, goal, today, time);
-    }
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 2.0;
+        for (index, goal) in goals.iter().enumerate().filter(|(_, g)| !g.archived) {
+            let [_, r, g, b] = copy::color_of(goal, index).to_be_bytes();
+            goal_row(ui, state, store, goal, Color32::from_rgb(r, g, b), today);
+        }
+    });
     if goals.iter().any(|g| g.archived) {
         ui.add_space(20.0);
         ui.label(RichText::new("Archived").size(13.0).color(colors.muted));
@@ -188,7 +316,7 @@ fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate, ti
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if icon_button(ui, icons::BIN, "Delete").clicked() {
-                        state.delete(store, &goal.id, time);
+                        state.ask_delete(&goal.id);
                     }
                     if ui.button("Restore").clicked() {
                         store.update(|list| set_archived(list, &goal.id, false));
@@ -202,9 +330,24 @@ fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate, ti
     }
 }
 
-fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, today: NaiveDate, time: f64) {
+/// Counts only the days that were kept, never the ones that were missed.
+fn days_done(goal: &Goal, today: NaiveDate) -> String {
+    match days::progress(goal, today).0 {
+        _ if today < goal.start => format!("Starts {}", goal.start.format("%-d %b")),
+        0 if goal.can_check_in(today, today) => "Start today".into(),
+        0 => String::new(),
+        1 => "1 day done".into(),
+        kept => format!("{kept} days done"),
+    }
+}
+
+fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, color: Color32, today: NaiveDate) {
     let colors = theme::palette(ui.ctx());
-    let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
+    let mut job = LayoutJob::simple(goal.title.clone(), theme::body(15.0), colors.text, 0.0);
+    job.wrap = TextWrapping { max_width: ui.available_width() - 46.0 - 112.0, max_rows: 3, ..Default::default() };
+    let title = ui.painter().layout_job(job);
+    let height = title.size().y + 26.0;
+    let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
     row.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, format!("Open {}", goal.title)));
     icons::paint_state(ui.painter(), &row, colors, 11);
 
@@ -216,34 +359,40 @@ fn goal_row(ui: &mut Ui, state: &mut GoalsState, store: &Store, goal: &Goal, tod
     tick.widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, allowed, done, &goal.title));
     let t = ui.ctx().animate_bool_with_time_and_easing(tick.id, done, widget::TICK_SECONDS, egui::emath::easing::cubic_out);
     if allowed {
-        widget::paint_tick(ui.painter(), tick_rect.center(), t, colors.ring, colors.accent, colors.on_accent);
+        // Goal colours are light in both themes, so the check on them is always dark.
+        widget::paint_tick(ui.painter(), tick_rect.center(), t, color, color, theme::DARK.on_accent);
     }
 
-    let text_width = rect.width() - 46.0 - 84.0;
-    let title = widget::one_line(ui.painter(), &goal.title, 15.0, colors.text, text_width);
-    ui.painter().galley(rect.min + vec2(46.0, 10.0), title, colors.text);
-    let (kept, of) = days::progress(goal, today);
-    let about = if of == 0 { format!("Starts {}", goal.start.format("%-d %b")) } else { format!("{kept} of {of} days") };
-    ui.painter().text(rect.min + vec2(46.0, 31.0), Align2::LEFT_TOP, about, theme::body(13.0), colors.muted);
+    ui.painter().galley(rect.min + vec2(46.0, 13.0), title, colors.text);
+    let about = match days::current_streak(goal, today) {
+        streak if streak > 1 => format!("{streak} in a row"),
+        _ => days_done(goal, today),
+    };
 
-    let buttons = Rect::from_min_max(pos2(rect.right() - 78.0, rect.top() + 12.0), rect.max);
-    let mut acted = false;
-    ui.scope_builder(UiBuilder::new().max_rect(buttons).layout(Layout::left_to_right(Align::Min)), |ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
-        if icon_button(ui, icons::PENCIL, "Edit").clicked() {
-            if let Some(draft) = Draft::edit(&store.goals(), &goal.id) {
-                state.page = Page::Editor(Box::new(draft));
-            }
-            acted = true;
-        }
-        if icon_button(ui, icons::BIN, "Delete").clicked() {
-            state.delete(store, &goal.id, time);
-            acted = true;
-        }
+    let [pencil, bin] = [(60.0, "edit", "Edit"), (20.0, "delete", "Delete")].map(|(x, key, name)| {
+        let area = Rect::from_center_size(pos2(rect.right() - x, rect.center().y), vec2(36.0, 36.0));
+        let button = ui.interact(area, Id::new((key, &goal.id)), Sense::click()).on_hover_text(name);
+        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, format!("{name} {}", goal.title)));
+        button.on_hover_cursor(CursorIcon::PointingHand)
     });
-    if tick.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+    // The buttons take the place of the days while the row is in use.
+    if ui.rect_contains_pointer(rect) || [&row, &tick, &pencil, &bin].iter().any(|r| r.has_focus()) {
+        icons::paint(ui.painter(), &pencil, colors, false, icons::PENCIL);
+        icons::paint(ui.painter(), &bin, colors, false, icons::BIN);
+    } else {
+        let at = rect.right_center() - vec2(10.0, 0.0);
+        ui.painter().text(at, Align2::RIGHT_CENTER, about, theme::body(13.0), colors.muted);
+    }
+
+    if pencil.clicked() {
+        if let Some(draft) = Draft::edit(&store.goals(), &goal.id) {
+            state.page = Page::Editor(Box::new(draft));
+        }
+    } else if bin.clicked() {
+        state.ask_delete(&goal.id);
+    } else if tick.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         store.update(|list| goal::toggle(list, &goal.id, today, today, now()));
-    } else if row.on_hover_cursor(CursorIcon::PointingHand).clicked() && !acted {
+    } else if row.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         state.page = open_days(goal, today, today);
     }
 }
@@ -288,8 +437,11 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
     if let Some(text) = &goal.note {
         ui.label(RichText::new(text).color(colors.muted));
     }
-    let (kept, of) = days::progress(goal, today);
-    ui.label(format!("{kept} of {of} days, {} in a row", days::current_streak(goal, today)));
+    let done = days_done(goal, today);
+    ui.label(match days::current_streak(goal, today) {
+        streak if streak > 1 => format!("{done}, {streak} in a row"),
+        _ => done,
+    });
     ui.add_space(8.0);
     let picked = editor::calendar(ui, &mut month, |date| editor::Day {
         enabled: goal.can_check_in(date, today),
@@ -329,8 +481,7 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
             leave = true;
         }
         if ui.button(RichText::new("Delete").color(colors.error)).clicked() {
-            state.delete(store, &id, time);
-            leave = true;
+            state.ask_delete(&id);
         }
     });
     if !leave {
@@ -523,6 +674,56 @@ mod tests {
         }
     }
 
+    fn press(ctx: &egui::Context, state: &mut GoalsState, store: &Store, time: f64, key: egui::Key) {
+        let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(420.0, 640.0)));
+        for pressed in [true, false] {
+            let event = egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+            let input = egui::RawInput { events: vec![event], screen_rect, time: Some(time), ..Default::default() };
+            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, day(TODAY)));
+        }
+    }
+
+    #[test]
+    fn window_height_follows_the_content() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, true);
+        let height = |goals: usize| {
+            let (_dir, store) = store((0..goals).map(|i| goal(&i.to_string())).collect());
+            let mut state = GoalsState::default();
+            for i in 0..3 {
+                frame(&ctx, &mut state, &store, i as f64, None);
+            }
+            state.height.unwrap()
+        };
+        let (two, seven) = (height(2), height(7));
+        assert!((220.0..240.0).contains(&(seven - two)), "five more rows: {two} to {seven}");
+        assert_eq!(height(60), (900.0 * 0.9 - 2.0 * MARGIN).ceil(), "a long list scrolls");
+    }
+
+    #[test]
+    fn a_goal_counts_what_was_done_not_what_was_missed() {
+        let today = day(TODAY);
+        let with = |ticks: &[&str]| Goal { check_ins: ticks.iter().map(|d| day(d)).collect(), ..goal("a") };
+        assert_eq!(days_done(&with(&[]), today), "Start today");
+        assert_eq!(days_done(&with(&["2026-10-02"]), today), "1 day done");
+        assert_eq!(days_done(&with(&["2026-10-02", "2026-10-05"]), today), "2 days done");
+        assert_eq!(days_done(&Goal { start: day("2026-10-20"), ..goal("a") }, today), "Starts 20 Oct");
+        assert_eq!(days_done(&Goal { end: Some(day("2026-10-05")), ..goal("a") }, today), "");
+    }
+
+    #[test]
+    fn escape_closes_the_question_but_not_the_page() {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, true);
+        let (_dir, store) = store(vec![goal("a")]);
+        let mut state = GoalsState { page: open_days(&goal("a"), day(TODAY), day(TODAY)), ..Default::default() };
+        state.ask_delete("a");
+        frame(&ctx, &mut state, &store, 0.0, None);
+        press(&ctx, &mut state, &store, 0.1, egui::Key::Escape);
+        assert!(state.confirm.is_none() && store.goals().len() == 1);
+        assert!(matches!(state.page, Page::Days { .. }), "still on the goal");
+    }
+
     #[test]
     fn row_buttons_tick_edit_delete_and_open() {
         let ctx = egui::Context::default();
@@ -530,22 +731,30 @@ mod tests {
         let (_dir, store) = store(vec![goal("a"), goal("b")]);
         let mut state = GoalsState::default();
         frame(&ctx, &mut state, &store, 0.0, None);
-        let y = 20.0 + 36.0 + 8.0 + 12.0 + 8.0 + 28.0;
-        frame(&ctx, &mut state, &store, 0.1, Some(pos2(42.0, y)));
+        let at = |key: &str| ctx.read_response(Id::new((key, "a"))).unwrap().rect.center();
+        frame(&ctx, &mut state, &store, 0.1, Some(at("tick")));
         assert!(store.goals()[0].check_ins.contains(&day(TODAY)), "tick");
-        frame(&ctx, &mut state, &store, 0.2, Some(pos2(150.0, y)));
+        frame(&ctx, &mut state, &store, 0.2, Some(at("tick") + vec2(100.0, 0.0)));
         assert!(matches!(&state.page, Page::Days { id, .. } if id == "a"), "open");
         frame(&ctx, &mut state, &store, 0.3, None);
         state.page = Page::List;
-        frame(&ctx, &mut state, &store, 0.4, Some(pos2(338.0, y)));
+        frame(&ctx, &mut state, &store, 0.4, Some(at("edit")));
         assert!(matches!(state.page, Page::Editor(_)), "edit");
         frame(&ctx, &mut state, &store, 0.5, None);
         state.page = Page::List;
-        frame(&ctx, &mut state, &store, 0.6, Some(pos2(374.0, y)));
+        frame(&ctx, &mut state, &store, 0.6, Some(at("delete")));
+        assert!(state.confirm.is_some() && store.goals().len() == 2, "delete asks first");
+        frame(&ctx, &mut state, &store, 0.65, None);
+        press(&ctx, &mut state, &store, 0.7, egui::Key::Enter);
+        assert!(state.confirm.is_none() && store.goals().len() == 2, "Enter cancels");
+        state.ask_delete("a");
+        frame(&ctx, &mut state, &store, 0.8, None);
+        press(&ctx, &mut state, &store, 0.9, egui::Key::Tab);
+        press(&ctx, &mut state, &store, 1.0, egui::Key::Enter);
         assert_eq!(store.goals().iter().map(|g| g.id.as_str()).collect::<Vec<_>>(), ["b"], "delete");
         frame(&ctx, &mut state, &store, 5.0, None);
         assert!(state.undo.is_some());
-        frame(&ctx, &mut state, &store, 7.0, None);
+        frame(&ctx, &mut state, &store, 7.5, None);
         assert!(state.undo.is_none(), "undo ends after 6 s");
         state.page = Page::Settings;
         frame(&ctx, &mut state, &store, 8.0, None);

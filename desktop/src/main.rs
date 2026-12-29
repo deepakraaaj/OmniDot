@@ -23,7 +23,7 @@ use std::{
 
 use bench::{Bench, Step};
 use chrono::NaiveDate;
-use eframe::egui::{self, vec2, ViewportCommand, ViewportId};
+use eframe::egui::{self, ViewportCommand, ViewportId};
 use net::Server;
 use platform::{Command, Layer};
 use store::Store;
@@ -114,8 +114,10 @@ impl App {
         let builder = egui::ViewportBuilder::default()
             .with_title("OmniDot goals")
             .with_app_id("omnidot-desktop")
-            .with_inner_size(vec2(440.0, 680.0))
-            .with_min_inner_size(vec2(360.0, 400.0));
+            .with_inner_size(goals::first_size())
+            .with_decorations(false)
+            .with_transparent(true)
+            .with_resizable(false);
         let shared = self.shared.clone();
         ctx.show_viewport_deferred(goals::viewport(), builder, move |ui, _| {
             let before = shared.store.version();
@@ -166,7 +168,7 @@ impl eframe::App for App {
         let today = today();
         let rows = copy::widget_model(&shared.store.goals(), today);
         let ask_login = self.bench.is_none() && shared.store.settings().start_at_login.is_none();
-        let size = widget::window_size(rows.len(), ask_login);
+        let size = widget::window_size(widget::list_height(&ctx, &rows), ask_login);
         // At login the display scale can change after the window opens, which leaves the window at its old size.
         // Asks once per change, so a refused size does not repeat forever.
         let actual = ctx.viewport_rect().size();
@@ -263,7 +265,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let settings = store.settings();
     let rows = copy::widget_model(&store.goals(), today());
-    let size = widget::window_size(rows.len(), !bench && settings.start_at_login.is_none());
+    // Long names are measured once there is a window; it is resized then.
+    let size = widget::window_size(rows.len() as f32 * widget::ROW, !bench && settings.start_at_login.is_none());
     let viewport = egui::ViewportBuilder::default()
         .with_title("OmniDot")
         .with_app_id("omnidot-desktop")

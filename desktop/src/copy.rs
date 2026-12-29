@@ -1,6 +1,6 @@
 //! Texts, default colours and today's rows. Mirrors `VesselCopy.kt`, `GoalPalette.kt` and `WidgetModel.kt`.
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 
 use crate::goal::Goal;
 
@@ -71,6 +71,29 @@ pub fn count(done: usize, of: usize) -> String {
     if done >= of { "Full today".into() } else { format!("{done} of {of} today") }
 }
 
+/// A push to do the first goal, a different one each day. Only on the computer.
+const PUSHES: [(&str, &str); 10] = [
+    ("Start now", "Two minutes is enough. Pick one"),
+    ("Your move", "The day has started. Go get the first one"),
+    ("Just one", "Do the easiest one now. The rest follows"),
+    ("Prove it", "Nobody is watching. Do it anyway"),
+    ("Hold the line", "Say no once. Then say it again"),
+    ("Get up", "Move first. Motivation comes after"),
+    ("Keep your word", "You said you would. So do it"),
+    ("Not later", "Later is how days disappear. Go now"),
+    ("Show up", "It does not have to be perfect. Just done"),
+    ("Win today", "Forget yesterday. This one is still yours"),
+];
+
+/// The two lines at the top: a push until something is done, then the count.
+pub fn header(done: usize, of: usize, today: NaiveDate) -> (String, &'static str) {
+    if done > 0 {
+        return (count(done, of), line(done, of));
+    }
+    let (title, line) = PUSHES[today.num_days_from_ce() as usize % PUSHES.len()];
+    (title.into(), line)
+}
+
 /// The encouraging line under the count.
 pub fn line(done: usize, of: usize) -> &'static str {
     match done {
@@ -96,6 +119,14 @@ mod tests {
         let mut all: Vec<_> = PALETTE.map(with).into();
         all.push(goal("b"));
         assert_eq!(next_free(&all), PALETTE[1]);
+    }
+
+    #[test]
+    fn a_new_push_each_day_until_something_is_done() {
+        let (monday, tuesday) = (day("2026-12-28"), day("2026-12-29"));
+        assert_ne!(header(0, 7, monday), header(0, 7, tuesday));
+        assert_eq!(header(0, 7, monday), header(0, 7, monday));
+        assert_eq!(header(1, 5, monday), ("1 of 5 today".into(), "A start. It counts"));
     }
 
     #[test]
