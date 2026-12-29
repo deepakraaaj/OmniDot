@@ -10,7 +10,9 @@ mod net;
 mod platform;
 mod store;
 mod sync;
+mod system;
 mod ui;
+mod workflow;
 
 use std::{
     sync::{
@@ -27,6 +29,7 @@ use eframe::egui::{self, ViewportCommand, ViewportId};
 use net::Server;
 use platform::{Command, Layer};
 use store::Store;
+use system::Flows;
 use ui::{
     editor::Draft,
     goals::{self, GoalsState, Page},
@@ -38,6 +41,8 @@ struct Shared {
     store: Arc<Store>,
     /// Set once the windows exist.
     net: OnceLock<Server>,
+    /// Not on systems where they were never tried.
+    flows: Option<Arc<Flows>>,
     goals_open: AtomicBool,
     goals_state: Mutex<GoalsState>,
     reduced_motion: AtomicBool,
@@ -121,7 +126,7 @@ impl App {
         let shared = self.shared.clone();
         ctx.show_viewport_deferred(goals::viewport(), builder, move |ui, _| {
             let before = shared.store.version();
-            goals::show(ui, &mut shared.goals_state.lock().unwrap(), &shared.store, shared.net.get(), today());
+            goals::show(ui, &mut shared.goals_state.lock().unwrap(), &shared.store, shared.net.get(), shared.flows.as_ref(), today());
             let closed = ui.input(|i| i.viewport().close_requested());
             if closed {
                 shared.goals_open.store(false, Relaxed);
@@ -237,6 +242,7 @@ fn bench_goals() -> Vec<goal::Goal> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Wayland does not let an app choose its position or layer, so run through XWayland.
+    system::remember_display();
     #[cfg(target_os = "linux")]
     std::env::remove_var("WAYLAND_DISPLAY");
 
@@ -280,6 +286,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shared = Arc::new(Shared {
         store,
         net: OnceLock::new(),
+        flows: if system::AVAILABLE && !bench { Some(Arc::new(Flows::open(&dir)?)) } else { None },
         goals_open: AtomicBool::new(command == Command::Goals),
         goals_state: Mutex::default(),
         reduced_motion: AtomicBool::new(false),
@@ -315,6 +322,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     ctx.request_repaint_of(goals::viewport());
                 });
                 let _ = shared.net.set(server);
+            }
+            #[cfg(target_os = "linux")]
+            if let Some(flows) = &shared.flows {
+                let (counted, front, settings) = (shared.clone(), window.clone(), shared.clone());
+                let (front_ctx, changed_ctx) = (ctx.clone(), ctx.clone());
+                let goals = move || {
+                    let rows = copy::widget_model(&counted.store.goals(), today());
+                    (rows.iter().filter(|r| !r.done).count(), rows.len())
+                };
+                let show = move || {
+                    front.show(&front_ctx);
+                    front.apply_layer(&front_ctx, Layer::Pinned);
+                    front_ctx.request_repaint_of(ViewportId::ROOT);
+                    thread::sleep(Duration::from_secs(15));
+                    if !settings.store.settings().pinned {
+                        front.apply_layer(&front_ctx, Layer::Desktop);
+                    }
+                };
+                flows.watch(goals, show, move || changed_ctx.request_repaint_of(goals::viewport()));
             }
             let (remote, opened) = (window.clone(), shared.clone());
             let command_ctx = ctx.clone();

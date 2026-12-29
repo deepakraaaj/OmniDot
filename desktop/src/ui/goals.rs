@@ -1,5 +1,7 @@
 //! The goals window: list, one goal's days, adding and editing, and settings.
 
+use std::sync::Arc;
+
 use chrono::NaiveDate;
 use eframe::egui::{
     self,
@@ -14,7 +16,7 @@ use qrcode::QrCode;
 
 use super::{
     editor::{self, icon_button, Draft},
-    icons, theme,
+    flows, icons, theme,
     widget::{self, MARGIN},
 };
 use crate::{
@@ -23,6 +25,7 @@ use crate::{
     net::{self, Server},
     platform,
     store::Store,
+    system::Flows,
 };
 
 const UNDO_SECONDS: f64 = 6.0;
@@ -48,6 +51,8 @@ pub enum Page {
     /// One goal's month. The note is kept here while it is typed; `stored` tells when the phone has changed it.
     Days { id: String, month: NaiveDate, day: NaiveDate, note: String, stored: String },
     Settings,
+    Flows,
+    Flow(Box<flows::Draft>),
 }
 
 struct Undo {
@@ -57,9 +62,11 @@ struct Undo {
     until: f64,
 }
 
-/// The question before a goal is deleted.
+/// The question before a goal or workflow is deleted.
 struct Confirm {
     id: String,
+    /// A workflow, not a goal.
+    flow: bool,
     /// Not drawn yet, so "Cancel" still has to get the keyboard.
     new: bool,
 }
@@ -70,6 +77,8 @@ pub struct GoalsState {
     pub focus_note: bool,
     undo: Option<Undo>,
     confirm: Option<Confirm>,
+    /// The shelf of ready-made workflows that is open.
+    category: usize,
     /// Height of the page and the undo bar when last drawn.
     height: Option<f32>,
     /// The window size last asked for, and the real size at that moment.
@@ -88,7 +97,7 @@ struct Code {
 
 impl Default for GoalsState {
     fn default() -> Self {
-        Self { page: Page::List, focus_note: false, undo: None, confirm: None, height: None, size: Default::default(), problem: None, code: None }
+        Self { page: Page::List, focus_note: false, undo: None, confirm: None, category: 0, height: None, size: Default::default(), problem: None, code: None }
     }
 }
 
@@ -107,7 +116,7 @@ fn now() -> i64 {
 
 impl GoalsState {
     fn ask_delete(&mut self, id: &str) {
-        self.confirm = Some(Confirm { id: id.into(), new: true });
+        self.confirm = Some(Confirm { id: id.into(), flow: false, new: true });
     }
 
     fn delete(&mut self, store: &Store, id: &str, time: f64) {
@@ -141,7 +150,7 @@ fn set_archived(mut list: Vec<Goal>, id: &str, archived: bool) -> Vec<Goal> {
     list
 }
 
-pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>, today: NaiveDate) {
+pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>, flows: Option<&Arc<Flows>>, today: NaiveDate) {
     let time = ui.input(|i| i.time);
     let colors = theme::palette(ui.ctx());
     let window = ui.max_rect().shrink(MARGIN);
@@ -160,7 +169,7 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
         ui.input_mut(|i| i.pointer = Default::default());
     }
     // Asked first, so that Escape closes the question and not also the page behind it.
-    confirm_delete(ui, state, store, time);
+    confirm_delete(ui, state, store, flows, time);
     let undo_height = if state.undo.is_some() { 56.0 } else { 0.0 };
     let page = Rect::from_min_max(full.min, pos2(full.max.x, full.max.y - undo_height));
     let wheel_only = ScrollSource { drag: DragScroll::Never, ..ScrollSource::ALL };
@@ -170,10 +179,12 @@ pub fn show(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Ser
                 ui.set_width(ui.available_width().min(560.0));
                 // Taken out while drawing, so a page can switch to another one.
                 match std::mem::replace(&mut state.page, Page::List) {
-                    Page::List => list(ui, state, store, today),
+                    Page::List => list(ui, state, store, flows, today),
                     Page::Editor(draft) => edit(ui, state, store, draft, time),
                     Page::Days { id, month, day, note, stored } => one_goal(ui, state, store, today, time, (id, month, day, note, stored)),
                     Page::Settings => settings(ui, state, store, net),
+                    Page::Flows => flow_list(ui, state, flows),
+                    Page::Flow(draft) => flow(ui, state, flows, draft),
                 }
             });
         })
@@ -228,19 +239,26 @@ fn close_button(ui: &mut Ui) {
     }
 }
 
-fn confirm_delete(ui: &mut Ui, state: &mut GoalsState, store: &Store, time: f64) {
-    let Some(Confirm { id, new }) = state.confirm.take() else { return };
+fn confirm_delete(ui: &mut Ui, state: &mut GoalsState, store: &Store, flows: Option<&Arc<Flows>>, time: f64) {
+    let Some(Confirm { id, flow, new }) = state.confirm.take() else { return };
     let goals = store.goals();
     // Gone when the phone deleted it.
-    let Some(goal) = goals.iter().find(|g| g.id == id) else { return };
+    let name = if flow {
+        flows.and_then(|f| f.list().into_iter().find(|f| f.id == id)).map(|f| f.name)
+    } else {
+        goals.iter().find(|g| g.id == id).map(|g| g.title.clone())
+    };
+    let Some(name) = name else { return };
     let colors = theme::palette(ui.ctx());
     let escape = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     let frame = Frame::new().fill(colors.background).stroke(Stroke::new(1.0, colors.line)).corner_radius(16).inner_margin(20.0);
     let modal = egui::Modal::new(Id::new("confirm delete")).frame(frame).backdrop_color(Color32::TRANSPARENT).show(ui.ctx(), |ui| {
         ui.set_width(280.0);
-        ui.label(RichText::new("Delete this goal?").font(theme::count()));
-        ui.label(&goal.title);
-        ui.label(RichText::new("Its ticked days and notes are deleted too.").size(13.0).color(colors.muted));
+        ui.label(RichText::new(if flow { "Delete this workflow?" } else { "Delete this goal?" }).font(theme::count()));
+        ui.label(name);
+        if !flow {
+            ui.label(RichText::new("Its ticked days and notes are deleted too.").size(13.0).color(colors.muted));
+        }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let cancel = ui.button("Cancel");
@@ -253,10 +271,15 @@ fn confirm_delete(ui: &mut Ui, state: &mut GoalsState, store: &Store, time: f64)
         .inner
     });
     let (cancel, delete) = modal.inner;
-    if delete {
+    if delete && flow {
+        if let Some(Err(e)) = flows.map(|f| f.update(|list| list.retain(|f| f.id != id))) {
+            eprintln!("omnidot-desktop: workflows: {e}");
+        }
+        state.page = Page::Flows;
+    } else if delete {
         state.delete(store, &id, time);
     } else if !(cancel || escape || modal.backdrop_response.clicked()) {
-        state.confirm = Some(Confirm { id, new: false });
+        state.confirm = Some(Confirm { id, flow, new: false });
     }
 }
 
@@ -277,7 +300,7 @@ fn title_with_back(ui: &mut Ui, title: &str) -> bool {
     clicked.inner || escape
 }
 
-fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate) {
+fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, flows: Option<&Arc<Flows>>, today: NaiveDate) {
     let colors = theme::palette(ui.ctx());
     let goals = store.goals();
     let rows = copy::widget_model(&goals, today);
@@ -309,6 +332,13 @@ fn list(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate) {
             goal_row(ui, state, store, goal, Color32::from_rgb(r, g, b), today);
         }
     });
+    if let Some(flows) = flows {
+        ui.add_space(4.0);
+        ui.separator();
+        if flows::entry(ui, flows) {
+            state.page = Page::Flows;
+        }
+    }
     if goals.iter().any(|g| g.archived) {
         ui.add_space(20.0);
         ui.label(RichText::new("Archived").size(13.0).color(colors.muted));
@@ -492,6 +522,34 @@ fn one_goal(ui: &mut Ui, state: &mut GoalsState, store: &Store, today: NaiveDate
     }
 }
 
+fn flow_list(ui: &mut Ui, state: &mut GoalsState, flows: Option<&Arc<Flows>>) {
+    let Some(flows) = flows else { return };
+    if title_with_back(ui, "Workflows") {
+        return;
+    }
+    state.page = match flows::list(ui, flows, &mut state.category) {
+        flows::Next::Edit(draft) => Page::Flow(draft),
+        _ => Page::Flows,
+    };
+}
+
+fn flow(ui: &mut Ui, state: &mut GoalsState, flows: Option<&Arc<Flows>>, mut draft: Box<flows::Draft>) {
+    let Some(flows) = flows else { return };
+    state.page = Page::Flows;
+    // Deleted after the question.
+    let gone = !draft.is_new() && flows.list().iter().all(|f| f.id != draft.id());
+    if gone || title_with_back(ui, if draft.is_new() { "New workflow" } else { "Edit workflow" }) {
+        return;
+    }
+    let next = draft.show(ui, flows);
+    if let flows::Next::AskDelete(id) = &next {
+        state.confirm = Some(Confirm { id: id.clone(), flow: true, new: true });
+    }
+    if !matches!(next, flows::Next::Done) {
+        state.page = Page::Flow(draft);
+    }
+}
+
 fn settings(ui: &mut Ui, state: &mut GoalsState, store: &Store, net: Option<&Server>) {
     if title_with_back(ui, "Settings") {
         state.problem = None;
@@ -670,7 +728,7 @@ mod tests {
         };
         for events in steps {
             let input = egui::RawInput { events, screen_rect, time: Some(time), ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, day(TODAY)));
+            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, None, day(TODAY)));
         }
     }
 
@@ -679,7 +737,7 @@ mod tests {
         for pressed in [true, false] {
             let event = egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
             let input = egui::RawInput { events: vec![event], screen_rect, time: Some(time), ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, day(TODAY)));
+            let _ = ctx.run_ui(input, |ui| show(ui, state, store, None, None, day(TODAY)));
         }
     }
 
@@ -771,7 +829,7 @@ mod tests {
         frame(&ctx, &mut state, &store, 0.0, None);
         let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 680.0)));
         let input = egui::RawInput { events: vec![egui::Event::Text("Rainy".into())], screen_rect, ..Default::default() };
-        let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, today));
+        let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, None, today));
         assert_eq!(store.goals()[0].day_notes[&today], "Rainy");
     }
 
@@ -786,7 +844,7 @@ mod tests {
         let mut write = |text: &str| {
             let screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, vec2(440.0, 680.0)));
             let input = egui::RawInput { events: vec![egui::Event::Text(text.into())], screen_rect, ..Default::default() };
-            let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, today));
+            let _ = ctx.run_ui(input, |ui| show(ui, &mut state, &store, None, None, today));
             store.goals()[0].day_notes[&today].clone()
         };
         write("Rainy ");

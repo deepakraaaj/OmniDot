@@ -46,7 +46,7 @@ fn default_icon(tier: Tier) -> &'static str {
     }
 }
 
-fn new_id() -> String {
+pub fn new_id() -> String {
     let mut b = [0u8; 16];
     getrandom::fill(&mut b).expect("the system gives random numbers");
     b[6] = b[6] & 0x0F | 0x40;
@@ -235,7 +235,7 @@ impl Draft {
     }
 }
 
-fn label(ui: &mut Ui, text: &str) {
+pub fn label(ui: &mut Ui, text: &str) {
     ui.add_space(6.0);
     ui.label(RichText::new(text).size(13.0).color(theme::palette(ui.ctx()).muted));
 }

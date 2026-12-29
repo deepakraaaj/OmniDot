@@ -251,8 +251,13 @@ fn show_row(ui: &mut Ui, rect: Rect, row: &Row, view: &View, colors: &Palette) -
 
 /// A goal's name, on more lines when it is long.
 fn title(ctx: &egui::Context, row: &Row, color: Color32) -> Arc<Galley> {
-    let mut job = LayoutJob::simple(row.title.clone(), theme::body(15.0), color, 0.0);
-    job.wrap = TextWrapping { max_width: CARD_WIDTH - 2.0 * SIDE - 82.0, max_rows: 3, ..Default::default() };
+    wrapped(ctx, &row.title, 15.0, color, CARD_WIDTH - 2.0 * SIDE - 82.0, 3)
+}
+
+/// Text on at most `rows` lines; what does not fit ends in an ellipsis.
+pub fn wrapped(ctx: &egui::Context, text: &str, size: f32, color: Color32, max_width: f32, max_rows: usize) -> Arc<Galley> {
+    let mut job = LayoutJob::simple(text.into(), theme::body(size), color, 0.0);
+    job.wrap = TextWrapping { max_width, max_rows, ..Default::default() };
     ctx.fonts_mut(|f| f.layout_job(job))
 }
 
